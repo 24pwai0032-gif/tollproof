@@ -1,6 +1,6 @@
 # What Claude Code logs contain
 
-Checked on 29 and 30 December 2026 by counting fields in real logs. This file holds field names and counts only, never content.
+Checked on 29 and 30 December 2026 by counting fields in real logs, and with one small agent run (section 7). This file holds field names and counts only, never content.
 
 **Sample:** 19 files, 70,183 lines, no broken lines, from one Windows laptop. Claude Code 2.1.283 to 2.1.358, nearly all run from VS Code.
 
@@ -12,10 +12,10 @@ Checked on 29 and 30 December 2026 by counting fields in real logs. This file ho
 |---|---|---|
 | Is one reply split over several lines? | Yes. Count each `message.id` once. | 5,145 of 6,124 replies took 2 to 11 lines. Every line of a reply repeated the same usage. Adding up all lines gives about 3 times too much. |
 | Are the lines of a reply always together? | No. Remember every ID, not just the last one. | 414 replies had other lines in between. |
-| Does `claude -p` report its cost? | **Not checked yet** | Needs one agent run, see section 7. |
-| Do hooks fire with `claude -p`? | **Not checked yet** | Same run. |
-| Does `--setting-sources` keep personal setup out? | **Not checked yet** | Same run. |
-| Does login still work with it? | **Not checked yet** | Same run. |
+| Does `claude -p` report its cost? | Yes, `total_cost_usd` in the final result. | Our own prices gave exactly the same total. See section 7. |
+| Do hooks fire with `claude -p`? | Yes. | All 6 events we listened for fired. |
+| Does `--setting-sources` keep personal setup out? | Not all of it. | Personal skills and MCP servers stayed out. Personal notes, and instruction files in the folders above, got in. Section 7 says what keeps them out. |
+| Does login still work with it? | Yes. | The run used a normal subscription login. |
 
 ## 2. Where the files are
 
@@ -107,22 +107,52 @@ One file is one session. No `message.id` appeared in two files, but remember IDs
 - **The folder** can change inside a session. One session used 25 different folders. "Same folder" must use `cwd` from the line itself.
 - **Compaction** happened 53 times, all `auto`. The next `user` line after each one had `isCompactSummary: true`.
 
-## 7. Still to check, with one agent run
+## 7. What `claude -p` does
 
-| Fact so far | Evidence |
-|---|---|
-| The terminal `claude` on this laptop is 2.1.175. VS Code uses 2.1.358. | `--version` on both |
-| `--permission-prompts` is in 2.1.358 and missing from 2.1.175. The other flags we need are in both. | `--help` on both |
-| No personal plugins are installed here, so the run can only prove that personal skills and MCP servers stay out. | Settings file, counts only |
+From one agent run on 30 December 2026, and free start-ups that make no model call. All on Windows, with Claude Code 2.1.358 from VS Code.
 
-**The run.** An empty temporary folder, the cheapest model, a small budget cap and one harmless `echo` command, with a test hook that records which events fired. What the user is asked to allow: one run, Haiku, capped at $0.10, with the 2.1.358 copy that comes with VS Code. Flags: `--output-format stream-json --verbose`, `--include-hook-events`, `--setting-sources project`, `--settings` for the test hook, `--strict-mcp-config`, `--permission-prompts none` and `--no-session-persistence`.
+**The run:** Haiku 5.5 in a new, empty folder, one `echo` command, 2 turns, $0.0025. Flags: `--output-format stream-json --verbose`, `--include-hook-events`, `--setting-sources project`, `--settings` with a test hook, `--strict-mcp-config`, `--permission-prompts none`, `--no-session-persistence`, `--max-turns` and `--max-budget-usd`.
 
-**Write down**, as field names and counts only:
-- which cost and token fields the final result has, and whether our own prices give the same total
-- which hook events fired
-- which personal skills, instruction files and MCP servers still got in. Another project found that a personal `CLAUDE.md` does
+### Cost
+- The last line has `type: result`, with `total_cost_usd`, `num_turns`, `usage` and `modelUsage`.
+- `modelUsage.<model>` has `inputTokens`, `outputTokens`, `thinkingTokens`, `cacheReadInputTokens`, `cacheCreationEphemeral5mInputTokens`, `cacheCreationEphemeral1hInputTokens`, `costUSD` and `costBasis`, which was `list`.
+- The prices in section 4 give the same $0.00251292: 4 input tokens, 94 output, 40,952 read from the cache and 10,280 written to the 1-hour cache.
+- **Take tokens from the final result only.** The live lines added up to 23 output tokens instead of 94.
+- A `rate_limit_event` line has `rate_limit_info` with `status`, `rateLimitType` and `resetsAt`. A long trial can use it to pause.
 
-**Already answered by the docs:** Claude Code keeps the login inside its config folder on Windows and Linux. So a new, empty `CLAUDE_CONFIG_DIR` has no login, and the user has to sign in there once. Phase 4 needs that, not this run. Source: [authentication](https://code.claude.com/docs/en/authentication).
+### Hooks
+- `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `Stop` and `SessionEnd` fired.
+- In the output they are `system` lines with `subtype` `hook_started` and `hook_response`, and the fields `hook_event`, `hook_name`, `outcome` and `exit_code`. `SessionEnd` did not show up there.
+- Tool hooks get `tool_name`, `tool_input`, `tool_use_id`, `session_id`, `transcript_path`, `cwd`, `permission_mode`, `model` and `effort`. `PostToolUse` also gets `tool_response` and `duration_ms`.
+
+### What gets in from the user's own setup
+With `--setting-sources project` and `--strict-mcp-config`:
+
+| What | Got in? | What keeps it out |
+|---|---|---|
+| Personal skills and MCP servers | No | These two flags |
+| `CLAUDE.md` in the config folder | No. Without `--setting-sources` it did | This flag |
+| Notes that Claude Code keeps by itself | **Yes.** A work folder inside another git repository got that project's notes | A `.git` of its own in the work folder. Also set `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` |
+| `CLAUDE.md` or `AGENTS.md` in a folder above | **Yes,** even with its own `.git` and a separate config folder | No such file in any folder above |
+| `~/.claude/CLAUDE.md` and `~/.claude/rules/`, when the work folder is inside the home folder | **Yes,** as if they belonged to the project | A work folder outside the home folder, or the `claudeMdExcludes` setting |
+| Skills and plugins that come with Claude Code (18 and 7) | Yes | Nothing. They are the same on both sides |
+
+- **On Windows the temporary folder is inside the home folder.** So "a new temporary folder" is not clean enough.
+- **This let nothing in:** a separate config folder, a work folder with its own `.git` and no instruction files above it, `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` and the two flags.
+- **A free way to check it:** give `claude -p` the prompt `/context`. It lists the instruction files and skills that loaded, with their size. The `system/init` line of the same output lists tools, plugins and MCP servers. It cost 0 and worked with the model address pointing nowhere. The check can fail: it did list a skill and an MCP server that we planted, until we added the two flags.
+- During a run, a hook on `InstructionsLoaded` reports each file with `file_path` and `memory_type`. It does not fire for the notes that Claude Code keeps by itself.
+- Do not test this under `Temp/claude`. Claude Code uses that folder for its own files and did not read instruction files there, so everything looked clean.
+
+### Cache, tools and leftovers
+- The first prompt had 25,538 tokens, and 15,416 of them (60%) came from the cache although the folder was new. We do not know which earlier session wrote them. A new folder does not mean an empty cache.
+- The agent had 27 tools, with both `Bash` and `PowerShell`, and used `PowerShell` for the `echo`. A token saver that only watches `Bash` would have missed it.
+- `--no-session-persistence` left no session log, so trial runs will not show up in `scan`.
+
+### Versions and login
+- The terminal `claude` on this laptop is 2.1.175 and has no `--permission-prompts`. VS Code uses 2.1.358, which does.
+- Claude Code keeps the login inside its config folder on Windows and Linux. A new, empty `CLAUDE_CONFIG_DIR` has no login, so the user has to sign in there once. Source: [authentication](https://code.claude.com/docs/en/authentication).
+
+**Not checked:** personal plugins, because none are installed here, and anything on macOS or Linux.
 
 ## 8. Made-up logs for tests
 

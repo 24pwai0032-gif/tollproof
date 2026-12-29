@@ -90,7 +90,7 @@ One file is one session. No `message.id` appeared in two files, but remember IDs
 | `--permission-prompts` is in 2.1.358 and missing from 2.1.175. The other flags we need are in both. | `--help` on both |
 | No personal plugins are installed here, so the run can only prove that personal skills and MCP servers stay out. | Settings file, counts only |
 
-The run uses an empty temporary folder, the cheapest model, a small budget cap and one harmless `echo` command, with a test hook that records which events fired.
+The run uses an empty temporary folder, the cheapest model, a small budget cap and one harmless `echo` command, with a test hook that records which events fired. What the user was asked to allow: one run, Haiku, capped at $0.10, with the 2.1.358 copy that comes with VS Code. Flags: `--output-format stream-json --verbose`, `--setting-sources project`, `--settings` for the test hook, `--strict-mcp-config`, `--permission-prompts none` and `--no-session-persistence`.
 
 ## 8. Made-up logs for tests
 

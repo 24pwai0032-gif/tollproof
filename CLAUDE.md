@@ -5,11 +5,15 @@ Tollgate is an open source command line tool. It tells developers whether a toke
 Read `docs/PLAN.md` and `docs/SECURITY.md` before doing anything. Read `docs/RESEARCH.md` when you need the reason behind a decision.
 
 ## How to work
+- Start with the status line at the top of `docs/PLAN.md`, and update it when it changes.
 - Build one phase at a time, in order. Do not start the next phase until the user says so.
 - At the end of a phase: run the tests, run the phase's "Done when" checks, show the real output, then stop.
 - If a check fails, say so plainly. Never edit a check to make it pass.
 - If something in the plan turns out to be wrong, stop and explain it before changing direction.
 - Commit in small steps with clear messages. Never push unless the user asks.
+- Commits and pull requests are in the user's name only. No AI co-author or "generated with" lines.
+- Keep the diagrams in `docs/ARCHITECTURE.md` in step with the code.
+- At the end of a phase, give the user the next prompts for Claude Code and Astra from `docs/PLAN.md` section 7.
 - Ask before running anything that spends model usage. State how many agent runs it needs first.
 
 ## Tech

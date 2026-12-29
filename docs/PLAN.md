@@ -1,5 +1,7 @@
 # Tollgate build plan
 
+**Status, 29 December 2026:** Phase 0 is built, except for one agent run that needs the user's OK first. It is described in `docs/log-format.md` section 7. Phase 1 has not started.
+
 ## 1. The product in one line
 **Tollgate tells you if a token saver really saves you money, tested on your own code.**
 

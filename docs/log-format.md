@@ -138,7 +138,8 @@ With `--setting-sources project` and `--strict-mcp-config`:
 | Skills and plugins that come with Claude Code (18 and 7) | Yes | Nothing. They are the same on both sides |
 
 - **On Windows the temporary folder is inside the home folder.** So "a new temporary folder" is not clean enough.
-- **This let nothing in:** a separate config folder, a work folder with its own `.git` and no instruction files above it, `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` and the two flags.
+- **`--setting-sources project` can hide the tool being tested.** A hook that we planted in the settings of a separate config folder did not run with this flag. Without it, the hook ran.
+- **This let nothing personal in, without that flag:** a separate, empty config folder, a work folder with its own `.git` and no instruction files above it, `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` and `--strict-mcp-config`. Only 17 skills that come with Claude Code were left.
 - **A free way to check it:** give `claude -p` the prompt `/context`. It lists the instruction files and skills that loaded, with their size. The `system/init` line of the same output lists tools, plugins and MCP servers. It cost 0 and worked with the model address pointing nowhere. The check can fail: it did list a skill and an MCP server that we planted, until we added the two flags.
 - During a run, a hook on `InstructionsLoaded` reports each file with `file_path` and `memory_type`. It does not fire for the notes that Claude Code keeps by itself.
 - Do not test this under `Temp/claude`. Claude Code uses that folder for its own files and did not read instruction files there, so everything looked clean.
@@ -152,7 +153,7 @@ With `--setting-sources project` and `--strict-mcp-config`:
 - The terminal `claude` on this laptop is 2.1.175 and has no `--permission-prompts`. VS Code uses 2.1.358, which does.
 - Claude Code keeps the login inside its config folder on Windows and Linux. A new, empty `CLAUDE_CONFIG_DIR` has no login, so the user has to sign in there once. Source: [authentication](https://code.claude.com/docs/en/authentication).
 
-**Not checked:** personal plugins, because none are installed here, and anything on macOS or Linux.
+**Not checked:** personal plugins, because none are installed here, a separate config folder with a login in it, and anything on macOS or Linux.
 
 ## 8. Made-up logs for tests
 

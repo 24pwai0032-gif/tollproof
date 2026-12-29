@@ -138,10 +138,20 @@ source = "https://example.com"
 ## 7. Fair runs
 
 **Same on both sides**
-- Task, exact model ID, effort, Claude Code version, permissions, time limit and spending limit per run. Turn off automatic updates.
+- Task, exact model ID, effort, Claude Code version, list of tools, permissions, time limit and spending limit per run. Turn off automatic updates.
 - How long the cache lasts. An API key gets 5 minutes by default and a subscription 1 hour, and they cost different amounts. Set the one the user really has.
-- Nothing personal gets in. Use a separate Claude Code config folder, a work folder outside the user's home folder, and a short list of allowed environment variables. The config folder is empty when the run uses an API key. Otherwise it holds only a login that the user made there through Claude Code itself.
-- Every run gets a fresh copy of the task in a new folder. Folder names are unique and equally long, so neither side starts with a warmer cache. Compare the cache reads of the first reply, and warn if one side regularly starts warmer.
+- Every run gets a fresh copy of the task in a new folder. Folder names are unique and equally long.
+
+**Nothing personal gets in**
+- Use a separate Claude Code config folder. It is empty when the run uses an API key. Otherwise it holds only a login that the user made there through Claude Code itself.
+- Give the work folder its own `.git`, and keep it outside the user's home folder. No folder above it may hold a `CLAUDE.md`, an `AGENTS.md` or a `.claude` folder. On Windows the temporary folder is inside the home folder. If there is no other place, exclude the files above it with the `claudeMdExcludes` setting.
+- Turn off the notes that Claude Code keeps by itself, and pass on a short list of allowed environment variables.
+- Do not use `--setting-sources project` to keep things out. It also hides a tool that installs itself in the user settings, and then the trial compares plain with plain. The clean config folder does the job.
+- Check it before paying. Start each side once with `/context` as the prompt, which is free. Stop if a personal file, skill or MCP server shows up. `docs/log-format.md` section 7 has the flags and the evidence.
+
+**Both sides start warm**
+- A large part of the first prompt is the same in every session. It can come from the cache even in a new folder, and costs far more when it does not. So before the first pair, and after any break longer than the cache lasts, do one tiny run per side with that side's full setup. It counts toward the budget cap, not toward the result.
+- Compare the cache reads of the first reply, and warn if one side regularly starts warmer.
 
 **Order**
 - Fix the number of pairs before the first run. Adding pairs until a tool wins makes false wins likely.
@@ -244,6 +254,7 @@ More tasks beat more repeats. Use 10 different tasks once each before repeating 
 ## 13. What a result cannot tell you
 
 - It holds for the model, effort and versions that were tested. Nothing else.
+- Other people's tools are tested in a Linux container. On Windows the agent also has a `PowerShell` tool, so a token saver that only watches `Bash` saves less there.
 - Short tasks may not behave like long sessions, where most of the cost is old context. Show how long the user's real sessions are next to how long the trial runs were.
 - Money the tool spends itself, such as on its own model calls, is not counted.
 - A proxy sits between Claude Code and the provider and could report wrong token counts. Compare the trial's total with the provider's own usage page for that key.

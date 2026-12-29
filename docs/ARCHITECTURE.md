@@ -39,9 +39,12 @@ sequenceDiagram
     participant A as Agent
     participant G as Fresh copy for grading
     User->>T: trial run with a tool, 10 pairs, claim 60%
-    T->>User: At most 14% on your logs. 20 agent runs. Continue?
+    T->>A: Free start of both sides, without a model call
+    A-->>T: Nothing personal got in, and the tool loaded
+    T->>User: At most 14% on your logs. 20 agent runs and 2 tiny warm-ups. Continue?
     User->>T: Yes, with this budget cap
     Note over T: Pairs, order and versions are now fixed
+    T->>A: One warm-up run per side, not counted
     loop Each pair, both sides, random order
         T->>W: Copy in the task, without the real fix
         T->>A: Start, with or without the tool

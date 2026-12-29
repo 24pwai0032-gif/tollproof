@@ -13,7 +13,8 @@ Read `docs/PLAN.md` and `docs/SECURITY.md` before doing anything. Read `docs/RES
 - Ask before running anything that spends model usage. State how many agent runs it needs first.
 
 ## Tech
-- Python 3.11+, managed with `uv`. Tests in `pytest`, linting in `ruff`.
+- Python 3.11+, managed with `uv`. Develop on 3.12. Tests in `pytest`, linting in `ruff`.
+- On the main laptop, Windows Smart App Control blocks unsigned launchers and brand-new compiled packages. Run `uv run python -m pytest` and `uv run python -m tollgate_ai`. Keep the `exclude-newer` date in `pyproject.toml`.
 - Package `tollgate_ai`, PyPI name `tollgate-ai`, command `tollgate`. Plain `tollgate` is taken on PyPI and npm.
 - CLI: `typer` and `rich`. Storage: `sqlite3`. Statistics: `numpy` and `scipy`. Config: YAML.
 - `tollgate_ai/guard/hook.py` runs on tool calls, so it uses the standard library only and must start fast.

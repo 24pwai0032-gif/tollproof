@@ -38,6 +38,8 @@ Biggest leak: the same test error came back 9 times in one session.
 See the evidence:  tollgate scan --show 1
 ```
 
+Some Windows PCs block the `tollgate` launcher (Smart App Control). There, use `uvx --from tollgate-ai python -m tollgate_ai scan`.
+
 ### Pick a tool to test
 ```
 $ tollgate trial init
@@ -96,6 +98,9 @@ tests/fixtures/      made-up logs only, never real ones
 docs/
 ```
 
+### Counting usage
+One reply is written as several log lines that all repeat the same usage. Adding up every line gives about 3 times too much. Count each `message.id` once, across all files, and skip the lines that hold second copies of tool calls. Details are in `docs/log-format.md`.
+
 ### Scan rules
 | Rule | Counts when | Must not count |
 |---|---|---|
@@ -105,12 +110,18 @@ docs/
 
 Clean an error by removing times, paths, line numbers, memory addresses and random IDs, then hash it.
 
-Log scans cannot see edits made outside the agent, so these results stay labelled `estimated`.
+A failed call is one marked `is_error`, or one with `hiddenRunFailure`. Newer versions write that field when a pipe hid a failed test. Older logs miss those failures.
+
+The log does not reliably say which files a shell command changed. Treat every command that is not clearly read-only as a file change. This is about commands between the two runs, not the repeated command itself.
+
+Log scans cannot see every edit made outside the agent, so these results stay labelled `estimated`.
 
 ### What a wasted result costs
 A repeated result is paid for when it enters the context, then again at the cheaper cached price on every later turn:
 
 `tokens x input price x (cache write rate + cache read rate x later turns)`
+
+The cache write rate is 1.25 for the 5-minute cache and 2 for the 1-hour cache. The log says which one was used. Read rates differ by model.
 
 Stop counting at compaction. If the later turns are unknown, count only the first part.
 
@@ -126,12 +137,14 @@ If a repo has too few usable commits, use the starter tasks.
 
 **Fair runs**
 - Both sides get the same task, model, effort, agent version, permissions and limits. Only the tested tool differs.
+- Use one Claude Code version for the whole trial, 2.1.358 or newer. Version 2.1.175 has no `--permission-prompts`.
+- Fix the number of pairs before the first run. Adding pairs until a tool wins makes false wins likely.
 - Randomise which side goes first in each pair, and mix the tasks.
 - Give each run a fresh copy of the folder.
 - Keep the user's other plugins and MCP servers out of both sides.
 - Confirm the tested tool really loaded. If not, the pair is invalid.
 - Failed tasks count. Only infrastructure failures, such as rate limits, are re-run, and every one is listed.
-- Save after each run so a trial can be resumed.
+- Save after each run so a trial can be resumed. If the user or the budget cap stops it early, show progress but no verdict.
 
 **Verdict**
 - Main number: the average cost ratio across tasks (geometric mean).
@@ -143,13 +156,13 @@ If a repo has too few usable commits, use the starter tasks.
 | Verdict | Rule |
 |---|---|
 | SAVES | Whole range is below zero change, and it solved at least as many tasks |
-| SAVES, BUT RISKY | Whole range is below zero change, but it solved fewer tasks |
+| SAVES, BUT SOLVED FEWER | Whole range is below zero change, but it solved fewer tasks |
 | COSTS MORE | Whole range is above zero change |
 | NOT PROVEN | Anything else |
 
-Always show tasks solved, cost per solved task, turns, and tokens by type. Solving as many tasks in a small trial does not prove equal quality, so the report must say that.
+Always show tasks solved, cost per solved task, turns, and tokens by type. One task more or less is often luck, so also show how many tasks only one side solved, and say if that gap could be luck (exact sign test). Solving as many tasks in a small trial does not prove equal quality, so the report must say that.
 
-**How many pairs?** If the same task varies by about 25% in cost between runs, an 80% chance of spotting a 30% saving takes roughly 10 pairs, 20% takes roughly 22, and 10% takes roughly 90. The 25% is an assumption. Replace it with our own data after Phase 3.
+**How many pairs?** If the same task varies by about 25% in cost between runs, an 80% chance of spotting a 30% saving takes roughly 10 pairs, 20% takes roughly 22, and 10% takes roughly 90. Treat these as minimums. The 25% is an assumption, and they also assume the tool helps every task equally. Replace them with our own data after Phase 3.
 
 ### Guard
 Three modes: `watch` (default, only records), `nudge` (adds one short note), `off`. No blocking in version 1.
@@ -173,20 +186,22 @@ Each phase ends with something that works. Stop after each one.
 **Done when:** tests pass, and `docs/log-format.md` answers each point with evidence.
 
 ### Phase 1: scan
+- Write this test first: a reply split over several lines is counted once.
 - Build the log reader, prices file, three detectors, terminal report, `--json` and `--show`.
+- Give each model its own prices for input, output, cache reads, 5-minute writes and 1-hour writes. Some models also cost more for long prompts.
 - Skip broken or unknown lines, and report how many were skipped.
 
 **Done when:** every rule has tests for both columns of the scan table, totals match a hand-counted sample log, and it runs on the user's real logs without printing any private content.
 
 ### Phase 2: checkpoint
-Run `scan` on the user's logs and, if possible, a few volunteers'. Write the results in `docs/findings.md`.
+Run `scan` on the user's logs and a few volunteers'. The user has only about 6 main sessions, too few to decide the guard's future alone. Write the results in `docs/findings.md`.
 
 **Done when:** we know which leak costs most. If error streaks and re-runs are under about 3% of spend, the guard drops to the end of the list. `trial` goes ahead either way.
 
 ### Phase 3: trial
 - Build in this order: starter tasks, workspace copies, runner, statistics, verdict, then the git history miner.
 - Test everything with a fake agent first, so it costs nothing.
-- Build the Docker runner before testing any third-party tool.
+- Build the Docker runner before testing any third-party tool. Before that, check that one container can finish a run on a laptop with 8 GB of RAM. Run one container at a time.
 - First real trial: plain Claude Code against plain Claude Code. The right answer is "NOT PROVEN".
 - Then simulate many fake trials with no real difference. False wins should be rare, close to 2.5% in the saving direction.
 
@@ -200,11 +215,15 @@ Build `report.html`: verdict, dot chart, setup, limits and how to repeat it. One
 ### Phase 5: guard
 Build the hook, state storage, safe install and uninstall, and the three modes. Then run it through `trial`.
 
+- Start the hook with `python -m`, not the `tollgate` launcher, which Windows may block.
+- Notice failed tests hidden by a pipe. Claude Code marks those as successes.
+
 **Done when:** a crash inside the hook never affects the agent, uninstall restores the settings exactly, the added delay is measured, and the trial result is written down even if it is bad.
 
 ### Phase 6: launch
 - Test 3 popular token savers with pinned versions. Send authors the results before publishing.
 - Compare the detectors with the public labelled data and publish the mistakes.
+- Test the install on a Windows PC with Smart App Control on.
 - Write the README, a 60 second demo, and choose a license (Apache 2.0 suggested).
 - Post on Hacker News and Claude Code communities.
 
@@ -241,12 +260,66 @@ Every phase must also pass the parts of `docs/SECURITY.md` that apply to it. Pha
 1. **Name.** `tollgate` is taken on PyPI and npm by similar AI agent tools. We use `tollgate-ai` for now. `tollproof` had no package on either when checked on 29 December 2026.
 2. **License.** Apache 2.0 suggested.
 
-## 7. Prompts to paste into Claude Code
-**Start:**
-> Read CLAUDE.md, docs/PLAN.md, docs/SECURITY.md and docs/RESEARCH.md. Tell me in 10 lines what we are building and anything you think is wrong with the plan. Then do Phase 0 only. Ask me before running any agent sessions.
+## 7. Prompts to paste
+"Astra" is Codex running `gpt-6.3-astra` on extra high. It reads `AGENTS.md` by itself, so its prompts stay short.
+
+| Step | Claude Code | Astra |
+|---|---|---|
+| Phase 0 is done | Waits | A. Review the setup |
+| Phase 1 | Next phase, N = 1 | B. Made-up logs, at the same time |
+| Phase 1 is built | Merge Astra's work | C. Review, N = 1 |
+| Phase 3 | Next phase, N = 3 | D. Starter tasks, once the task format exists. Then C, N = 3 |
+| Phase 4 | Next phase, N = 4 | E. Report page, once the report data format exists |
+| Phase 5 | Next phase, N = 5 | F. Break the guard, once it is built |
+| Phase 6 | Next phase, N = 6 | G. README and demo |
+
+### Claude Code
 
 **Next phase:**
 > Phase [N] is approved. Build Phase [N] only. Write the tests first. When finished, show me each "Done when" check with its real output, then stop.
 
 **Review before moving on:**
 > Act as a strict reviewer. Look for wrong token counts, private data leaks, Windows problems and any claim we cannot prove. List problems by how serious they are. Do not fix anything yet.
+
+**Merge Astra's work:**
+> Merge the branch `[branch]`. First check that it only touches the folders Astra was given. Then run all tests and list every place where Astra's numbers and yours differ, with who you think is right and why. Do not change either side until I decide.
+
+### Astra
+**A. Review the setup:**
+> Review Phase 0 as a strict reviewer. Do not change any files, do not run `claude`, and do not push.
+> 1. Run `uv sync`, `uv run python -m pytest`, `uv run ruff check .` and `uv run ruff format --check .`.
+> 2. Read `docs/log-format.md`. Find any conclusion that its own evidence does not support, and anything missing that you would need to write made-up logs in the section 8 format.
+> 3. Find places where `docs/PLAN.md`, `docs/log-format.md`, `docs/SECURITY.md` and `CLAUDE.md` disagree.
+> 4. Check `.github/workflows/ci.yml` for mistakes on Windows and Linux.
+>
+> List only real problems, most serious first, each with the file, line, evidence and a suggested fix. Say what you could not check. Then stop.
+
+**B. Made-up logs:**
+> Write the made-up logs for Phase 1. First run `git worktree add ../tollgate-astra -b astra/phase-1-fixtures` and work only in that folder. Only edit `tests/fixtures/`. Use the format in `docs/log-format.md` section 8. Do not look at the reader or detector code on any branch, because your numbers are the independent check on it.
+>
+> Make one small case for each of these:
+> - every "Counts when" and every "Must not count" in the scan rules in `docs/PLAN.md`
+> - one reply over 4 lines with the same usage, and one whose lines have a tool result in between
+> - 5-minute and 1-hour cache writes, a `<synthetic>` reply, a subagent and a compaction
+> - `api-request-blob` and `call-started` copies of a call, a broken line and an unknown line type
+> - the same error with different times, paths, line numbers and memory addresses
+> - a failed test hidden by a pipe, and a search that found nothing
+> - Windows paths, Linux paths and non-English text
+> - the fake key `sk-test-TOLLGATE-FAKE` in a command, an output and a file path
+>
+> Count every number in `expected.json` by hand. If a rule is unclear, leave that case out and list it as a question. Do not guess. Check that every line is valid JSON except the broken one. Commit on your branch, do not merge or push. Then list your cases and questions, and stop.
+
+**C. Review a phase:**
+> Phase [N] is built on `main`. Review it as a strict reviewer. Do not change any files and do not push. Read the "Done when" line for Phase [N] in `docs/PLAN.md` and the parts of `docs/SECURITY.md` it must pass, then run the tests. Look for wrong token counts, private data leaks, Windows problems and any claim we cannot prove. Prove each problem with a small failing example in a temporary folder outside the repo. List problems most serious first, with the file, line, proof and a suggested fix. Then stop.
+
+**D. Starter tasks:**
+> Write 10 starter tasks in `starter_tasks/`, using the task format in [file]. Work in a new worktree on the branch `astra/phase-3-tasks` and edit nothing else. Each task is a tiny Python project with one bug or missing feature, a clear prompt, and hidden tests that fail before the fix and pass after it. Mix easy and medium. No network, nothing to install except pytest, and it must work on Windows and Linux. Prove each task by running its hidden tests before and after your own fix, and show the output. Never leave the fix where the agent being tested could see it. Commit, do not merge or push, and stop.
+
+**E. Report page:**
+> Build the report page. Only edit `src/tollgate_ai/report/html.py`, `src/tollgate_ai/report/template.html` and their tests, in a new worktree on the branch `astra/phase-4-report`. Use the report data format in [file]. One offline file, light and dark, loading nothing from the internet. Show the verdict first, then the range in plain words, one dot per pair, tasks solved, setup, limits and how to repeat it. Leave out code, prompts, paths and repo names. Escape everything: a plugin called `<script>alert(1)</script>` must show as plain text. Try it with made-up data for all four verdicts and an unfinished trial, and show me screenshots. Commit, do not merge or push, and stop.
+
+**F. Break the guard:**
+> Try to break the guard in `src/tollgate_ai/guard/`. Do not change it. Work in a temporary folder with a made-up settings file, never the real one. Try bad JSON, missing fields, huge input, a locked or damaged database, a read-only folder, two sessions at once, non-English paths, and uninstalling after the user edited the settings by hand. The guard must never block the agent and never return `allow` or `deny`, and uninstall must restore the settings exactly. Report what broke, with exact steps. Then stop.
+
+**G. README and demo:**
+> Write `README.md` and a script for a 60 second demo, in a new worktree on the branch `astra/phase-6-readme`. Use only numbers from our own published runs, and label example output as an example. Say clearly what Tollgate cannot tell you, and cover Windows PCs that block the `tollgate` launcher. Plain and short, no em dashes. Commit, do not merge or push, and stop.

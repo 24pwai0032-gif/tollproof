@@ -6,23 +6,28 @@ These diagrams follow `docs/PLAN.md`. So far only the `tollgate` command itself 
 
 ```mermaid
 flowchart LR
-    subgraph scan["tollgate scan"]
+    subgraph scan["tollgate scan: could it save me money?"]
         logs[("Claude Code logs<br/>read only")] --> reader["logs/<br/>reader and prices"]
-        reader --> db[("SQLite<br/>counts and hashes only")]
-        db --> detect["detect/<br/>re-runs, error streaks,<br/>repeat reads"]
-        detect --> terminal["report/<br/>terminal summary"]
+        reader --> split["scan/<br/>split the spend"]
+        split --> ceiling["scan/<br/>the most a tool could save"]
+        split --> leaks["scan/<br/>leaks"]
+        ceiling --> terminal["report/<br/>terminal, nothing saved"]
+        leaks --> terminal
     end
-    subgraph trial["tollgate trial"]
-        repo[("Your git history")] --> tasks["trial/<br/>tasks with hidden tests"]
-        starter[("starter_tasks/")] --> tasks
-        tasks --> plain["Plain Claude Code"]
-        tasks --> tested["Claude Code<br/>with the tool being tested"]
+    subgraph trial["tollgate trial: does it save me money?"]
+        starter[("starter_tasks/")] --> tasks["trial/<br/>tasks with hidden tests"]
+        repo[("Your git history")] --> tasks
+        tasks --> plain["Plain agent"]
+        tasks --> tested["Agent with one tool"]
         plain --> stats["trial/<br/>statistics"]
         tested --> stats
         stats --> report["report/<br/>verdict and report.html"]
     end
-    guard["tollgate guard"] -. "is tested like any other tool" .-> tested
+    ceiling -. "is a trial worth paying for?" .-> trial
+    guard["tollgate guard, optional"] -. "is tested like any other tool" .-> tested
 ```
+
+The agent is a plug. A fake agent and Claude Code fit the same place, so tests cost nothing.
 
 ## One trial
 
@@ -30,29 +35,47 @@ flowchart LR
 sequenceDiagram
     actor User
     participant T as Tollgate
-    participant W as Clean folder
-    participant A as Claude Code
-    User->>T: trial run with a plugin and 10 pairs
-    T->>User: This is 20 agent runs. Budget cap? Continue?
-    User->>T: Yes
-    Note over T: Pairs, order and version are now fixed
+    participant W as Work folder
+    participant A as Agent
+    participant G as Fresh copy for grading
+    User->>T: trial run with a tool, 10 pairs, claim 60%
+    T->>User: At most 14% on your logs. 20 agent runs. Continue?
+    User->>T: Yes, with this budget cap
+    Note over T: Pairs, order and versions are now fixed
     loop Each pair, both sides, random order
         T->>W: Copy in the task, without the real fix
-        T->>A: Start, with or without the plugin
+        T->>A: Start, with or without the tool
         A->>W: Work on the task
-        A-->>T: Cost, turns and tokens
-        T->>W: Copy in the hidden tests and run them
-        W-->>T: Solved or not solved
+        A-->>T: Cost, turns, tokens, and proof that the tool was on
+        T->>G: Original task, the agent's changes and the hidden tests
+        G-->>T: Solved or not solved
         T->>T: Save this run
     end
     alt Every pair finished
-        T-->>User: Verdict and report.html
+        T-->>User: Verdict, claim check and report.html
     else Stopped early
         T-->>User: Progress only, no verdict
     end
 ```
 
-## The guard
+## Where the key is
+
+Only for tools made by other people. The tool being tested never sees the key, and never has the internet.
+
+```mermaid
+flowchart LR
+    subgraph box["Container, no internet"]
+        agent["Claude Code"] --- tool["Tool being tested"]
+        work[("Throwaway copy<br/>of the task")]
+        agent --> work
+    end
+    agent -- "requests without a key" --> relay["Relay<br/>adds the key"]
+    relay --> provider["Model provider"]
+    key[("Separate key with<br/>a low limit")] --> relay
+    work -- "changed files" --> grade["Another container<br/>hidden tests, no tool"]
+```
+
+## The guard, if we build it
 
 ```mermaid
 flowchart TD

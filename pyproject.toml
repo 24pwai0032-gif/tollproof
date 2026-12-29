@@ -33,7 +33,7 @@ testpaths = ["tests"]
 line-length = 100
 
 [tool.ruff.lint]
-# S: security rules (shell=True, pickle, unsafe YAML). PTH: use pathlib.
+# S: security rules (shell=True, unsafe loading). PTH: use pathlib.
 # TID251: the banned imports below.
 select = ["E", "F", "W", "I", "UP", "B", "PTH", "S", "TID251"]
 
@@ -43,11 +43,21 @@ select = ["E", "F", "W", "I", "UP", "B", "PTH", "S", "TID251"]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "aiohttp".msg = "Tollgate makes no network calls."
+"asyncio.open_connection".msg = "Tollgate makes no network calls."
+"asyncio.start_server".msg = "Tollgate makes no network calls."
 "ftplib".msg = "Tollgate makes no network calls."
 "http.client".msg = "Tollgate makes no network calls."
+"http.server".msg = "Tollgate makes no network calls."
 "httpx".msg = "Tollgate makes no network calls."
+"imaplib".msg = "Tollgate makes no network calls."
+"poplib".msg = "Tollgate makes no network calls."
 "requests".msg = "Tollgate makes no network calls."
 "smtplib".msg = "Tollgate makes no network calls."
 "socket".msg = "Tollgate makes no network calls."
+"socketserver".msg = "Tollgate makes no network calls."
 "urllib.request".msg = "Tollgate makes no network calls."
 "urllib3".msg = "Tollgate makes no network calls."
+"webbrowser".msg = "Tollgate makes no network calls."
+"xmlrpc".msg = "Tollgate makes no network calls."
+"pickle".msg = "Unsafe to load. Use JSON, or TOML for config files."
+"yaml".msg = "Unsafe to load. Use JSON, or TOML for config files."

@@ -55,7 +55,7 @@ Risk: it runs on the agent's tool calls.
 
 ## 5. Our own code
 - No `shell=True`. Pass commands as lists.
-- Never `pickle`. Config files are TOML, read with `tomllib`. If YAML is ever needed, `yaml.safe_load` only.
+- Never `pickle` or YAML. Config files are TOML, read with `tomllib`. The linter refuses both, and every network module we know of. It only sees names in the code, so a test must also run `scan` with the network switched off.
 - Block path escapes and symlinks that lead outside the work folder.
 - Turn off git hooks when Tollgate runs git on a user's repo.
 

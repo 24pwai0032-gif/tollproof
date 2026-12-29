@@ -58,7 +58,7 @@ From the [hooks docs](https://code.claude.com/docs/en/hooks), [headless docs](ht
 - `--bare` skips hooks and does not use a subscription login. Do not use it for trials of hook-based tools.
 - Useful flags: `--plugin-dir`, `--settings`, `--setting-sources`, `--strict-mcp-config`, `--max-budget-usd`, `--permission-prompts none`.
 - `-p` runs a project's hooks even in a folder that was never trusted. Only run trials on code you trust.
-- [Cache prices](https://platform.claude.com/docs/en/build-with-claude/prompt-caching): 5-minute writes cost 1.25x input. Reads cost 0.1x by default and less on some newer models. Keep prices in an editable file.
+- [Cache prices](https://platform.claude.com/docs/en/build-with-claude/prompt-caching): 5-minute writes cost 1.25x input and 1-hour writes cost 2x. Reads cost 0.1x by default and less on some newer models. Keep prices in an editable file.
 - Codex also has [hooks](https://learn.chatgpt.com/docs/hooks.md) with `PreToolUse` and `PostToolUse`, so it can come later.
 
 ## 7. Public data for checking our rules

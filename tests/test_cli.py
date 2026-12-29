@@ -4,6 +4,7 @@ These use `python -m tollgate_ai` because Windows Smart App Control blocks the u
 `tollgate.exe` launcher. CI runs the plain `tollgate` command as its own step.
 """
 
+import os
 import subprocess
 import sys
 import tomllib
@@ -16,8 +17,15 @@ PYPROJECT = Path(__file__).parents[1] / "pyproject.toml"
 
 
 def run(*args: str) -> subprocess.CompletedProcess[str]:
+    # The Claude Code chat sets PYTHONIOENCODING. That changes how Tollgate writes, but not how
+    # this test reads. Leave it out, so the test sees the same output as in a normal terminal.
+    env = {name: value for name, value in os.environ.items() if name != "PYTHONIOENCODING"}
     return subprocess.run(
-        [sys.executable, "-m", "tollgate_ai", *args], capture_output=True, text=True, timeout=60
+        [sys.executable, "-m", "tollgate_ai", *args],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        env=env,
     )
 
 

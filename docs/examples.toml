@@ -1,0 +1,543 @@
+# Small worked examples for docs/METHOD.md. All of them are made up, except where it says so.
+#
+# Each one settles a rule that two people could read in two ways. The tests work out every
+# number here again. When the code for a rule exists, its examples are also tests of that code.
+# Costs are in dollars. Changes, ranges and claims are in percent.
+
+# ---------------------------------------------------------------------------------------
+# What one reply costs: METHOD.md section 2, prices in log-format.md section 4
+# ---------------------------------------------------------------------------------------
+
+[[reply]]
+why = "Every kind of token has its own price"
+model = "claude-opus-5-6"
+usage = { input = 4, cache_read = 10000, write_5m = 0, write_1h = 2000, output = 100 }
+cost = 0.020016
+
+[[reply]]
+why = "Not made up: our one real run. Claude Code reported exactly this total"
+model = "claude-haiku-5-5"
+usage = { input = 4, cache_read = 40952, write_5m = 0, write_1h = 10280, output = 94 }
+cost = 0.00251292
+
+[[reply]]
+why = "Both kinds of write in one reply: each written token pays $7.25 per million, the average weighted by tokens. Not $6.50, halfway between the two prices"
+model = "claude-opus-5-6"
+usage = { input = 0, cache_read = 0, write_5m = 1000, write_1h = 3000, output = 0 }
+cost = 0.029
+
+[[reply]]
+why = "A Haiku 5.5 prompt of exactly 100,000 tokens still has the low price"
+model = "claude-haiku-5-5"
+usage = { input = 0, cache_read = 99000, write_5m = 0, write_1h = 1000, output = 100 }
+cost = 0.00124
+
+[[reply]]
+why = "One token more, and every token of the reply costs 5 times as much, output too"
+model = "claude-haiku-5-5"
+usage = { input = 0, cache_read = 99001, write_5m = 0, write_1h = 1000, output = 100 }
+cost = 0.00620005
+
+[[reply]]
+why = "Run only in the US: 1.1 times the list price"
+model = "claude-opus-5-6"
+usage = { input = 4, cache_read = 10000, write_5m = 0, write_1h = 2000, output = 100, inference_geo = "us" }
+cost = 0.0220176
+
+[[reply]]
+why = "A model that is not in the table has no price, and we do not guess one"
+model = "claude-opus-9"
+usage = { input = 4, cache_read = 10000, write_5m = 0, write_1h = 2000, output = 100 }
+cost = "unknown"
+
+[[reply]]
+why = "Any speed other than standard has no price either"
+model = "claude-opus-5-5"
+usage = { input = 4, cache_read = 10000, write_5m = 0, write_1h = 2000, output = 100, speed = "fast" }
+cost = "unknown"
+
+# ---------------------------------------------------------------------------------------
+# --days: METHOD.md section 2
+# ---------------------------------------------------------------------------------------
+
+[days]
+now = "2026-01-31T12:00:00.000Z"
+days = 7
+counts = ["2026-01-24T12:00:00.000Z", "2026-01-31T12:00:00.000Z"]    # both ends are included
+does_not_count = ["2026-01-24T11:59:59.999Z"]
+
+# ---------------------------------------------------------------------------------------
+# The context was cut: METHOD.md section 3, step 3
+# ---------------------------------------------------------------------------------------
+
+[[cut]]
+why = "Nothing new"
+last_prompt = 1000
+last_output = 100
+prompt = 1100
+new = 0
+cut = false
+
+[[cut]]
+why = "The prompt grew, but by less than the last output, so something was removed"
+last_prompt = 1000
+last_output = 100
+prompt = 1050
+new = -50
+cut = true
+
+# ---------------------------------------------------------------------------------------
+# A ceiling is not a strict limit: METHOD.md section 4
+# ---------------------------------------------------------------------------------------
+
+[price_step]
+why = "A tool removes 2,000 tokens that were read from the cache, and the prompt falls below the line"
+model = "claude-haiku-5-5"
+cache_read = 101000
+removed = 2000
+cost_of_removed = 0.0001
+real_saving = 0.00406
+
+# ---------------------------------------------------------------------------------------
+# Cold restarts: METHOD.md section 5. `counts` needs 20% of the last prompt and 1,000 tokens
+# ---------------------------------------------------------------------------------------
+
+[[cold_restart]]
+why = "19% missed. The last output is not part of the last prompt"
+last_prompt = 10000
+last_output = 200
+cache_read = 8100
+missed = 1900
+counts = false
+
+[[cold_restart]]
+why = "Exactly 20%"
+last_prompt = 10000
+last_output = 200
+cache_read = 8000
+missed = 2000
+counts = true
+
+[[cold_restart]]
+why = "More than 20%, but fewer than 1,000 tokens"
+last_prompt = 4500
+last_output = 100
+cache_read = 3501
+missed = 999
+counts = false
+
+[[cold_restart]]
+why = "The worked example in section 3, with a long break before reply 3"
+last_prompt = 12000
+last_output = 100
+cache_read = 0
+missed = 12000
+counts = true
+cost = 0.0936                       # Opus 5.6: 12,000 x ($8 - $0.20) per million
+
+[[restart_reason]]
+last_write = "1h"
+minutes = 61
+same_model = true
+reason = "after a break"
+
+[[restart_reason]]
+last_write = "5m"
+minutes = 6
+same_model = true
+reason = "after a break"
+
+[[restart_reason]]
+last_write = "1h"
+minutes = 6
+same_model = true
+reason = "other reason"
+
+[[restart_reason]]
+last_write = "1h"
+minutes = 61
+same_model = false                  # a new model starts with an empty cache, break or not
+reason = "other reason"
+
+[[restart_reason]]
+last_write = "both"
+minutes = 20
+same_model = true
+reason = "unknown"
+
+# ---------------------------------------------------------------------------------------
+# Repeats: METHOD.md section 5
+# ---------------------------------------------------------------------------------------
+
+[commands]
+on_the_list = [
+    "cat src/app.py",
+    "uv run python -m pytest -q 2>&1 | tail -5",
+    "cd backend && npm test",
+    "git status; git diff --stat",
+    "Get-Content app.py | Select-String total",
+]
+not_on_the_list = [
+    "python app.py",
+    "catalog --list",
+    "cat a.txt > b.txt",
+    "ruff check --fix .",
+    "find . -name '*.tmp' -delete",
+    "cat $(ls -t | head -1)",
+    "git commit -m done",
+    "pytest &",
+    "grep -E 'a|b' app.py",         # the | is in quotes, but we do not look at quotes
+]
+
+[[same_result]]
+why = "Only the duration differs"
+first = "3 passed in 0.31s"
+second = "3 passed in 0.28s"
+same = true
+
+[[same_result]]
+why = "A progress check that shows something new is not a repeat"
+first = "done: 10 of 50"
+second = "done: 20 of 50"
+same = false
+
+[[same_error]]
+why = "Folder, line number and drive do not matter"
+first = 'C:\demo\src\app.py:12: TypeError: unsupported operand'
+second = '/home/demo/src/app.py:98: TypeError: unsupported operand'
+cleaned = "app.py:#: TypeError: unsupported operand"
+same = true
+
+[[same_error]]
+why = "Memory addresses and random IDs do not matter"
+first = "AttributeError: <App object at 0x7f3a2c9d> (id 3f2b8c1d-0a4e-4b7c-9d2e-5f6a7b8c9d0e)"
+second = "AttributeError: <App object at 0x10be44f0> (id 9a8b7c6d-1e2f-4a3b-8c4d-0e1f2a3b4c5d)"
+cleaned = "AttributeError: <App object at #> (id #)"
+same = true
+
+[[same_error]]
+why = "Another key is another error"
+first = "KeyError: 'total'"
+second = "KeyError: 'name'"
+cleaned = "KeyError: 'total'"
+same = false
+
+[[same_error]]
+why = "The last line is the same, the error is not. That is why every error line counts"
+first = """
+FAILED tests/test_app.py::test_total - KeyError: 'total'
+1 failed in 0.31s"""
+second = """
+FAILED tests/test_app.py::test_name - TypeError: 'NoneType' object is not iterable
+1 failed in 0.28s"""
+cleaned = """
+FAILED test_app.py::test_total - KeyError: 'total'
+# failed in #s"""
+same = false
+
+[[same_error]]
+why = "No error word anywhere, so the last line that is not empty counts"
+first = """
+Building
+Killed
+"""
+second = """
+Building again
+Killed
+"""
+cleaned = "Killed"
+same = true
+
+[[same_file]]
+first = 'C:\demo\app.py'
+second = 'c:/demo/app.py'
+cwd = 'C:\demo'
+same = true
+
+[[same_file]]
+first = "app.py"
+second = "/home/demo/app.py"
+cwd = "/home/demo"
+same = true
+
+[[same_file]]
+first = "/home/demo/App.py"         # no drive letter, so upper and lower case matter
+second = "/home/demo/app.py"
+cwd = "/home/demo"
+same = false
+
+[repeat]
+# One file is read twice. Reply 3 does nothing but read it again, so all of it was avoidable.
+# Marked: the output of reply 3 and the second result, 3,000 tokens together.
+#   output of reply 3                      100 x $20      $0.0020
+#   both written to the cache in reply 4   3,000 x $8     $0.0240
+#   both read from the cache in reply 5    3,000 x $0.20  $0.0006
+#   rest of the prompt of reply 3          15,000 x $0.20 $0.0030
+# Pricing the same session without the repeat gives the same difference.
+model = "claude-opus-5-6"
+session = [
+    { cache_read = 0, write_1h = 10000, output = 200 },      # a Bash call
+    { cache_read = 10000, write_1h = 2000, output = 100 },   # a Read call
+    { cache_read = 12000, write_1h = 3000, output = 100 },   # the same Read call again
+    { cache_read = 15000, write_1h = 3000, output = 300 },   # text
+    { cache_read = 18000, write_1h = 500, output = 50 },     # text, after a message from the user
+]
+without_the_repeat = [
+    { cache_read = 0, write_1h = 10000, output = 200 },
+    { cache_read = 10000, write_1h = 2000, output = 100 },
+    { cache_read = 12000, write_1h = 3000, output = 300 },
+    { cache_read = 15000, write_1h = 500, output = 50 },
+]
+cost = 0.0296
+
+# ---------------------------------------------------------------------------------------
+# Verdicts: METHOD.md section 9. One cost per task, or a list with one cost per run.
+# Unless it says otherwise: every planned pair is finished, the tool was on in every run,
+# and both sides solved every task.
+# ---------------------------------------------------------------------------------------
+
+[[trial]]
+why = "The example in PLAN.md section 2"
+plain = [0.13, 0.15, 0.06, 0.13, 0.06, 0.15, 0.08, 0.06, 0.07, 0.07]
+tool = [0.15, 0.11, 0.06, 0.12, 0.04, 0.13, 0.06, 0.07, 0.08, 0.10]
+solved = [9, 8]                     # plain, with the tool
+change = -4.2
+range = [-18.9, 14.1]
+pairs_for_10_percent = 45           # METHOD.md section 12, "After a trial"
+verdict = "NOT PROVEN"
+
+[[trial]]
+why = "A clear saving"
+plain = [0.11, 0.11, 0.07, 0.05, 0.10, 0.07, 0.15, 0.06, 0.10, 0.15]
+tool = [0.07, 0.11, 0.06, 0.03, 0.05, 0.06, 0.09, 0.06, 0.06, 0.09]
+change = -29.9
+range = [-41.6, -15.1]
+verdict = "SAVES"
+
+[[trial]]
+why = "The same costs, but one task fewer was solved"
+plain = [0.11, 0.11, 0.07, 0.05, 0.10, 0.07, 0.15, 0.06, 0.10, 0.15]
+tool = [0.07, 0.11, 0.06, 0.03, 0.05, 0.06, 0.09, 0.06, 0.06, 0.09]
+solved = [10, 9]
+verdict = "SAVES, BUT SOLVED FEWER"
+
+[[trial]]
+why = "The same costs with the sides swapped. The range is the same one, seen from the other side"
+plain = [0.07, 0.11, 0.06, 0.03, 0.05, 0.06, 0.09, 0.06, 0.06, 0.09]
+tool = [0.11, 0.11, 0.07, 0.05, 0.10, 0.07, 0.15, 0.06, 0.10, 0.15]
+change = 42.6
+range = [17.8, 71.3]
+verdict = "COSTS MORE"
+
+[[trial]]
+why = "Nine small tasks cost half, one big one costs double. The user pays 53% more"
+plain = [0.10, 0.10, 0.10, 0.10, 0.10, 0.10, 0.10, 0.10, 0.10, 2.00]
+tool = [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 4.00]
+change = 53.4
+range = "none"                      # one task is most of the spend
+typical_change = -50.0
+verdict = "NOT PROVEN"
+
+[[trial]]
+why = "Two runs per task are averaged first, so this is 5 numbers per side and not 10"
+plain = [[0.10, 0.12], [0.08, 0.06], [0.15, 0.13], [0.05, 0.07], [0.11, 0.09]]
+tool = [[0.05, 0.05], [0.04, 0.04], [0.07, 0.09], [0.03, 0.03], [0.06, 0.04]]
+solved = [5, 5]
+change = -47.9
+range = [-56.6, -40.8]
+verdict = "SAVES"
+
+[[trial]]
+why = "The tool halved ten tasks, doubled ten others, and did not load on the bad ten. Leaving those out would say SAVES 50%"
+plain = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+tool = [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]
+tool_on = 10
+change = 25.0
+verdict = "NO VERDICT"
+reason = "the tool was not on"
+
+[[trial]]
+why = "On in 9 of 10 runs is just enough. The run without it still counts"
+plain = [0.11, 0.11, 0.07, 0.05, 0.10, 0.07, 0.15, 0.06, 0.10, 0.15]
+tool = [0.07, 0.11, 0.06, 0.03, 0.05, 0.06, 0.09, 0.06, 0.06, 0.09]
+tool_on = 9
+verdict = "SAVES"
+
+[[trial]]
+why = "Nobody solved anything, so being cheaper means nothing"
+plain = [0.11, 0.11, 0.07, 0.05, 0.10, 0.07, 0.15, 0.06, 0.10, 0.15]
+tool = [0.07, 0.11, 0.06, 0.03, 0.05, 0.06, 0.09, 0.06, 0.06, 0.09]
+solved = [0, 0]
+verdict = "NO VERDICT"
+reason = "plain solved too few"
+
+[[trial]]
+why = "Ten pairs, but only four tasks"
+plain = [[0.10, 0.11, 0.12], [0.08, 0.07, 0.09], [0.15, 0.14], [0.05, 0.06]]
+tool = [[0.05, 0.05, 0.06], [0.04, 0.04, 0.04], [0.07, 0.07], [0.03, 0.03]]
+verdict = "NO VERDICT"
+reason = "too few tasks or pairs"
+
+[[trial]]
+why = "Stopped one pair before the end"
+plain = [0.11, 0.11, 0.07, 0.05, 0.10, 0.07, 0.15, 0.06, 0.10, 0.15]
+tool = [0.07, 0.11, 0.06, 0.03, 0.05, 0.06, 0.09, 0.06, 0.06, 0.09]
+planned_pairs = 11
+verdict = "NO VERDICT"
+reason = "not finished"
+
+[[trial]]
+why = "One run with the tool was killed. It cost between $0.02 and its limit of $0.50, and that decides the answer"
+plain = [0.11, 0.11, 0.07, 0.05, 0.10, 0.07, 0.15, 0.06, 0.10, 0.15]
+tool = [0.07, 0.11, 0.06, 0.03, 0.05, 0.06, 0.09, 0.06, 0.06, { from = 0.02, to = 0.50 }]
+solved = [10, 9]
+verdict = "NO VERDICT"
+reason = "a missing cost decides"
+
+[[trial]]
+why = "The same, with a low limit. Both ends give the same verdict, so it stands"
+plain = [0.11, 0.11, 0.07, 0.05, 0.10, 0.07, 0.15, 0.06, 0.10, 0.15]
+tool = [0.07, 0.11, 0.06, 0.03, 0.05, 0.06, 0.09, 0.06, 0.06, { from = 0.05, to = 0.10 }]
+solved = [10, 9]
+verdict = "SAVES, BUT SOLVED FEWER"
+
+[[trial]]
+why = "Requests pass through the tool, and nobody looked at the provider's own numbers"
+plain = [0.11, 0.11, 0.07, 0.05, 0.10, 0.07, 0.15, 0.06, 0.10, 0.15]
+tool = [0.07, 0.11, 0.06, 0.03, 0.05, 0.06, 0.09, 0.06, 0.06, 0.09]
+kind = "proxy"
+verdict = "NO VERDICT"
+reason = "the provider's numbers are missing"
+
+[[trial]]
+why = "The provider counted 60% more on the side with the tool than the tool let through"
+plain = [0.11, 0.11, 0.07, 0.05, 0.10, 0.07, 0.15, 0.06, 0.10, 0.15]
+tool = [0.07, 0.11, 0.06, 0.03, 0.05, 0.06, 0.09, 0.06, 0.06, 0.09]
+kind = "proxy"
+provider_is_higher_by = [0.4, 60.0]    # percent, plain and with the tool
+verdict = "NO VERDICT"
+reason = "the provider's numbers do not match"
+
+[[trial]]
+why = "The tool also pays for its own model calls somewhere else"
+plain = [0.11, 0.11, 0.07, 0.05, 0.10, 0.07, 0.15, 0.06, 0.10, 0.15]
+tool = [0.07, 0.11, 0.06, 0.03, 0.05, 0.06, 0.09, 0.06, 0.06, 0.09]
+spends_elsewhere = true
+verdict = "NO VERDICT"
+reason = "the tool spends money elsewhere"
+
+# ---------------------------------------------------------------------------------------
+# Claims: METHOD.md section 10
+# ---------------------------------------------------------------------------------------
+
+[[claim]]
+why = "The example in PLAN.md section 2"
+range = [-18.9, 14.1]
+claim = 60
+answer = "NOT HERE"
+
+[[claim]]
+why = "Inside the range"
+range = [-41.6, -15.1]
+claim = 30
+answer = "CANNOT TELL"
+
+[[claim]]
+why = "Even the smallest saving is enough"
+range = [-41.6, -15.1]
+claim = 15
+answer = "YES, HERE"
+
+[[claim]]
+why = "Shown as 42%, but we compare unrounded numbers"
+range = [-41.6, -15.1]
+claim = 42
+answer = "NOT HERE"
+
+[[claim]]
+why = "Exactly on the edge"
+range = [-50.0, -30.0]
+claim = 30
+answer = "YES, HERE"
+
+[[claim]]
+why = "Exactly on the other edge"
+range = [-50.0, -30.0]
+claim = 50
+answer = "CANNOT TELL"
+
+[[claim]]
+why = "One task made up most of the spend"
+range = "none"
+claim = 60
+answer = "CANNOT TELL"
+
+# ---------------------------------------------------------------------------------------
+# Tasks solved: METHOD.md section 9
+# ---------------------------------------------------------------------------------------
+
+[[solved]]
+why = "The shares are 1, 1/2, 0 and 1/2, 1, 0. Both sides solved half, and two tasks differ"
+plain = [[true, true], [true, false], [false, false]]
+tool = [[true, false], [true, true], [false, false]]
+average = ["1/2", "1/2"]
+luck = 1.0                          # chance of a split at least this uneven, two-sided
+
+[[solved]]
+why = "Six tasks differ, always in favour of plain"
+plain = [[true], [true], [true], [true], [true], [true], [true]]
+tool = [[false], [false], [false], [false], [false], [false], [true]]
+average = ["1", "1/7"]
+luck = 0.03125
+
+[[solved]]
+why = "No task differs"
+plain = [[true], [false]]
+tool = [[true], [false]]
+average = ["1/2", "1/2"]
+luck = "no difference seen"
+
+# ---------------------------------------------------------------------------------------
+# May the next run start? METHOD.md section 7, "Money"
+# ---------------------------------------------------------------------------------------
+
+[[budget]]
+why = "2.40 spent, and 0.50 for this run: 2.90 fits under 3.00"
+cap = 3.00
+spent = 2.40
+started_without_a_result = 0
+limit_per_run = 0.50
+may_start = true
+
+[[budget]]
+why = "A run that was lost in a crash may have used its whole limit: 2.40 + 0.50 + 0.50"
+cap = 3.00
+spent = 2.40
+started_without_a_result = 1
+limit_per_run = 0.50
+may_start = false
+
+# ---------------------------------------------------------------------------------------
+# Several tools at once, and the dead weight control: METHOD.md sections 7, 9 and 11
+# ---------------------------------------------------------------------------------------
+
+[[t_point]]
+tasks = 10
+tools = 1
+t = 2.262                           # as in printed tables: 97.5%, 9 degrees of freedom
+
+[[t_point]]
+tasks = 20
+tools = 3
+t = 2.625                           # 99.17%, 19 degrees of freedom
+
+[dead_weight]
+why = "40,000 useless tokens on Haiku 5.5, 10 runs of 12 replies. One run started cold and had to write them"
+model = "claude-haiku-5-5"
+block = 40000
+replies = 120
+replies_that_wrote_it = 1
+write = "1h"
+plain_total = 0.06
+extra = 0.0556                      # 119 x 40,000 x $0.01 + 1 x 40,000 x $0.20, per million
+extra_percent = 92.7

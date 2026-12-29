@@ -1,6 +1,6 @@
 # How Tollgate counts and judges
 
-These are the exact rules. Two people should be able to build them separately and get the same numbers. The reasons behind them are in `docs/RESEARCH.md`.
+These are the exact rules. Two people should be able to build them separately and get the same numbers. The reasons behind them are in `docs/RESEARCH.md`. `docs/examples.toml` has a small example for each rule that could be read in two ways.
 
 Part A is `scan`: what your own logs say. Part B is `trial`: what a fair test says.
 
@@ -12,16 +12,20 @@ Part A is `scan`: what your own logs say. Part B is `trial`: what a fair test sa
 | `estimated` | Anything that rests on a guess of ours. Everything worked out from old logs is `estimated` |
 
 - Never add the two together.
-- Dollars are always list prices. People on a subscription do not pay them directly, so say "spend at list prices", never "your bill".
+- Dollars are always today's list prices, also for old replies. People on a subscription do not pay them directly, so say "spend at list prices", never "your bill".
+- Round only what is shown. Every rule uses unrounded numbers.
 
 # Part A: scan
 
 ## 2. Counting
 
-- One reply is written as several log lines that repeat the same usage. Count each `message.id` once, across all files. Field names are in `docs/log-format.md`.
+- **One reply** is all `assistant` lines with the same `message.id` in one file. Every line repeats the usage of the whole reply, so count it once, from the last line. Field names are in `docs/log-format.md`.
+- **A reply sits where its first line is**, and has the time of that line. Tool results and messages after that line belong to the next reply, even if more lines of the same reply follow them.
+- If two files hold the same `message.id`, its cost counts only once: in the file with the older line, or in the first path in alphabetical order if they are equally old. In the other file it still builds the context.
 - Price each reply with its own model's prices: input, output, cache read, 5-minute write and 1-hour write.
-- Unknown model, `speed` or `service_tier`: count the tokens, say "price unknown", and leave them out of the dollars.
-- Some model calls never reach the logs, so the total is a lower bound.
+- **Price unknown:** the model is not in our price table, or `speed` or `service_tier` is something other than `standard`. A missing field means `standard`. Count the reply and its tokens, keep it in the context, leave it out of the dollars, and say how many there were.
+- Some model calls never reach the logs, so the real total is probably higher.
+- **`--days N`** means the last N x 24 hours before `scan` started, both ends included. A reply counts if its first line is inside. Older lines still build the context and the history of repeats, but nothing they cost is counted. A session counts if one of its replies counts, or one of its subagents' replies. A leak counts if any of its cost does.
 - `scan` saves nothing. It reads the logs again each time.
 
 ## 3. Splitting the spend
@@ -30,8 +34,9 @@ Every token that was paid for gets exactly one name:
 
 | Part | What is in it |
 |---|---|
-| `start` | The first prompt of a file, and the whole prompt after a compaction: system prompt, tool definitions, `CLAUDE.md`, summaries |
-| `messages` | Text in `user` lines, and new tokens that nothing else explains |
+| `start` | The first prompt of a file, and the whole prompt after a compaction or a cut: system prompt, tool definitions, `CLAUDE.md`, summaries |
+| `messages` | Text in `user` lines, messages sent while the agent works, and new tokens that nothing else explains |
+| `notes` | Text that Claude Code adds by itself, such as reminders and lists of skills |
 | `command_output` | Results of `Bash` and `PowerShell` |
 | `file_reads` | Results of `Read` |
 | `other_tools` | Results of every other tool |
@@ -43,15 +48,15 @@ The prompt cache always covers the beginning of the prompt. So keep the context 
 
 1. `prompt` = input + cache read + both cache writes.
 2. **First reply of the file, or first after a compaction:** the list becomes one piece called `start`, with `prompt` tokens.
-3. **Any other reply:** `new` = `prompt` minus the tokens already in the list.
-   - If `new` is zero or more, share it between the tool results and user text that appeared since the last reply, by their number of characters. Count an image or PDF block as 4,000 characters. If there is nothing to share it between, it is `messages`.
-   - If `new` is negative, the context was cut without a compaction. Start again as in step 2, and count how often this happens.
-4. **Charge the prompt.** Walk the list from the oldest token. The first `cache read` tokens pay the read price, the next `cache write` tokens pay the write price, the rest pay the input price. If one reply has both kinds of write, use their average price.
-5. **Charge the output.** Thinking tokens first. Share the rest between `replies` and `tool_calls` by characters, where a tool call's characters are all the text values in its `input`. If there are neither, it is `replies`. Then add these pieces to the end of the list.
+3. **Any other reply:** `new` = `prompt` minus the tokens already in the list, which are the last prompt plus the last output.
+   - If `new` is zero or more, share it between the results, messages and notes that appeared since the last reply, by their number of characters, in log order. If there is nothing to share it between, it is `messages`.
+   - If `new` is negative, the context was **cut** without a compaction. Start again as in step 2, and count how often this happens.
+4. **Charge the prompt.** Walk the list from the oldest token. The first `cache read` tokens pay the read price, the next `cache write` tokens pay the write price, the rest pay the input price. If one reply has both kinds of write, each written token pays the average, weighted by tokens.
+5. **Charge the output.** Thinking tokens first. Share the rest between text and tool calls by characters. If there are neither, it is `replies`. Then add these pieces to the end of the list: thinking, then the blocks in their order.
 
-**The parts must add up to the total spend.** That is a test, not a hope.
+**Counting characters.** Count Unicode code points, Python's `len`. Text counts its own length. An image or document block counts 4,000. A tool call counts its `input` as compact JSON: `json.dumps(input, ensure_ascii=False, separators=(",", ":"))`. Any other block counts itself as compact JSON. Do not round shares of tokens.
 
-Notes that Claude Code adds by itself are not listed separately, so tool results come out slightly too large. For the ceiling in section 4 that is the safe direction.
+**The parts must add up to the total spend**, to within $0.000001. That is a test, not a hope. It shows that nothing is missing or counted twice. It does not show that every share is right.
 
 ### Worked example
 
@@ -81,33 +86,88 @@ Opus 5.6 prices per million tokens: input $4, output $20, cache read $0.20, 1-ho
 | Makes the agent talk less | Caveman's short replies | `replies` |
 | Lowers the effort | A setting | `thinking` |
 
-The ceiling is the full cost of those parts, as if the tool removed all of it for free. Real tools remove only some of it. If a tool says it removes 80%, take 80% of the ceiling.
+The ceiling is what those parts cost in full, as if the tool removed all of them for free. It is an estimate of the most a tool of this kind can save **if the agent takes the same steps**, with the same model, prices and cache. Always show that condition next to it. Never call a ceiling a saving.
 
-- It assumes the agent takes the same steps. A tool can only beat the ceiling by making the agent take fewer steps or use a cheaper model. It can also cause extra steps and cost more. That is what a trial is for.
-- Always say "at most". Never call a ceiling a saving.
+- Real tools remove only some of it. A tool that removes 80% of the tokens of a part can save about 80% of its ceiling. Only about, because not every token costs the same.
+- **It is not a strict limit.** A tool can beat it by making the agent take fewer steps or use a cheaper model. It can also cause extra steps and cost more. That is what a trial is for.
+- Haiku 5.5 costs 5 times as much above 100,000 prompt tokens. A tool that keeps a prompt just below that line saves far more than the tokens it removes. If any counted reply was above the line, say that the ceiling can be too low.
 
 ## 5. Leaks
 
 | Leak | Counts when | Must not count |
 |---|---|---|
-| Cold restart | At least 20% of the old context, and at least 1,000 tokens, did not come from the cache | The first reply of a file, or the first after a compaction or a cut |
-| Re-run, nothing changed | Same command, same folder, and no file change seen in the log between the runs | Any edit, any command that may write files, or an unknown gap between them |
+| Cold restart | At least 20% of the last prompt, and at least 1,000 tokens, did not come from the cache this time | The first reply of a file, or the first after a compaction or a cut |
+| Re-run, nothing changed | The same reading or checking command, in the same folder, with the same result, and nothing in between that could have changed something | Any edit, any other command, any other tool that may change files, or a message from the user in between |
 | Error streak | 3 or more failed calls in a row with the same cleaned-up error | Different errors, or a pass of the same command in between |
-| Repeat read | Same file and range, same content, no edit in between | Reads after a compaction, or in another subagent |
+| Repeat read | A file read again with exactly the same result | An edit of that file, a compaction or a cut in between, or a read in another log file, such as a subagent's |
 
-**Cold restart.** The cache lasts 1 hour or 5 minutes, and the log says which. After a longer break, the whole conversation is written to the cache again.
-- Cost: old tokens that were not read from the cache x (the price they paid - the cache read price).
-- In the worked example, a long break before reply 3 would have written 12,000 old tokens again. That is $0.096 instead of $0.0024, so the leak is $0.0936.
-- If the time since the last reply is longer than the cache lasts, say "after a break". Otherwise say "other reason", such as a new model or a changed setting.
-- The tip to show: type `/compact` before a long break, or start a new session afterwards.
+### Cold restart
 
-**Repeats.** The cost of a repeat is what its result cost in every reply that carried it, taken from section 3. If every call in that reply was a repeat, the whole reply was avoidable, so add its full cost. In an error streak, count from the third failure on.
+The cache lasts 1 hour or 5 minutes. After a longer break, most of the conversation is written to the cache again.
 
-**Details**
-- A failed call has `is_error: true`, or `hiddenRunFailure`, which newer versions write when a pipe hid a failed test. Older logs miss those.
-- Clean an error like this: take the last line that contains `error`, `exception`, `failed`, `cannot` or `not found`, in any case, or the last line if there is none. Then replace paths, hex numbers, random IDs and all digits.
-- The log does not reliably say which files a shell command changed. Treat every command that is not clearly read-only as a file change. This is about commands between two runs, not the repeated command itself.
-- Leaks can overlap. Never add them up.
+- `missed` = tokens of the last prompt - cache read of this reply. They come right after the cached ones in the list.
+- Cost: for each missed token, the price it paid - the cache read price. In the worked example, a long break before reply 3 would have written the 12,000 tokens of the last prompt again. That is $0.096 instead of $0.0024, so the leak is $0.0936.
+- The reason, first match wins:
+
+| Reason | When |
+|---|---|
+| Other reason | The model is not the one of the last reply. Each model has its own cache |
+| Unknown | The last reply that wrote to the cache used both kinds of write, or no reply wrote to it yet |
+| After a break | From the first line of the last reply to the first line of this one took longer than the cache lasts: 60 minutes after a 1-hour write, 5 after a 5-minute write |
+| Other reason | Anything else, such as a changed setting |
+
+- The tip to show for breaks: type `/compact` before a long break, or start a new session afterwards.
+
+### Repeats
+
+Go through each log file from top to bottom and look at the results in log order. Each file has its own memory of what already happened. A compaction or a cut empties all of it.
+
+**Re-run.** Same shell tool, same command text, same `cwd`, and the same result once colour codes are gone and durations such as `0.31s` count as equal. Only commands on the list below can count. Empty this memory after a message from the user, an `edited_text_file` line, a shell command that is not on the list, and any other tool except `Read`, `Grep`, `Glob`, `WebFetch`, `WebSearch` and `ToolSearch`.
+
+The list is short on purpose. Logs do not reliably say what a command changed, so anything else counts as a change.
+
+```toml
+reading = ["cat", "head", "tail", "ls", "dir", "wc", "grep", "rg", "find", "git status", "git log", "git diff", "git show", "Get-Content", "Get-ChildItem", "Select-String"]
+checking = ["pytest", "ruff check", "ruff format --check", "mypy", "tsc --noEmit", "eslint", "jest", "npm test", "cargo test", "go test"]
+ignored = ["cd", "echo", "true"]
+runners = ["uv run", "python -m", "npx"]
+never = [">", "&", "`", "$(", "<<", "--fix", "--output", "-delete", "-exec"]
+```
+
+Take out `2>&1`, `2>/dev/null` and `>/dev/null`. Split the rest at `&&`, `||`, `;`, `|` and line breaks, without looking at quotes, and drop empty parts. The command is on the list if every part starts with the words of an entry in `reading`, `checking` or `ignored`, after any `runners` in front of it, and no part holds anything from `never`.
+
+**Error streak.** Count failed calls in a row, per file:
+- A failed call has `is_error: true`, or `hiddenRunFailure`, which newer versions write when a pipe hid a failed command. Older logs miss those.
+- Same cleaned error as the last failure: one more. Another error, or a failure without any text: a new streak starts at 1.
+- A pass of a call from the streak ends it: the same shell tool with the same command text, or another tool with the same `input`. Other passes change nothing. A message from the user ends it too.
+- From the third failure on, each one counts as a repeat.
+
+Clean an error like this: take every line of `content` that contains `error`, `exception`, `failed`, `cannot` or `not found`, in any case, or the last line that is not empty if there is none. Then replace, in this order, and trim each line:
+
+```toml
+clean = [
+    ['\x1b\[[0-9;]*[A-Za-z]', ''],                        # colour codes
+    ['''(?:[A-Za-z]:)?[^\s'"()<>|:]*[\\/]''', ''],        # folders, but not the file name
+    ['0x[0-9a-fA-F]+', '#'],                              # memory addresses
+    ['\b[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\b', '#'],
+    ['\b(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]{7,}\b', '#'],
+    ['\d+(?:[.,:]\d+)*', '#'],                            # numbers, times, line numbers
+    ['\s+', ' '],
+]
+durations = ['\d+(?:\.\d+)?\s?(?:ms|s|sec|secs|seconds)\b', '#s']    # for re-runs only
+```
+
+Comparing only the last line would be wrong: many test runners end with "1 failed in 0.31s", whatever went wrong.
+
+**Repeat read.** A `Read` of the same file with exactly the same `content` as an earlier one. A different part of the file has different content, so it is not a repeat. An edit of that file empties the memory for it: `Edit`, `Write`, `NotebookEdit` or an `edited_text_file` line. For the same file, make the path absolute with the `cwd` of its line, use `/`, and ignore upper and lower case if it starts with a drive letter.
+
+**What a repeat costs.** Mark the result of every repeat. If a reply made nothing but repeats and wrote no text to the user, the whole reply was avoidable, so mark everything it wrote too. The cost is:
+- everything that was paid for marked pieces, in every reply that carried them,
+- plus, for each avoidable reply, the rest of its prompt at the cache read price. Not at the price it paid, because the next reply would have had to write the new parts anyway.
+
+This is what the session would have cost less without the repeats. `docs/examples.toml` shows both sides of that sum.
+
+**Leaks can overlap. Never add them up.** To ask what two or three kinds of repeats cost together, mark them all at once and use the same rule.
 
 # Part B: trial
 
@@ -122,6 +182,8 @@ name = "some-token-saver"
 version = "1.4.0"                   # exact, never "latest"
 kind = "hook"                       # plugin, hook, mcp, proxy, instructions or setting
 touches = ["command_output"]        # for the ceiling in section 4
+changes = []                        # what it sets differently on purpose: "effort", "model" or "tools"
+spends_elsewhere = false            # true if it pays for anything itself, such as its own model calls
 install = [["npm", "install", "-g", "some-token-saver@1.4.0"]]
 
 [claim]
@@ -131,83 +193,144 @@ of = "cost"                         # cost or output_tokens
 source = "https://example.com"
 ```
 
-**Was it really on?** Each run must prove that the tool loaded: from the plugin, hook and MCP events in Claude Code's own output, or from traffic through the proxy. Check the exact event for each kind against the installed version when building.
-- Did not load: the pair is invalid.
-- Loaded but never used: the pair counts, because that is what a user would get too. Show "used in 3 of 10 runs".
+**Was it really on?** Each run must prove it. Check the exact event for each kind against the installed version when building.
+
+| Kind | Proof that it was on | Proof that it was used |
+|---|---|---|
+| plugin, mcp | Listed at the start of the run, without an error | One of its tools, skills or hooks ran |
+| hook | It ran, or a harmless start hook that Tollgate puts in the same settings file did | It ran |
+| proxy | Requests reached the provider through an address that only the proxy was given. A free start-up cannot show this | The same |
+| instructions | Its file is in the list of loaded files | Cannot be shown |
+| setting | The run itself reports the new value, such as the model or the effort | Cannot be shown |
+
+- On but not used is normal. A hook that only watches `Bash` never runs when the agent uses `PowerShell`.
+- If we cannot tell, the run counts as not on.
+- **A pair counts in every case**, because a user would get that result too. Show "on in 9 of 10 runs, used in 3".
+- If it was on in fewer than 9 of 10 of its runs, there is no verdict in either direction.
 
 ## 7. Fair runs
 
+**Fixed before the first run, and saved:** the tasks, the number of pairs, the order with its random seed, the versions, the limits and the claim. Adding pairs until a tool wins makes false wins likely.
+
 **Same on both sides**
-- Task, exact model ID, effort, Claude Code version, list of tools, permissions, time limit and spending limit per run. Turn off automatic updates.
+- Task, exact model ID, effort, Claude Code version, list of tools, permissions, time limit and spending limit per run. Only what the tool file lists under `changes` may differ, plus the tools that the tool itself adds. Compare both sides at the start of every run and stop at any other difference.
 - How long the cache lasts. An API key gets 5 minutes by default and a subscription 1 hour, and they cost different amounts. Set the one the user really has.
 - Every run gets a fresh copy of the task in a new folder. Folder names are unique and equally long.
+- Turn off automatic updates, `WebSearch` and `WebFetch`. The agent could find the real fix online, and web search runs at the provider, so a container does not stop it.
+
+**Tasks of similar size.** One huge task can decide the whole result. Use tasks of similar size, and give every run a spending limit of about 5 times what a normal run costs. If you do not know that yet, do one test run first. It does not count.
 
 **Nothing personal gets in**
 - Use a separate Claude Code config folder. It is empty when the run uses an API key. Otherwise it holds only a login that the user made there through Claude Code itself.
 - Give the work folder its own `.git`, and keep it outside the user's home folder. No folder above it may hold a `CLAUDE.md`, an `AGENTS.md` or a `.claude` folder. On Windows the temporary folder is inside the home folder. If there is no other place, exclude the files above it with the `claudeMdExcludes` setting.
 - Turn off the notes that Claude Code keeps by itself, and pass on a short list of allowed environment variables.
 - Do not use `--setting-sources project` to keep things out. It also hides a tool that installs itself in the user settings, and then the trial compares plain with plain. The clean config folder does the job.
-- Check it before paying. Start each side once with `/context` as the prompt, which is free. Stop if a personal file, skill or MCP server shows up. `docs/log-format.md` section 7 has the flags and the evidence.
+- Check it before paying. Start each side once with `/context` as the prompt, which is free. Stop if anything shows up that does not come with Claude Code, or if the two sides differ in anything but the tool. Which built-in skills load depends on the login, so compare the sides with each other, not with a fixed list. Do this again for every way of signing in and every new version of Claude Code. `docs/log-format.md` section 7 has the flags and the evidence.
 
 **Both sides start warm**
-- A large part of the first prompt is the same in every session. It can come from the cache even in a new folder, and costs far more when it does not. So before the first pair, and after any break longer than the cache lasts, do one tiny run per side with that side's full setup. It counts toward the budget cap, not toward the result.
-- Compare the cache reads of the first reply, and warn if one side regularly starts warmer.
+- A large part of the first prompt is the same in every session. It can come from the cache even in a new folder, and costs far more when it does not. So do one tiny run with a side's full setup before its first run, and again whenever its last run ended longer ago than the cache lasts. It counts toward the budget cap, not toward the result.
+- Compare how much of the first prompt came from the cache, on average per side. If the two sides differ by more than 10 percentage points, say so in the report.
 
-**Order**
-- Fix the number of pairs before the first run. Adding pairs until a tool wins makes false wins likely.
-- Choose at random which side goes first in each pair. Run both sides of a pair one after the other. Mix the tasks.
+**Order.** Choose at random which side goes first in each pair. Run both sides of a pair one after the other. Mix the tasks.
+
+**Several tools at once.** Make each task one block: plain and every tool, once each, in random order. All tools are compared with the same plain runs. More comparisons mean more lucky wins, so with `k` tools use the `1 - 0.025 / k` point of the t distribution in section 9. `k` is the number of tools planned at the start.
 
 **What counts**
-- A failed task counts. So does hitting the time or spending limit.
-- Only infrastructure failures are run again: rate limits, provider errors, or a container that did not start. List every one and its side. If one side has more of them, say so, because the tool may be the cause.
-- Save after every run, so a trial can be resumed. If the user or the budget cap stops it early, show progress but no verdict.
+- **Every planned pair counts.** Nothing is left out after the first run has started.
+- A failed task counts. So does hitting the turn, time or spending limit.
+- Only infrastructure failures are run again: rate limits, provider errors, a container that did not start, or a run that was lost in a crash. At most twice. After that the run counts as not solved, with the cost it had. The tool may be the cause, so list every repeat and its side.
+- If the user or the budget cap stops the trial early, show progress but no verdict.
 
-**Grading**
-- Grade in another fresh copy: the original task, plus the agent's changes, plus the hidden tests. The tested tool is not there.
-- The agent never sees the hidden tests or the real fix.
+**Money**
+- Before a run starts, write down its ID and set aside its whole spending limit. It may only start if everything spent, everything set aside and its own limit fit under the cap. Warm-ups and repeats count too.
+- Save the result before setting the money free again. A run that started and has no result is charged at its full limit, and run again under a new ID.
+- Claude Code stops after the reply that crosses a limit. So the total can pass the cap by one reply, and the question before the trial says so.
 
 **Cost**
-- Use the total from Claude Code's final result, which includes subagents. Work it out again from the tokens per model and our own prices. If the two differ by more than 1%, say so.
+- Use `total_cost_usd` from Claude Code's final result, which includes subagents. It is also there when a run hit a limit.
+- Work it out again from the tokens per model and our own prices. If the two differ by more than 1%, say so. This only works if no Haiku 5.5 prompt was over 100,000 tokens, because the final result does not say how big each prompt was. The live lines do.
+- **A missing cost is not zero.** A run that was killed has no final cost. Work out the verdict twice: once with the missing costs in favour of the tool, once against it. The lowest possible cost is what the live lines add up to, the highest is the run's limit. If the two verdicts differ, there is none.
+
+**The provider's own numbers.** The tested tool runs next to Claude Code, and a proxy can even change the token counts in every answer. So with an API key, each side gets its own key in its own workspace. After the trial, the user reads the tokens of both keys from the provider's usage page. Tollgate prices them and compares each side with all its runs, warm-ups and repeats included.
+- More than 2% apart: no verdict.
+- A tool that requests pass through gets no verdict without this check. For every other tool, the report says if it was done.
+
+**Grading**
+- Grade in another fresh copy, without the tested tool, a key or a network: the original task plus the agent's changes. Then put the grader's own files in last: the hidden tests, and the files that control how tests run, such as `conftest.py`, `pytest.ini` and `pyproject.toml`. Each task lists them. The agent's changes to those files are thrown away, and its prompt says so.
+- The test command and the installed packages come from the task, never from the agent's copy.
+- A task is solved only if every expected test really ran and passed. Fewer tests than expected means not solved.
+- The agent never sees the hidden tests or the real fix.
 
 ## 8. Tasks from your own git history
 
-1. Find commits that changed both source and tests. Prefer recent ones, and ones whose dependencies still match today's lock file.
-2. Export the files of the parent commit into a new folder and start a new git history there. Never use a git worktree: from inside one, `git log --all` shows the real fix.
-3. Keep the task only if its tests fail before the fix and pass after it, three times in a row.
-4. Draft the prompt from the commit message. The user reviews every prompt, because many messages are too vague.
-5. Keep the hidden tests outside the agent's folder.
+Pick tasks by fixed rules, before any run. Choosing them by hand is an easy way to make a tool look good.
 
-If a repo has too few usable commits, use the starter tasks.
+1. Start with the newest commit and go back. Take commits that are not merges, changed both source and test files, and have the same lock file as today.
+2. Skip commits that changed more than 10 files or 300 lines, so that tasks stay similar in size.
+3. Export the files of the parent commit into a new folder and start a new git history there. Never use a git worktree: from inside one, `git log --all` shows the real fix.
+4. The hidden tests are the test files the commit changed, as they were after it. Keep them outside the agent's folder.
+5. Keep the task only if the hidden tests fail before the fix and pass after it, three times in a row. The expected tests for grading are these, plus every test that passed both before and after.
+6. Draft the prompt from the commit message. The user reviews every prompt, because many messages are too vague. It must not contain the fix.
+7. Stop at the number of tasks wanted. Show every skipped commit with the reason. The user may drop a task before the first run, not after, and the report says how many were dropped.
+
+If a repo has too few usable commits, use the starter tasks. Never mix the two in one verdict.
 
 ## 9. Verdict
 
-1. For each valid pair: `d` = ln(cost with the tool / cost without it).
-2. Average `d` within each task. Runs of the same task are not independent, so each task gives one number.
-3. `n` = number of tasks, `m` = the average of those numbers, `s` = their standard deviation (dividing by `n - 1`), `t` = the 97.5% point of the t distribution with `n - 1` degrees of freedom.
-4. The likely range (95%) is `m - t x s / sqrt(n)` to `m + t x s / sqrt(n)`. Show every value `v` as a percentage: `e^v - 1`.
+The verdict is about **total spend**, because that is what the user pays.
 
-| Verdict | Rule |
+1. For each task, `a` = the average cost of its runs without the tool, and `b` = the average cost with it. Runs of the same task are not independent, so each task gives one number per side.
+2. The change is `sum of b / sum of a - 1`.
+3. The likely range (95%) holds every change `c` for which the average of `b - (1 + c) x a` could be zero in a paired t test. With `n` = number of tasks, `t` = the 97.5% point of the t distribution with `n - 1` degrees of freedom, and variance and covariance divided by `n - 1`:
+
+```
+A = mean(a) x mean(a) - t x t / n x variance(a)
+B = mean(a) x mean(b) - t x t / n x covariance(a, b)
+C = mean(b) x mean(b) - t x t / n x variance(b)
+
+from (B - sqrt(B x B - A x C)) / A - 1     but never below 100% lower
+to   (B + sqrt(B x B - A x C)) / A - 1
+```
+
+If `A` is zero or less, one or two tasks make up most of the spend, and there is no range.
+
+| Verdict, first match wins | Rule |
 |---|---|
+| NO VERDICT | The trial cannot answer the question, see below |
+| NOT PROVEN | There is no range, or no change at all is inside it. Both ends belong to it |
+| COSTS MORE | The whole range is above zero change |
 | SAVES | The whole range is below zero change, and it solved at least as many tasks |
 | SAVES, BUT SOLVED FEWER | The whole range is below zero change, but it solved fewer tasks |
-| COSTS MORE | The whole range is above zero change |
-| NOT PROVEN | Anything else. Always, with fewer than 5 tasks or 10 valid pairs |
 
-Do not use a bootstrap here. With few pairs it finds false savings two to four times too often.
+**NO VERDICT** when any of these is true. Show the numbers and the reason.
+- A planned pair is missing, or there are fewer than 5 tasks or 10 pairs.
+- The tool was on in fewer than 9 of 10 of its runs.
+- Plain Claude Code solved fewer than half of the tasks. Then they were too hard to say anything.
+- A missing cost could change the answer, or the provider's own numbers are needed and missing, or do not match.
+- The tool spends money elsewhere. We cannot measure that, so show the numbers as "agent cost only".
 
-Always show tasks solved, cost per solved task, turns, and tokens by type. One solved task more or less is often luck, so also show how many tasks only one side solved, and whether that gap could be luck (exact sign test). Solving as many tasks in a small trial does not prove equal quality, and the report must say that.
+Do not use a bootstrap here. With few pairs it finds false savings two to four times too often. Do not judge the average change per task either: a tool that halves nine small tasks and doubles one big one looks good that way, while the user pays 53% more.
+
+**Always show with it**
+- The typical task: the median of `b / a - 1`, and how many tasks got cheaper. For information only.
+- Tasks solved. For each task, take the share of its runs that were solved. A side's result is the average of these shares, compared as exact fractions.
+- If that gap could be luck: the exact two-sided sign test over tasks where the shares differ. If they never differ, say "no difference seen".
+- Cost per solved task: the cost of all runs of a side that count, divided by its solved runs. "None solved" if there are none.
+- Turns, and tokens by type.
+
+Solving as many tasks in a small trial does not prove equal quality, and the report must say that.
 
 ## 10. Claim check
 
-`--claim 60` asks: does it save 60% here?
+`--claim 60` asks: does it save 60% here? It wins over the claim in the tool file.
 
 | Answer | Rule |
 |---|---|
-| YES, HERE | The whole range saves at least that much |
-| CANNOT TELL | The number is inside the range |
-| NOT HERE | The whole range saves less than that |
+| YES, HERE | The smallest saving in the range is at least the claim |
+| NOT HERE | The largest saving in the range is less than the claim |
+| CANNOT TELL | Anything else, and always when there is no range |
 
-- It needs the same 5 tasks and 10 pairs as a verdict.
+- No verdict means no answer either. If the tool solved fewer tasks, say so next to the answer.
 - Compare like with like. Check a claim about cost against cost, and one about output tokens against output tokens, with the same steps as section 9. Any other claim, such as "90% less command output", is not checked. Show it next to the ceiling instead.
 - "Up to 60%" is not an average, so a trial cannot disprove it. Answer the question that was asked, and do not say the author was wrong.
 
@@ -216,46 +339,58 @@ Always show tasks solved, cost per solved task, turns, and tokens by type. One s
 | Control | Right answer |
 |---|---|
 | Plain against plain | NOT PROVEN |
-| Plain against dead weight: a test tool that adds a fixed block of useless text to every prompt | COSTS MORE, and the extra cost we work out in advance is inside the range. With the sides swapped, a saving |
-| 10,000 simulated trials with no real difference | The whole range is below zero in 2 to 3% of them |
+| Plain against dead weight: a test tool that adds a fixed block of useless text to every prompt | COSTS MORE, and the extra cost we work out is inside the range. With the sides swapped, a saving |
+| 10,000 simulated trials with 10 tasks and no real difference, made as in section 12 | SAVES in at most 3.5% of them. The true number is about 2.7% for small tasks and 1.9% for larger ones |
 
-Make the block of useless text big enough to add at least 60% to the cost. Then 10 pairs should show it at least 95% of the time.
+**Dead weight.** The block costs its size x the cache read price in every reply, and its size x the write price in a reply that had to write it. Add that up over all runs and divide by what the plain side cost. Make the block big enough to add about 100%. Then 10 pairs show it 98% of the time on small tasks.
 
-If a real control gives the wrong answer, do not repeat it until it passes. Find out why, decide the size of one new run in advance, and publish both.
+**If a real control gives the wrong answer,** do not repeat it until it passes. Plain against plain gives SAVES or COSTS MORE by luck in about 4 of 100 trials. Look for the cause, decide the size of one new run in advance, and publish both.
 
 ## 12. How many pairs
 
-Pairs needed for an 80% chance of confirming a real saving, from our simulations:
+Pairs needed for an 80% chance of confirming a real saving, one pair per task:
 
 | Real saving | Small tasks | Larger repo tasks |
 |---|---|---|
-| 40% | 10, the minimum | 11 |
-| 30% | 10 | 19 |
-| 20% | 21 | 45 |
-| 10% | 88 | 198 |
+| 40% | 10, the minimum | 17 |
+| 30% | 12 | 33 |
+| 20% | 27 | 82 |
+| 10% | 115 | 390 |
 
 What 10 pairs can do:
 
 | Chance to | Small tasks | Larger repo tasks |
 |---|---|---|
-| Confirm a real saving of 30% | 81% | 48% |
-| Confirm a real saving of 20% | 43% | 22% |
-| Confirm a real saving of 10% | 13% | 9% |
-| Rule out a 60% claim, if the tool really saves 5% | 100% | 100% |
-| Rule out a 40% claim, if the tool really saves 5% | 96% | 69% |
-| Rule out a 20% claim, if the tool really saves 5% | 28% | 15% |
+| Confirm a real saving of 40% | 94% | 53% |
+| Confirm a real saving of 30% | 74% | 30% |
+| Confirm a real saving of 20% | 39% | 14% |
+| Confirm a real saving of 10% | 13% | 5% |
+| Say SAVES for a tool that changes nothing | 3% | 2% |
+| Rule out a 60% claim, if the tool really saves 5% | 99% | 80% |
+| Rule out a 40% claim, if the tool really saves 5% | 86% | 40% |
+| Rule out a 20% claim, if the tool really saves 5% | 20% | 8% |
 
 **So 10 pairs can check a big claim. They can rarely prove a small saving.** Tell the user this before they spend anything.
 
-These tables assume that the cost of the same task varies by about 20% between runs for small tasks and 34% for larger ones, and that the tool's effect varies by 20% between tasks. Those numbers come from other people's data. Replace them with ours after Phase 4.
+**The model behind these tables.** A task costs size x noise without the tool, and size x noise x (1 - saving) x effect with it. Size, noise and effect are lognormal, new for every task, with noise drawn again for each run. The effect is 1 on average. `uv run python tests/power.py` prints the tables again.
+
+| Standard deviation of the logarithm | Small tasks | Larger repo tasks |
+|---|---|---|
+| Size of the tasks | 0.5 | 0.8 |
+| Noise between two runs of the same task | 0.20 | 0.34 |
+| Effect of the tool, from task to task | 0.20 | 0.20 |
+
+These numbers come from other people's data. Phase 4 replaces the ones for small tasks with ours, and Phase 6 the ones for larger tasks.
+
+**After a trial**, use its own noise instead. With `w` = half the width of the range and `s` = the saving to confirm, it takes about `n x (2.8 x w / (t x s))^2` pairs, rounded up to the next 5.
 
 More tasks beat more repeats. Use 10 different tasks once each before repeating any.
 
 ## 13. What a result cannot tell you
 
 - It holds for the model, effort and versions that were tested. Nothing else.
+- **Rare disasters.** If a tool makes one task in ten far more expensive, 10 tasks miss that 35% of the time. If its effect swings strongly from task to task, SAVES can be wrong in up to 6% of trials instead of 3%.
 - Other people's tools are tested in a Linux container. On Windows the agent also has a `PowerShell` tool, so a token saver that only watches `Bash` saves less there.
 - Short tasks may not behave like long sessions, where most of the cost is old context. Show how long the user's real sessions are next to how long the trial runs were.
-- Money the tool spends itself, such as on its own model calls, is not counted.
-- A proxy sits between Claude Code and the provider and could report wrong token counts. Compare the trial's total with the provider's own usage page for that key.
+- Code that the hidden tests import was written by the agent, so it could in theory fake a pass. Controlling the test files makes that hard, not impossible.
 - For a public repo, the model may have seen the real fix during training. Both sides have that advantage, but the tasks may be easier than real work.

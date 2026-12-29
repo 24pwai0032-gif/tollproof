@@ -1,6 +1,6 @@
 # What Claude Code logs contain
 
-Checked on 29 December 2026 by counting fields in real logs. This file holds field names and counts only, never content.
+Checked on 29 and 30 December 2026 by counting fields in real logs. This file holds field names and counts only, never content.
 
 **Sample:** 19 files, 70,183 lines, no broken lines, from one Windows laptop. Claude Code 2.1.283 to 2.1.358, nearly all run from VS Code.
 
@@ -52,9 +52,34 @@ One file is one session. No `message.id` appeared in two files, but remember IDs
 
 - The two cache write fields added up to `cache_creation_input_tokens` on all 6,124 replies.
 - 98.7% of cache write tokens went to the **1-hour** cache. That costs 2x the input price, not 1.25x.
-- Cache reads cost 0.1x input by default, 0.05x on Opus 5.5 and 5.6, and 0.025x on Fable 5.2. Haiku 5.5 costs more when the prompt is over 100,000 tokens. So prices need one entry per model, not one shared rule. Source: [prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) and [pricing](https://platform.claude.com/docs/en/about-claude/pricing).
-- `speed` and `service_tier` were always `standard`. Report any other value as "price unknown".
+- `speed` and `service_tier` were always `standard`. Report any other value as "price unknown". Fast mode costs twice as much, but we have not seen it in a log yet.
+- The output count in saved logs is real. Of the replies with a lot of text, only 0.1% had a count far too small for it.
 - Replies from the model `<synthetic>` (19) had no usage. Do not count them as replies.
+
+**List prices on 29 December 2026**, in dollars per million tokens:
+
+| Model | Input | Output | Cache read, as a share of input |
+|---|---|---|---|
+| Opus 5.6 and 5.5 | 4 | 20 | 0.05 |
+| Sonnet 5.6 and 5.5 | 2 | 10 | 0.05 |
+| Fable 5.2 | 8 | 40 | 0.025 |
+| Fable 5.1 | 10 | 50 | 0.025 |
+| Fable 5 | 10 | 50 | 0.1 |
+| Haiku 5.5 | 0.10 | 0.50 | 0.1 |
+| Haiku 4.5 | 1 | 5 | 0.1 |
+| Opus 5, 4.8, 4.7, 4.6 and 4.5 | 5 | 25 | 0.1 |
+| Sonnet 5 | 2 | 10 | 0.1 |
+| Sonnet 4.6 | 3 | 15 | 0.1 |
+
+- Writes cost 1.25x input for the 5-minute cache and 2x for the 1-hour cache, on every model.
+- Haiku 5.5 costs 5 times as much when the prompt is over 100,000 tokens.
+- Prices need one entry per model, not one shared rule. Check them again when building. Source: [prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) and [pricing](https://platform.claude.com/docs/en/about-claude/pricing).
+
+**The size of a tool result** is not in the log, but the prompt grows by it. Tokens added = this prompt - the last prompt - the last output, where prompt = input + cache read + both cache writes.
+- We checked 4,014 steps with exactly one tool result. The prompt never shrank.
+- Command output came to 0.44 tokens per character (the middle 80%: 0.38 to 0.55). File reads came to 0.41 (0.38 to 0.47).
+- Over all 6,162 replies, the prompt shrank without a compaction twice.
+- `docs/METHOD.md` section 3 builds on this. On 23 files its parts added up to the total exactly.
 
 ## 5. Errors and file changes
 
@@ -76,7 +101,7 @@ One file is one session. No `message.id` appeared in two files, but remember IDs
 
 ## 6. What the logs cannot tell us
 
-- **Tokens per tool result.** They are not logged, so waste is always `estimated`.
+- **Exact tokens per tool result.** We work them out from how much the prompt grew, so they are always `estimated`.
 - **All spend.** Some model calls never appear as replies. In one small session, Claude Code's own total (`cost-state`) had 45% more cache reads than the replies added up to. So spend from logs is a lower bound, also `estimated`.
 - `cost-state` cannot replace our own sum. Only 2 of 19 files had it, and in the larger one it showed less than the replies did.
 - **The folder** can change inside a session. One session used 25 different folders. "Same folder" must use `cwd` from the line itself.
@@ -90,7 +115,14 @@ One file is one session. No `message.id` appeared in two files, but remember IDs
 | `--permission-prompts` is in 2.1.358 and missing from 2.1.175. The other flags we need are in both. | `--help` on both |
 | No personal plugins are installed here, so the run can only prove that personal skills and MCP servers stay out. | Settings file, counts only |
 
-The run uses an empty temporary folder, the cheapest model, a small budget cap and one harmless `echo` command, with a test hook that records which events fired. What the user was asked to allow: one run, Haiku, capped at $0.10, with the 2.1.358 copy that comes with VS Code. Flags: `--output-format stream-json --verbose`, `--setting-sources project`, `--settings` for the test hook, `--strict-mcp-config`, `--permission-prompts none` and `--no-session-persistence`.
+**The run.** An empty temporary folder, the cheapest model, a small budget cap and one harmless `echo` command, with a test hook that records which events fired. What the user is asked to allow: one run, Haiku, capped at $0.10, with the 2.1.358 copy that comes with VS Code. Flags: `--output-format stream-json --verbose`, `--include-hook-events`, `--setting-sources project`, `--settings` for the test hook, `--strict-mcp-config`, `--permission-prompts none` and `--no-session-persistence`.
+
+**Write down**, as field names and counts only:
+- which cost and token fields the final result has, and whether our own prices give the same total
+- which hook events fired
+- which personal skills, instruction files and MCP servers still got in. Another project found that a personal `CLAUDE.md` does
+
+**Already answered by the docs:** Claude Code keeps the login inside its config folder on Windows and Linux. So a new, empty `CLAUDE_CONFIG_DIR` has no login, and the user has to sign in there once. Phase 4 needs that, not this run. Source: [authentication](https://code.claude.com/docs/en/authentication).
 
 ## 8. Made-up logs for tests
 
@@ -103,26 +135,37 @@ tests/fixtures/<case>/
   expected.json
 ```
 
-`expected.json` is counted by hand, never copied from the parser's output:
+`expected.json` is worked out by hand, never copied from Tollgate's output. This one belongs to the worked example in `docs/METHOD.md` section 3:
 
 ```json
 {
   "why": "One sentence on what this case proves.",
   "sessions": 1,
-  "replies": 1,
-  "tokens": {"input": 4, "output": 50, "cache_read": 1000, "cache_write_5m": 0, "cache_write_1h": 200},
+  "replies": 3,
+  "tokens": {"input": 0, "output": 600, "cache_read": 22000, "cache_write_5m": 0, "cache_write_1h": 15000},
   "skipped_lines": 0,
-  "rerun": 0,
-  "error_streak": 0,
-  "repeat_read": 0
+  "cuts": 0,
+  "spend": {
+    "start": 0.084, "messages": 0, "command_output": 0.01476, "file_reads": 0.0232,
+    "other_tools": 0, "thinking": 0, "replies": 0.006, "tool_calls": 0.00844
+  },
+  "leaks": {
+    "cold_restart": {"count": 0, "cost": 0},
+    "rerun": {"count": 0, "cost": 0},
+    "error_streak": {"count": 0, "cost": 0},
+    "repeat_read": {"count": 0, "cost": 0}
+  }
 }
 ```
 
 - `sessions`: main session files with at least one reply. Subagent files add to `replies` and `tokens`, not to `sessions`.
 - `replies`: different `message.id` values, without `<synthetic>`.
 - `skipped_lines`: broken JSON, plus any type not named in section 3.
-- `rerun` and `repeat_read`: how many repeats count under the scan rules in `docs/PLAN.md`. The first run or read is not a repeat.
-- `error_streak`: how many streaks of 3 or more, not how many errors.
+- `cuts`: how often the prompt shrank without a compaction.
+- `spend`: dollars for each part, by the rules in `docs/METHOD.md` section 3 and the prices in section 4 above. The parts must add up to the price of all replies.
+- `rerun` and `repeat_read`: how many repeats count under `docs/METHOD.md` section 5. The first run or read is not a repeat.
+- `error_streak`: how many streaks of 3 or more, not how many errors. Its cost starts at the third failure.
+- Compare dollars to 6 decimals.
 
 Made-up example lines:
 

@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+dist/
+
+# Trial workspaces and local results
+.tollgate/
+*.db
+
+# Real agent logs hold private data. Only made-up ones may be committed.
+*.jsonl
+!tests/fixtures/**/*.jsonl

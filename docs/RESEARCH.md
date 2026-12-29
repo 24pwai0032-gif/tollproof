@@ -1,65 +1,132 @@
 # Tollgate research notes
 
-Collected 29 December 2026. Papers were read through automated page summaries, not word for word. Open the original before quoting a number in public.
+Last checked 29 and 30 December 2026. These are the reasons behind `docs/PLAN.md` and `docs/METHOD.md`.
 
-## 1. The problem is real
+How far to trust each number:
+- **Read**: we found the number in the paper, page or code itself.
+- **Second hand**: the original refuses automated reading, so the number comes from articles about it. Open the original in a browser before quoting it in public.
+
+## 1. What the research says
+
 | Finding | Source |
 |---|---|
-| About 18% of agent output tokens were judged to be waste. Four types: restating, duplicate fetches, padding, detours. Detours are the largest for almost all models. | [How Do AI Agents Waste Your Money?](https://arxiv.org/pdf/2611.07238) |
-| Runs of the same task can differ by up to 30x in total tokens, and more tokens do not reliably mean better results. | [How Do AI Agents Spend Your Money?](https://neurips.cc/virtual/2026/170688) |
-| Failed runs were 17% of tasks but 32% of spend (60 tasks). | [TokenEconomizer](https://arxiv.org/pdf/2610.22732) |
-| Removing useless and outdated context cut total cost by 21.1% to 35.9% at the same performance. | [AgentDiet](https://arxiv.org/html/2509.23586v2) |
+| About 18% of the tokens agents write were judged to be waste, over 6 models and 4 benchmarks. The judge was an AI model. Detours were the largest kind, and fetching the same thing twice was a small one. Claude Code was not one of the agents tested. | [How Do AI Agents Waste Your Money?](https://arxiv.org/pdf/2611.07238) (read) |
+| On the same task, the most expensive run typically uses twice as many tokens as the cheapest. Early versions of the paper said "up to 30x". The current version does not. | [How Do AI Agents Spend Your Money?](https://arxiv.org/abs/2604.22750) version 4 (read) |
+| In short Claude Code sessions, reading and writing the prompt cache was 87% of the cost they could explain. Tool output was 3.3%. | [Token Reduction Is Not Cost Reduction](https://arxiv.org/abs/2607.12161) (read) |
+| Failed runs were 17% of tasks but 32% of spend. | [TokenEconomizer](https://arxiv.org/pdf/2610.22732) (read) |
+| Removing useless and outdated context cut total cost by 21.1% to 35.9% at the same performance. | [AgentDiet](https://arxiv.org/html/2509.23586v2) (read) |
 
-## 2. Savings claims often do not hold up
-This is the gap Tollgate goes after.
+**What this means for us**
+- Most waste is in what the agent decides to do. Logs cannot show a detour, so `scan` only claims what it can count.
+- Old context, read again on every step, is most of the cost. Making one tool result shorter changes little.
 
-| Tool or change | Claimed or expected | Measured |
+## 2. Claims and independent results
+
+| Tool or change | What was claimed or expected | What an independent test found |
 |---|---|---|
-| Caveman | 65% fewer output tokens | [8.5%](https://blog.jetbrains.com/ai/2026/07/speak-to-ai-agents-like-cavemen-tosave-tokens/) |
-| rtk | 60 to 90% | [7.6% more expensive at low effort, no change at high effort](https://blog.jetbrains.com/ai/2026/07/rtk-claude-code-token-savings/) |
-| Shorter grep results | Lower cost | [Output fell 28%, session cost rose 17%](https://arxiv.org/pdf/2612.11850) |
-| Test output digest (8k cap) | Lower cost | [Cost fell 19% on Opus, 6% on Sonnet](https://arxiv.org/pdf/2612.11850) |
+| rtk | Up to 90% less command output | Cost 2.7% lower, range 5.6% to 0.1% lower, with v0.44.1 ([read](https://arxiv.org/abs/2607.12161)). 7.6% higher at low effort and no change at high effort, with v0.43.0 ([JetBrains](https://blog.jetbrains.com/ai/2026/07/rtk-claude-code-token-savings/), second hand) |
+| rtk's stronger mode | Less tool output | Tool output fell 38.4%, cost rose 6.8% ([read](https://arxiv.org/abs/2607.12161)) |
+| Headroom | 21 to 57% fewer input tokens | Cost 48.4% higher on Claude Code, 14.4% lower on Codex, with v0.27.0 ([read](https://arxiv.org/abs/2607.12161)) |
+| Caveman | 65% fewer output tokens | 8.5% fewer ([JetBrains](https://blog.jetbrains.com/ai/2026/07/speak-to-ai-agents-like-cavemen-tosave-tokens/), second hand) |
+| Ponytail | About 20% lower cost | 10.3% lower (JetBrains, second hand) |
+| TokenEconomizer | 18.4 to 30.9% lower cost, from its own paper | We found no independent test |
+| Shorter search results | Lower cost | Output fell 28%, cost rose 17%, in a small sample ([read](https://arxiv.org/pdf/2612.11850)) |
+| Shorter test output | Lower cost | 19% lower on Opus and 6% on Sonnet, but the paper itself says the test was too small to be sure ([read](https://arxiv.org/pdf/2612.11850)) |
 
-Why it happens: saving tokens on one call can cause extra calls or break the prompt cache. Only whole sessions tell the truth.
-
-The same production paper found that three sessions per side only resolves differences of roughly 15 to 25%. Small tests cannot support small claims.
+- **Fewer tokens is not the same as lower cost.** A change can cause extra steps or break the prompt cache. Only whole sessions tell the truth.
+- **Old results go out of date.** On 29 December 2026 the latest versions were rtk v1.4.0, Headroom v0.46.0 and Caveman v5.1.0, all far newer than the ones tested above. This is a reason to have a test that anyone can run again.
+- **Small tests cannot support small claims.** [One paper](https://arxiv.org/pdf/2612.11850) found that three sessions per side only show differences of about 15 to 25%.
 
 ## 3. What already exists
-| Area | Examples | What this means for us |
+
+| Tool | What it does | What it does not do |
 |---|---|---|
-| Context compression | [Headroom](https://github.com/chopratejas/headroom), Kompact, llmtrim, TokenTamer | Crowded. Do not build this. |
-| Waste reports from logs | [agent-waste-audit](https://github.com/Nithinfgs/agent-waste-audit), claude-crusts, CodeBurn, cc-analyzer | Crowded. Keep `scan` small, as an entry point. |
-| Loop and duplicate guards | [Token Optimizer](https://github.com/alexgreensh/token-optimizer), [claude-guardrails](https://github.com/mijevski-aleksandar/claude-guardrails), AgentGuard, anti-loop-guard, read-once | Crowded. A guard alone will not stand out. |
-| Tools that test themselves | [claude-token-saver](https://pypi.org/project/claude-token-saver/), [TokenSaver benchmarks](https://github.com/VIC-E-com/tokensaver-benchmarks), Headroom's 10% holdout | Closest to us, but each measures its own product. |
-| Benchmarks for others | [tsbench](https://github.com/Mibayy/tsbench), JetBrains' blog series | Fixed tasks or one-off studies, not a developer's own repo. |
+| [`claude plugin eval`](https://code.claude.com/docs/en/plugin-evals) from Anthropic, early access | Runs a plugin's test cases with and without the plugin, 3 times each, with a spending limit and an HTML report | Judges quality, not cost. No ranges. The plugin's author writes the cases. Plugins only |
+| [prove-it](https://github.com/kim40404/prove-it), December 2026. **The closest one, and moving fast** | Tests skills, instruction files, MCP servers and other setup files on tasks from your git history, with hidden tests. Gives a verdict on cost, tokens and tasks solved, with ranges and an HTML report | Runs in git worktrees, where the real fix can be found. Runs on your own machine without permission checks. No proxies, no proof that the tool was on, no resume or budget cap yet. Its verdict is about the tasks tested, not about new ones |
+| [agent-ab](https://github.com/h-a-forster/agent-ab), October 2026 | Careful paired tests with resume, budget and clean grading | The verdict is about tasks solved, not cost. We found no tasks from git history |
+| `/usage` and `claude plugin details` in Claude Code | Show usage by skill, plugin and MCP server, and the fixed cost of a plugin | Do not say what a tool would save |
+| Log reports such as [agent-waste-audit](https://github.com/Nithinfgs/agent-waste-audit), claude-crusts, CodeBurn, cc-analyzer | Show where tokens went | Crowded. We do not compete on this |
+| Loop guards such as [Token Optimizer](https://github.com/alexgreensh/token-optimizer) and [claude-guardrails](https://github.com/mijevski-aleksandar/claude-guardrails) | Stop repeats | Crowded. A guard alone will not stand out |
+| Tools that test themselves, such as [claude-token-saver](https://pypi.org/project/claude-token-saver/), [TokenSaver](https://github.com/VIC-E-com/tokensaver-benchmarks) and Headroom | Measure their own product | Not neutral |
 
-**The gap:** we did not find a neutral tool that lets any developer test any token saver on their own repository. The search was not exhaustive. Look again before launch.
+**What we did not find anywhere** (two searches, not exhaustive):
+1. The most each kind of token saver could save you, worked out from your own logs. Two studies did this by hand for their own setup and got about 3%.
+2. A test that keeps an untrusted tool away from your key and your home folder.
+3. Proof that the tested tool was really on, for every kind of tool, including proxies and tools that must be installed.
+4. A published number for how often the test itself is wrong.
 
-## 4. Why blocking repeated file reads is risky
+A cost verdict on your own code is no longer unique, because prove-it has one. So `scan` comes out first, and before building the trial engine we check whether joining prove-it or agent-ab is better than building our own. Both are open source under the MIT license. Anthropic could also add a cost verdict to `claude plugin eval`. Look again before every phase.
+
+## 4. What we checked ourselves
+
+| Question | Answer |
+|---|---|
+| Does our verdict rule find savings that are not there? | On real Claude Code costs from agent-ab's public data, plain against plain, it did so 2.0 to 2.5% of the time with 5, 10 and 20 pairs. The target is 2.5%. A bootstrap did so 5 to 9% of the time with 5 or 10 pairs |
+| How much do runs of the same task differ? | Small Python tasks: 8 to 27%, depending on the model (same data). Larger repo tasks: about 34%, worked out from the "twice as many tokens" result in section 1 |
+| What does a run cost? | Small tasks: $0.05 on average with Haiku 5.5, $0.14 with Sonnet 5.5 (same data). Larger tasks: about $0.44 to $0.75 (JetBrains, second hand) |
+| Can very few runs be trusted? | No. We simulated a rule that accepts 3 runs of one task, looks at 5 numbers and uses a simple bootstrap. It said "proven" 19% of the time for a tool that does nothing. With 5 tasks and 5 runs each it was 3% |
+| Can logs show the size of a tool result? | Yes, from how much the prompt grew. Command output came to 0.44 tokens per character, file reads to 0.41. A paper measured 0.39 to 0.49 |
+| Does the split in `docs/METHOD.md` section 3 add up? | Yes, exactly, on 23 real log files with about 6,000 replies, in under 10 seconds |
+| Where is the leak? | On the first laptop we checked, coming back to a session after its cache had expired cost far more than all exact repeats together. This is one laptop. Phase 2 asks more people |
+| Can an agent find the answer in a git worktree? | Yes. `git log --all` shows the real fix |
+| Do we need `numpy` and `scipy`? | No. A small function gives the same values as printed t tables. The two packages take about 150 MB |
+
+## 5. Why the plan looks like this
+
+| Decision | Reason |
+|---|---|
+| Lead with the ceiling | It is free, nobody else offers it, and it tells people if a trial is worth paying for |
+| Judge cost, not tokens | See rtk's stronger mode in section 2 |
+| Add a claim check | 10 pairs can rarely prove a small saving, but they can rule out a big claim |
+| One number per task, and a range across tasks | People want to know about their next task, not only about the ones tested |
+| At least 5 tasks and 10 pairs | Fewer runs give false wins too easily |
+| Cold restarts first, repeats last | That is the order of cost in the logs we have seen |
+| The guard is optional and last | It can only fix repeats, which may be too rare to matter |
+| `scan` saves nothing | Reading the logs again takes seconds, and what is not stored cannot leak |
+| Export files, no worktrees | See section 4 |
+| A separate config folder for trials | agent-ab found that `--setting-sources project` alone still let the owner's `CLAUDE.md` in. Claude Code keeps the login in that folder too, so the user signs in there once |
+| The key stays outside the container | A tool that never sees the key cannot steal it. [Anthropic's own guide](https://code.claude.com/docs/en/agent-sdk/secure-deployment) suggests this |
+| Standard library only, apart from `typer` | Less to trust, faster to start, and nothing for Windows to block |
+
+## 6. Why blocking repeated file reads is risky
+
 Claude Code used to answer repeat reads with a short "file unchanged" note. Version 2.1.317 [removed it](https://dev.to/gabrielanhaia/claude-code-told-the-model-file-unchanged-to-save-tokens-21317-removed-the-stub-ikm). No official reason was given, but users had reported wrong notes after outside edits, branch switches, rewinds and compaction.
 
-A safe check must prove two things:
-1. The file has not changed.
-2. The model can still see the earlier result.
+A safe check must prove that the file has not changed and that the model can still see the earlier result. The second is hard to know from outside. So Tollgate only counts repeat reads and never blocks them.
 
-The second is hard to know from outside. So Tollgate only observes repeat reads by default.
+## 7. Why repeated errors are not proof of failure
 
-## 5. Why repeated errors are not proof of failure
-In TokenEconomizer's data, 36 of 50 successful runs also repeated an error. Stopping on repetition alone would kill good runs. Tollgate nudges, it does not stop.
+In TokenEconomizer's data, 36 of 50 successful runs also repeated an error. Stopping on repetition alone would kill good runs. The guard nudges, it does not stop.
 
-A trained failure predictor saved [14.6% to 20.4% of tokens](https://arxiv.org/pdf/2608.03222) while wrongly stopping 5% of runs that would have passed. That is a later research option.
+A trained failure predictor saved [14.6% to 20.4% of tokens](https://arxiv.org/pdf/2608.03222), with a target of stopping 5% of the runs that would have passed. That is a later research option.
 
-## 6. Technical facts to build on
-From the [hooks docs](https://code.claude.com/docs/en/hooks), [headless docs](https://code.claude.com/docs/en/headless) and `claude --help` on version 2.1.358:
-- `PreToolUse` can deny a call, change its input or add context. `PostToolUse` can add context or replace what the model sees. `PostToolUseFailure` can only add context.
-- Hook input includes `session_id`, `transcript_path`, `cwd`, `tool_name`, `tool_input` and `tool_use_id`.
-- Exit code 0 with no output means "no opinion". Timeouts do not block the call unless `onFailure` is `block`.
-- `claude -p --output-format json` returns `total_cost_usd`, which is an estimate and can differ from the bill.
-- `--bare` skips hooks and does not use a subscription login. Do not use it for trials of hook-based tools.
-- Useful flags: `--plugin-dir`, `--settings`, `--setting-sources`, `--strict-mcp-config`, `--max-budget-usd`, `--permission-prompts none`.
+## 8. Technical facts to build on
+
+From the [hooks](https://code.claude.com/docs/en/hooks), [headless](https://code.claude.com/docs/en/headless), [prompt caching](https://code.claude.com/docs/en/prompt-caching) and [settings](https://code.claude.com/docs/en/settings-reference) docs, and `claude --help` on version 2.1.358. Check again when building.
+
+**Running the agent**
+- `claude -p --output-format json` returns `total_cost_usd`. It is worked out on your computer from list prices, includes subagents, and can differ from the bill. `usage` leaves subagents out, `modelUsage` includes them.
+- Output token counts in the live stream are placeholders. Read them from the final result.
+- The first `system/init` event lists the plugins and MCP servers that loaded, and `plugin_errors` and `mcp_server_errors` for those that did not. `--include-hook-events` shows hooks as they run.
+- `--bare` skips hooks and does not use a subscription login. The docs say it will become the default for `-p` in a future release, so check on every run that hooks fired.
+- Useful flags: `--plugin-dir`, `--settings`, `--setting-sources`, `--strict-mcp-config`, `--mcp-config`, `--max-budget-usd`, `--max-turns`, `--permission-prompts none`, `--no-session-persistence`. Useful variables: `CLAUDE_CONFIG_DIR`, `DISABLE_AUTOUPDATER`.
 - `-p` runs a project's hooks even in a folder that was never trusted. Only run trials on code you trust.
-- [Cache prices](https://platform.claude.com/docs/en/build-with-claude/prompt-caching): 5-minute writes cost 1.25x input and 1-hour writes cost 2x. Reads cost 0.1x by default and less on some newer models. Keep prices in an editable file.
-- Codex also has [hooks](https://learn.chatgpt.com/docs/hooks.md) with `PreToolUse` and `PostToolUse`, so it can come later.
+- The Bash sandbox does not work on native Windows.
 
-## 7. Public data for checking our rules
-The first paper released [labelled agent runs](https://huggingface.co/datasets/huiminz3/How_Do_AI_Agents_Waste_Your_Money): 5,763 runs, 88,621 turns, CC BY 4.0. You need a free Hugging Face login and must accept its terms. Labels came from an AI judge, and the paper reports no human agreement score. Treat them as a useful reference, not the truth.
+**Cache and prices**
+- The main conversation gets a 1-hour cache on a subscription, and 5 minutes with an API key or extra usage credits. Subagents get 5 minutes.
+- 5-minute writes cost 1.25x the input price and 1-hour writes 2x. Reads cost 0.1x or less, depending on the model. See `docs/log-format.md` section 4.
+- Claude Code can compact a long idle session by itself, but only over 200,000 tokens, on the 1-hour cache, and if the computer stays awake for that hour.
+
+**Hooks**
+- `PreToolUse` can deny a call, change its input or add context. `PostToolUse` can add context or replace what the model sees. `PostToolUseFailure` can only add context.
+- Exit code 0 with no output means "no opinion". A timeout does not block the call unless `onFailure` is `block`. The default timeout is 600 seconds, so set a short one.
+- Codex also has [hooks](https://learn.chatgpt.com/docs/hooks.md), so it can come later.
+
+**Logins**
+- [Anthropic's rules](https://code.claude.com/docs/en/legal-and-compliance) do not let other tools offer a Claude login, or collect, store or pass on login tokens. Tollgate only starts the user's own, unmodified Claude Code.
+
+## 9. Public data for checking our rules
+
+- [Labelled agent runs](https://huggingface.co/datasets/huiminz3/How_Do_AI_Agents_Waste_Your_Money) from the first paper: 5,763 runs, 88,621 turns, CC BY 4.0. You need a free Hugging Face login and must accept its terms. The labels came from an AI judge, and we found no check against human judges in the paper. Treat them as a useful reference, not the truth.
+- [agent-ab](https://github.com/h-a-forster/agent-ab) publishes the cost of its own runs, which we used in section 4.

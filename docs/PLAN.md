@@ -1,0 +1,252 @@
+# Tollgate build plan
+
+## 1. The product in one line
+**Tollgate tells you if a token saver really saves you money, tested on your own code.**
+
+Many tools promise 60 to 90% savings. Independent tests have found far less, and sometimes higher costs. Developers have no easy way to check. Tollgate gives them one.
+
+### Three commands
+| Command | Question it answers | Model usage |
+|---|---|---|
+| `tollgate scan` | Where are my tokens going? | None |
+| `tollgate trial` | Does this tool really save me money? | Yes, it runs the agent |
+| `tollgate guard` | Can you nudge my agent when it is stuck? | Tiny |
+
+**`trial` is the heart of the product.** `scan` gets people in the door. `guard` is our own token saver, and it must pass `trial` like everyone else's.
+
+### First users
+Developers who use Claude Code often and have installed, or are thinking about installing, a token-saving plugin. Next: plugin authors who want proof, then teams choosing a standard setup.
+
+### Not building
+Another compression proxy, a hosted dashboard, accounts, or support for every agent. Claude Code first.
+
+## 2. How a user uses it
+All numbers below are examples, not results.
+
+### Minute 1: scan
+```
+$ uvx --from tollgate-ai tollgate scan
+
+Tollgate scan   last 30 days   42 sessions   nothing left your computer
+
+Estimated spend                       $61.20
+Re-run commands, nothing changed       $3.10   estimated   18 times
+Same error 3+ times in a row           $7.45   estimated   6 sessions
+Repeat reads of unchanged files        $1.90   estimated   55 reads
+
+Biggest leak: the same test error came back 9 times in one session.
+See the evidence:  tollgate scan --show 1
+```
+
+### Pick a tool to test
+```
+$ tollgate trial init
+Found 10 usable tasks in your git history.
+Review them in .tollgate/tasks.yaml
+
+$ tollgate trial run --plugin ./some-token-saver --pairs 10
+This will run Claude Code 20 times. Budget cap: $15. Continue? [y/N]
+```
+
+### Get the verdict
+```
+some-token-saver 1.4.0   vs   plain Claude Code
+10 pairs   10 tasks   same model   random order
+
+Cost            4% lower    likely range: 19% lower to 14% higher
+Tasks solved    8/10 with it    9/10 without it
+
+VERDICT: NOT PROVEN
+The difference could be luck. Around 90 pairs may be needed to confirm a 10% saving.
+```
+Every run also creates `report.html`: one offline file with the verdict on top, a chart with one dot per pair, setup details and a "how to repeat this" block. No code or prompts in it, so it is safe to share.
+
+### Leave the guard on
+```
+$ tollgate guard install          # starts in watch mode, changes nothing
+$ tollgate guard report           # what it would have done
+$ tollgate guard mode nudge       # now it may speak up
+$ tollgate guard uninstall
+```
+When it speaks, the agent sees one short note:
+> Tollgate: this test failed with the same error 3 times. Re-read the error and check your assumption before editing again.
+
+## 3. How it works
+```
+~/.claude logs ----> parser ----> SQLite ----> scan report
+                                    ^
+your repo ---> task miner ---> trial runner ---> statistics ---> verdict + report.html
+                                    |
+                    plain agent  vs  agent + tool being tested
+                                    ^
+                                  guard (just one of the tools you can test)
+```
+
+### Folders
+```
+src/tollgate_ai/
+  cli.py
+  logs/      reader.py  models.py  pricing.py  prices.yaml
+  detect/    rerun.py  error_streak.py  repeat_read.py  signature.py
+  trial/     mine.py  tasks.py  workspace.py  runner.py  stats.py
+  guard/     hook.py  state.py  install.py
+  report/    terminal.py  html.py  template.html
+starter_tasks/       10 small tasks that ship with Tollgate
+tests/fixtures/      made-up logs only, never real ones
+docs/
+```
+
+### Scan rules
+| Rule | Counts when | Must not count |
+|---|---|---|
+| Re-run, nothing changed | Same command, same folder, and no file change seen in the log between runs | Any edit, any command that may write files, or an unknown gap between them |
+| Error streak | Same cleaned-up error 3 or more times in a row | Different errors, or a pass in between |
+| Repeat read | Same file and range, same content, no edit between | Reads after compaction or in another subagent |
+
+Clean an error by removing times, paths, line numbers, memory addresses and random IDs, then hash it.
+
+Log scans cannot see edits made outside the agent, so these results stay labelled `estimated`.
+
+### What a wasted result costs
+A repeated result is paid for when it enters the context, then again at the cheaper cached price on every later turn:
+
+`tokens x input price x (cache write rate + cache read rate x later turns)`
+
+Stop counting at compaction. If the later turns are unknown, count only the first part.
+
+### Trials
+**Tasks from your own git history**
+1. Find commits that changed both source and tests.
+2. Export the parent commit into a clean folder and start a new git history there. The agent must never see the real fix.
+3. Keep the task only if the commit's tests fail before the fix and pass after it.
+4. Draft the prompt from the commit message. The user reviews it, because many messages are too vague.
+5. Keep the hidden tests outside the agent's folder. Copy them in only after the agent finishes.
+
+If a repo has too few usable commits, use the starter tasks.
+
+**Fair runs**
+- Both sides get the same task, model, effort, agent version, permissions and limits. Only the tested tool differs.
+- Randomise which side goes first in each pair, and mix the tasks.
+- Give each run a fresh copy of the folder.
+- Keep the user's other plugins and MCP servers out of both sides.
+- Confirm the tested tool really loaded. If not, the pair is invalid.
+- Failed tasks count. Only infrastructure failures, such as rate limits, are re-run, and every one is listed.
+- Save after each run so a trial can be resumed.
+
+**Verdict**
+- Main number: the average cost ratio across tasks (geometric mean).
+- Range: take the log cost ratio of each pair, average it within each task, then use a 95% t-interval across tasks. Runs of the same task are not independent.
+- Do not use a bootstrap here. In our simulation with 5 tasks and 2 pairs each, it gave false savings about 9% of the time. The t-interval gave about 3%, close to the 2.5% target.
+- More tasks beat more repeats. Aim for 10 different tasks with 1 pair each before repeating any.
+- Fewer than 5 tasks or 10 pairs: always "NOT PROVEN".
+
+| Verdict | Rule |
+|---|---|
+| SAVES | Whole range is below zero change, and it solved at least as many tasks |
+| SAVES, BUT RISKY | Whole range is below zero change, but it solved fewer tasks |
+| COSTS MORE | Whole range is above zero change |
+| NOT PROVEN | Anything else |
+
+Always show tasks solved, cost per solved task, turns, and tokens by type. Solving as many tasks in a small trial does not prove equal quality, so the report must say that.
+
+**How many pairs?** If the same task varies by about 25% in cost between runs, an 80% chance of spotting a 30% saving takes roughly 10 pairs, 20% takes roughly 22, and 10% takes roughly 90. The 25% is an assumption. Replace it with our own data after Phase 3.
+
+### Guard
+Three modes: `watch` (default, only records), `nudge` (adds one short note), `off`. No blocking in version 1.
+
+| Rule | Version 1 action |
+|---|---|
+| Same error 3 times in a row | Nudge once per error |
+| Re-run with no file change | Nudge, only if the workspace fingerprint matches |
+| Repeat read | Watch only |
+
+The fingerprint covers tracked and untracked files in the repo, using git where possible. If it is slow or uncertain, say nothing. Skip commands that depend on the outside world, such as network calls, dates, servers and git remotes.
+
+## 4. Build phases
+Each phase ends with something that works. Stop after each one.
+
+### Phase 0: check the ground
+- Set up the project, tests, linting and GitHub Actions on Windows and Linux.
+- Read a few real Claude Code logs. Write down field names only, in `docs/log-format.md`. Check if one model reply is split over several lines, so usage is not counted twice.
+- Test one tiny `claude -p` run with the user's permission. Confirm the cost field, that hooks fire, that `--setting-sources` can keep personal plugins out, and that login still works.
+
+**Done when:** tests pass, and `docs/log-format.md` answers each point with evidence.
+
+### Phase 1: scan
+- Build the log reader, prices file, three detectors, terminal report, `--json` and `--show`.
+- Skip broken or unknown lines, and report how many were skipped.
+
+**Done when:** every rule has tests for both columns of the scan table, totals match a hand-counted sample log, and it runs on the user's real logs without printing any private content.
+
+### Phase 2: checkpoint
+Run `scan` on the user's logs and, if possible, a few volunteers'. Write the results in `docs/findings.md`.
+
+**Done when:** we know which leak costs most. If error streaks and re-runs are under about 3% of spend, the guard drops to the end of the list. `trial` goes ahead either way.
+
+### Phase 3: trial
+- Build in this order: starter tasks, workspace copies, runner, statistics, verdict, then the git history miner.
+- Test everything with a fake agent first, so it costs nothing.
+- Build the Docker runner before testing any third-party tool.
+- First real trial: plain Claude Code against plain Claude Code. The right answer is "NOT PROVEN".
+- Then simulate many fake trials with no real difference. False wins should be rare, close to 2.5% in the saving direction.
+
+**Done when:** both sanity checks pass, a trial can resume after being stopped, and the budget cap works.
+
+### Phase 4: report
+Build `report.html`: verdict, dot chart, setup, limits and how to repeat it. One file, works offline, light and dark.
+
+**Done when:** a developer who has never seen Tollgate can explain the verdict after 10 seconds. Ask a real person.
+
+### Phase 5: guard
+Build the hook, state storage, safe install and uninstall, and the three modes. Then run it through `trial`.
+
+**Done when:** a crash inside the hook never affects the agent, uninstall restores the settings exactly, the added delay is measured, and the trial result is written down even if it is bad.
+
+### Phase 6: launch
+- Test 3 popular token savers with pinned versions. Send authors the results before publishing.
+- Compare the detectors with the public labelled data and publish the mistakes.
+- Write the README, a 60 second demo, and choose a license (Apache 2.0 suggested).
+- Post on Hacker News and Claude Code communities.
+
+**Done when:** 10 developers have run a scan and 3 have completed a trial without help.
+
+### Later
+Codex support, a GitHub Action that tests agent setup changes, a public results board, a research paper, then paid team reports.
+
+### Who builds what
+| Phase | Claude Code | Codex |
+|---|---|---|
+| 0 Setup | All of it | Review |
+| 1 Scan | `logs/`, `detect/`, `cli.py` | Made-up logs in `tests/fixtures/` |
+| 3 Trial | `trial/` | `starter_tasks/` |
+| 4 Report | Report data | `report/html.py`, `template.html` |
+| 5 Guard | `guard/` | Tries to break it |
+| 6 Launch | Fixes and packaging | README and demo |
+
+Phase 2 belongs to the user. Separate branches and worktrees. Agree the data format first. Merge one branch at a time.
+
+### Security check
+Every phase must also pass the parts of `docs/SECURITY.md` that apply to it. Phase 1: sections 1, 3 and 5. Phase 3: section 2. Phase 4: section 3. Phase 5: section 4. Phase 6: section 6.
+
+## 5. Biggest risks
+| Risk | What we do |
+|---|---|
+| Trials cost too much | Show the run count first, set a cap, use small tasks, allow resume |
+| Results are noisy | Honest ranges, "NOT PROVEN", plain-vs-plain checks |
+| Log format changes | Skip unknown fields, keep test samples per version |
+| A tested plugin is harmful | Run third-party tools in Docker by default. See `docs/SECURITY.md` |
+| Someone copies the idea | Be the most trusted: open method, open data, publish our own failures |
+
+## 6. Decisions still open
+1. **Name.** `tollgate` is taken on PyPI and npm by similar AI agent tools. We use `tollgate-ai` for now. `tollproof` had no package on either when checked on 29 December 2026.
+2. **License.** Apache 2.0 suggested.
+
+## 7. Prompts to paste into Claude Code
+**Start:**
+> Read CLAUDE.md, docs/PLAN.md, docs/SECURITY.md and docs/RESEARCH.md. Tell me in 10 lines what we are building and anything you think is wrong with the plan. Then do Phase 0 only. Ask me before running any agent sessions.
+
+**Next phase:**
+> Phase [N] is approved. Build Phase [N] only. Write the tests first. When finished, show me each "Done when" check with its real output, then stop.
+
+**Review before moving on:**
+> Act as a strict reviewer. Look for wrong token counts, private data leaks, Windows problems and any claim we cannot prove. List problems by how serious they are. Do not fix anything yet.

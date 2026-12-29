@@ -1,0 +1,36 @@
+# CLAUDE.md
+
+Tollgate is an open source command line tool. It tells developers whether a token-saving tool really saves them money on their own code, without hurting the results.
+
+Read `docs/PLAN.md` and `docs/SECURITY.md` before doing anything. Read `docs/RESEARCH.md` when you need the reason behind a decision.
+
+## How to work
+- Build one phase at a time, in order. Do not start the next phase until the user says so.
+- At the end of a phase: run the tests, run the phase's "Done when" checks, show the real output, then stop.
+- If a check fails, say so plainly. Never edit a check to make it pass.
+- If something in the plan turns out to be wrong, stop and explain it before changing direction.
+- Commit in small steps with clear messages. Never push unless the user asks.
+- Ask before running anything that spends model usage. State how many agent runs it needs first.
+
+## Tech
+- Python 3.11+, managed with `uv`. Tests in `pytest`, linting in `ruff`.
+- Package `tollgate_ai`, PyPI name `tollgate-ai`, command `tollgate`. Plain `tollgate` is taken on PyPI and npm.
+- CLI: `typer` and `rich`. Storage: `sqlite3`. Statistics: `numpy` and `scipy`. Config: YAML.
+- `tollgate_ai/guard/hook.py` runs on tool calls, so it uses the standard library only and must start fast.
+- Must work on Windows, macOS and Linux. Use `pathlib`. No shell-only scripts. The main developer is on Windows.
+
+## Rules that must never break
+1. Local only. No telemetry, no network calls from Tollgate itself.
+2. Agent logs are read-only. Never modify, move or delete anything under `~/.claude`, except installing the guard when the user runs that command. Back up the settings file first.
+3. Never print or save prompts, code, file contents or secrets in reports. Store hashes, counts, tool names and token numbers.
+4. The guard fails open. Any error or timeout means the agent carries on as if Tollgate were not there.
+5. Every number is labelled `measured` or `estimated`. Never mix the two in one total.
+6. "Not proven" is a valid result. Never round it up to a win.
+7. Tollgate's own guard gets the same test as every other tool, and its bad results are published too.
+
+## Never invent
+- Do not guess Claude Code log fields, hook fields or flags. Check the installed version (`claude --version`, `claude --help`), real logs, or https://code.claude.com/docs. Record what you found in `docs/log-format.md`.
+- Do not put made-up numbers in the README. Example output must be labelled as an example.
+
+## Writing style
+Plain, short, practical. No em dashes. No corporate language.

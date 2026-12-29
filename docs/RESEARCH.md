@@ -67,6 +67,8 @@ A cost verdict on your own code is no longer unique, because prove-it has one. S
 | Can very few runs be trusted? | No. We simulated a rule that accepts 3 runs of one task, looks at 5 numbers and uses a simple bootstrap. It said "proven" 19% of the time for a tool that does nothing. With 5 tasks and 5 runs each it was 3% |
 | Can logs show the size of a tool result? | Yes, from how much the prompt grew. Command output came to 0.44 tokens per character, file reads to 0.41. A paper measured 0.39 to 0.49 |
 | Does the split in `docs/METHOD.md` section 3 add up? | Yes, exactly, on 23 real log files with about 6,000 replies, in under 10 seconds |
+| Does Claude Code's own cost match our prices? | Yes, exactly, in one run on Haiku 5.5 |
+| Can personal notes get into a trial by accident? | Yes, in three ways, even with `--setting-sources project`. See `docs/log-format.md` section 7 |
 | Where is the leak? | On the first laptop we checked, coming back to a session after its cache had expired cost far more than all exact repeats together. This is one laptop. Phase 2 asks more people |
 | Can an agent find the answer in a git worktree? | Yes. `git log --all` shows the real fix |
 | Do we need `numpy` and `scipy`? | No. A small function gives the same values as printed t tables. The two packages take about 150 MB |
@@ -84,7 +86,8 @@ A cost verdict on your own code is no longer unique, because prove-it has one. S
 | The guard is optional and last | It can only fix repeats, which may be too rare to matter |
 | `scan` saves nothing | Reading the logs again takes seconds, and what is not stored cannot leak |
 | Export files, no worktrees | See section 4 |
-| A separate config folder for trials | agent-ab found that `--setting-sources project` alone still let the owner's `CLAUDE.md` in. Claude Code keeps the login in that folder too, so the user signs in there once |
+| A separate config folder for trials, and work folders outside the home folder | agent-ab found that `--setting-sources project` alone still let the owner's `CLAUDE.md` in. In our own test that happened when the work folder was inside the home folder. Claude Code keeps the login in the config folder too, so the user signs in there once |
+| No free models from other providers | People want to know what happens in Claude Code, and none of the 18 free models on OpenRouter is Claude. OpenRouter says that Claude Code [may not work correctly](https://openrouter.ai/docs/guides/coding-agents/claude-code-integration) with other providers. The limits are too low as well: [50 requests a day](https://openrouter.ai/docs/faq) there, and at most [8,000 tokens a minute](https://console.groq.com/docs/rate-limits) for chat models on Groq's free plan. The first request of our own test run had 25,538 |
 | The key stays outside the container | A tool that never sees the key cannot steal it. [Anthropic's own guide](https://code.claude.com/docs/en/agent-sdk/secure-deployment) suggests this |
 | Standard library only, apart from `typer` | Less to trust, faster to start, and nothing for Windows to block |
 
@@ -106,12 +109,13 @@ From the [hooks](https://code.claude.com/docs/en/hooks), [headless](https://code
 
 **Running the agent**
 - `claude -p --output-format json` returns `total_cost_usd`. It is worked out on your computer from list prices, includes subagents, and can differ from the bill. `usage` leaves subagents out, `modelUsage` includes them.
-- Output token counts in the live stream are placeholders. Read them from the final result.
+- Output token counts in the live stream are placeholders: 23 instead of 94 in our run. Read them from the final result.
+- `/context` as the prompt lists what was loaded, without a model call.
 - The first `system/init` event lists the plugins and MCP servers that loaded, and `plugin_errors` and `mcp_server_errors` for those that did not. `--include-hook-events` shows hooks as they run.
 - `--bare` skips hooks and does not use a subscription login. The docs say it will become the default for `-p` in a future release, so check on every run that hooks fired.
 - Useful flags: `--plugin-dir`, `--settings`, `--setting-sources`, `--strict-mcp-config`, `--mcp-config`, `--max-budget-usd`, `--max-turns`, `--permission-prompts none`, `--no-session-persistence`. Useful variables: `CLAUDE_CONFIG_DIR`, `DISABLE_AUTOUPDATER`.
 - `-p` runs a project's hooks even in a folder that was never trusted. Only run trials on code you trust.
-- The Bash sandbox does not work on native Windows.
+- The Bash sandbox does not work on native Windows. The agent also has a `PowerShell` tool there.
 
 **Cache and prices**
 - The main conversation gets a 1-hour cache on a subscription, and 5 minutes with an API key or extra usage credits. Subagents get 5 minutes.

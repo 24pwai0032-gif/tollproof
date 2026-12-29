@@ -1,6 +1,6 @@
 # Tollgate build plan
 
-**Status, 30 December 2026:** Phase 0 is built, except for one agent run and one test fix that need the user's OK first. Phase 1 has not started.
+**Status, 30 December 2026:** Phase 0 is done. Next is Astra's review of it. Phase 1 has not started and needs the user's OK.
 
 ## 1. The product
 
@@ -84,7 +84,8 @@ Before you spend anything:
   10 pairs can check a big claim. They are usually too few to prove a saving
   under 20%.
 
-This will run Claude Code 20 times. Budget cap: $15. Continue? [y/N]
+This will run Claude Code 20 times, plus 2 tiny warm-up runs.
+Budget cap: $15. Continue? [y/N]
 ```
 
 ### The verdict
@@ -142,25 +143,29 @@ Each phase ends with something that works. Stop after each one.
 
 | Phase | What you have at the end | Agent runs | Rough cost |
 |---|---|---|---|
-| 0 Check the ground | A project that builds, and facts instead of guesses | 1 | under $0.10 |
+| 0 Check the ground, done | A project that builds, and facts instead of guesses | 1 | $0.0025 |
 | 1 Scan | `tollgate scan` on your own logs | 0 | $0 |
 | 2 Publish scan | Something people can use, and numbers from other people | 0 | $0 |
 | 3 Trial engine | A full trial with a fake agent | 0 | $0 |
-| 4 First real trials | Proof that the test itself can be trusted | about 42 | about $2 |
+| 4 First real trials | Proof that the test itself can be trusted | about 48 | about $2 |
 | 5 Other people's tools | A safe place to run them | about 10 | under $1 |
-| 6 Your own code | Tasks from your git history | about 10 | $1 to $8 |
+| 6 Your own code | Tasks from your git history | about 12 | $1 to $8 |
 | 7 Report page | `report.html` | 0 | $0 |
-| 8 Launch | Results for 3 popular tools | about 80 | $4 to $60 |
+| 8 Launch | Results for 3 popular tools | about 85 | $4 to $60 |
 | 9 Guard, optional | Our own token saver, tested in public | decided then | decided then |
 
-Costs use other people's averages: about $0.05 a run on Haiku 5.5, $0.14 on Sonnet 5.5 and up to $0.75 for larger tasks. Always ask the user before any agent run, with the number of runs and the cap.
+Costs use other people's averages: about $0.05 a run on Haiku 5.5, $0.14 on Sonnet 5.5 and up to $0.75 for larger tasks. The counts include a tiny warm-up run per side. Always ask the user before any agent run, with the number of runs and the cap.
 
-### Phase 0: check the ground
+### Phase 0: check the ground (done)
 Built: the project, tests, linting, GitHub Actions on Windows and Linux, and `docs/log-format.md`.
 
-Left to do, after the user's OK:
-- One agent run, described in `docs/log-format.md` section 7.
-- `test_help_says_what_it_is_for` fails inside the Claude Code chat in VS Code, which sets `PYTHONIOENCODING=utf-8`. The command is fine. The test reads its output with the wrong encoding. Fix how it reads, not what it checks.
+One agent run ($0.0025) and a number of free start-ups showed:
+- Claude Code reports its own cost, and our prices give exactly the same total. Hooks work, and so does a normal login.
+- A run in a new folder is not clean by itself. Personal notes and instruction files can get in. We know how to keep them out and how to check it for free.
+- A new folder does not start cold either. Each side needs a tiny warm-up run first.
+- The flag we planned to use for a clean run would also have hidden some of the tools being tested.
+
+`docs/METHOD.md` section 7 has the corrected rules, `docs/log-format.md` section 7 the evidence.
 
 **Done when:** tests pass in a normal terminal and in the Claude Code chat, and `docs/log-format.md` answers each point with evidence.
 
@@ -200,10 +205,11 @@ The user first picks a name and a license and creates the GitHub and PyPI accoun
 2. The budget cap stops before the next run could go over it.
 3. In 10,000 simulated trials with no real difference, the whole range is below zero in 2 to 3% of them.
 4. Our verdicts and ranges match Astra's separate calculation on at least 30 made-up trials.
-5. The agent cannot see three planted traps: the real fix, the hidden tests and a personal `CLAUDE.md`.
+5. The agent cannot see any planted trap: the real fix, the hidden tests, a personal `CLAUDE.md` in the config folder, and one in a folder above the work folder.
 
 ### Phase 4: first real trials
 - Connect the real Claude Code. Use a separate config folder where the user has signed in once, or an API key.
+- Build the free start-up check and the warm-up runs from `docs/METHOD.md` section 7. Prove that the check can fail, with a planted personal note.
 - Run one pair first and check every number by hand.
 - Then run both controls from `docs/METHOD.md` section 11, with 10 pairs each on the starter tasks. Use the cheapest model. On Haiku 5.5, keep every prompt under 100,000 tokens, because the price jumps there.
 - Replace the borrowed noise numbers in `docs/METHOD.md` section 12 with our own.
@@ -212,7 +218,7 @@ The user first picks a name and a license and creates the GitHub and PyPI accoun
 
 ### Phase 5: other people's tools
 - Build the container and the key relay from `docs/SECURITY.md` section 2. First check that Claude Code works the same through the relay.
-- Support plugins, hooks, MCP servers and proxies. Prove for each kind that the tool was really on.
+- Support plugins, hooks, MCP servers and proxies. Prove for each kind that the tool was really on, first with a free start-up and then in every run. Include one tool that installs itself in the user settings.
 - Write our own hostile test plugin and run it.
 - Run one pair for each kind. These only prove that the machinery works. No verdict.
 
@@ -302,7 +308,6 @@ Every phase must also pass its parts of `docs/SECURITY.md`:
 ## 6. What only the user can decide
 | Decision | Needed before | Suggestion |
 |---|---|---|
-| One agent run and the test fix | Phase 1 | Yes. One run, Haiku, capped at $0.10 |
 | Name | Phase 2 | Change it. `tollgate` is taken on PyPI and npm by other AI agent tools, and `tollgate-proxy` is a token cost tool. `tollproof` was free on both on 29 December 2026 |
 | License | Phase 2 | Apache 2.0 |
 | GitHub and PyPI accounts, with two-factor login | Phase 2 | Turn on private security reports |
@@ -318,7 +323,7 @@ Every phase must also pass its parts of `docs/SECURITY.md`:
 
 | Step | Claude Code | Astra |
 |---|---|---|
-| Now | Finish Phase 0 | A. Review the setup and the plan |
+| Now | "Fix what the review found", once the review is there | A. Review the setup and the plan |
 | Phase 1 | Next phase, N = 1 | B. Made-up logs, at the same time |
 | Phase 2 | Next phase, N = 2 | C. Review a phase, N = 2 |
 | Phase 3 | Next phase, N = 3 | D. Starter tasks and E. Second calculation, once `docs/trial-format.md` exists |
@@ -338,9 +343,6 @@ git worktree add ../tollgate-astra -b astra/phase-1-logs
 For the next job, use the same folder with a new branch: `git -C ../tollgate-astra switch -c astra/phase-3-tasks main`. Codex protects the `.git` folder, so it may ask before each commit. Say yes if the commit is on an `astra/` branch.
 
 ### Claude Code
-
-**Finish Phase 0:**
-> Phase 0 is approved: one agent run, Haiku, at most $0.10. Do it as described in `docs/log-format.md` section 7 and write down what you found. Then fix how `test_help_says_what_it_is_for` reads the output, without changing what it checks. Show me each Phase 0 "Done when" check with its real output, then stop.
 
 **Next phase:**
 > Phase [N] is approved. Read `docs/PLAN.md`, `docs/METHOD.md` and `docs/SECURITY.md`. Build Phase [N] only. Write the tests first. Ask me before any agent run, with the number of runs and the cap. When finished, show me each "Done when" check with its real output, then stop.

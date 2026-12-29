@@ -1,9 +1,12 @@
 # AGENTS.md
 
-Read CLAUDE.md, docs/PLAN.md and docs/SECURITY.md first, and follow the same rules.
+Read CLAUDE.md, docs/PLAN.md, docs/METHOD.md and docs/SECURITY.md first, and follow the same rules.
 Only edit the folders assigned to you. If you need a change anywhere else, ask the user.
 When reviewing, do not change any files.
 Never open anything under `~/.claude`. Real logs are private. Use `docs/log-format.md` instead.
-When building, work in your own git worktree and branch. Do not merge or push.
+When building, work in the worktree and branch the user gave you. If you are on `main`, stop and ask for one. Do not merge or push.
+Committing may need the user's approval, because the sandbox protects `.git`. Ask once, when the work is done.
+Your numbers are an independent check. Work them out from the documents, never from Claude Code's code or output.
+Never run `claude`. It spends the user's model usage.
 Windows blocks `tollgate.exe` and `pytest.exe` on the main laptop. Use `uv run python -m tollgate_ai` and `uv run python -m pytest`.
 Stop when your task is done.

@@ -1,6 +1,6 @@
 # Tollgate build plan
 
-**Status, 30 December 2026:** Phase 0 is done, and what Astra's review found is fixed. Phase 1 has not started and needs the user's OK.
+**Status, 30 December 2026:** Phase 0 is done. Phase 1 is approved: Claude Code builds `scan`, and Astra can write the made-up logs.
 
 ## 1. The product
 
@@ -50,7 +50,7 @@ WHERE IT GOES
   File reads                                 11%
   Other tool results                          5%
   Notes that Claude Code adds                 2%
-  Your messages                               1%
+  Messages to the agent                       1%
 
 THE MOST A TOKEN SAVER COULD SAVE YOU, if the agent takes the same steps
   Shrinking command output         at most   14%    $8.57
@@ -340,7 +340,7 @@ Every phase must also pass its parts of `docs/SECURITY.md`, and the tests listed
 
 | Step | Claude Code | Astra |
 |---|---|---|
-| Phase 1, next | Next phase, N = 1 | B. Made-up logs, at the same time |
+| Phase 1, now | Next phase, N = 1 | B. Made-up logs, at the same time |
 | Phase 2 | Next phase, N = 2 | C. Review a phase, N = 2 |
 | Phase 3 | Next phase, N = 3 | D. Starter tasks and E. Second calculation, once `docs/trial-format.md` exists |
 | Phase 4 | Next phase, N = 4 | C. Review a phase, N = 4 |
@@ -352,11 +352,11 @@ Every phase must also pass its parts of `docs/SECURITY.md`, and the tests listed
 
 After B, D, E, G and H: Claude Code gets "Merge Astra's work". Then Astra gets C, and Claude Code gets "Fix what the review found".
 
-**Before B, D, E, G and H, give Astra its own folder.** Run this in a terminal, then open the new folder in a second VS Code window and start Codex there:
+**Before B, D, E, G and H, give Astra its own folder.** Claude Code names the last commit before its new code, so that this code is not in the folder. Put that commit at the end of this command, run it in a terminal, then open the new folder in a second VS Code window and start Codex there:
 ```
-git worktree add ../tollgate-astra -b astra/phase-1-logs
+git worktree add ../tollgate-astra -b astra/phase-1-logs <commit>
 ```
-For the next job, use the same folder with a new branch: `git -C ../tollgate-astra switch -c astra/phase-3-tasks main`. Codex protects the `.git` folder, so it may ask before each commit. Say yes if the commit is on an `astra/` branch.
+For the next job, use the same folder with a new branch: `git -C ../tollgate-astra switch -c astra/phase-3-tasks <commit>`. Codex protects the `.git` folder, so it may ask before each commit. Say yes if the commit is on an `astra/` branch.
 
 ### Claude Code
 

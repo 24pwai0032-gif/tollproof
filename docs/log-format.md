@@ -24,31 +24,41 @@ One JSON object per line.
 - Main session: `~/.claude/projects/<project>/<session>.jsonl` (7 files)
 - Subagents: `~/.claude/projects/<project>/<session>/subagents/agent-<id>.jsonl` (16 files). Their lines have `isSidechain: true`, the `sessionId` of the main session, and an `agentId` that is the ID in the file name.
 
+Read these two kinds of files and no others. If the variable `CLAUDE_CONFIG_DIR` is set, Claude Code uses that folder [instead of `~/.claude`](https://code.claude.com/docs/en/env-vars).
+
 One main file is one session. No `message.id` appeared in two files, but a resumed session might copy old lines. `docs/METHOD.md` section 2 has the rule for that.
 
 ## 3. Lines the reader uses
 
-`docs/log-shapes.jsonl` has a made-up example for every shape we found, also the rare ones. In each row, `about` says what it shows and `line` is the log line itself.
+`docs/log-shapes.jsonl` has a made-up example for every shape we found, also the rare ones, and for a `NotebookEdit` call, which we have not seen in a log yet. In each row, `about` says what it shows and `line` is the log line itself.
 
-| Line | Fields we use | What it is |
-|---|---|---|
-| `assistant` | `message.id`, `message.model`, `message.usage`, `message.content[]`, `timestamp`, `cwd`, `version` | One reply, or a part of it |
-| `tool_use` block inside it | `id`, `name`, `input` | A call. Shell tools use `input.command`. `Read` uses `file_path`, `offset`, `limit`, `pages` |
-| `user` with a `tool_result` block | `tool_use_id`, `content`, `is_error`, and `toolUseResult` on the line | What the call returned |
-| `user` with text, as a string or as blocks | `message.content`, `isMeta`, `isCompactSummary` | Without those two marks it counts as a message from the user |
-| `attachment` | `rendered[].content` | Text that Claude Code added to the prompt |
-| `attachment` with `attachment.type: queued_command` | `rendered[].content` | A message the user sent while the agent was working |
-| `attachment` with `attachment.type: edited_text_file` | `attachment.filename` | A file changed on disk after the agent read it |
-| `system` with `subtype: compact_boundary` | `compactMetadata.trigger`, `preTokens`, `postTokens` | The context was compacted |
+| Line | Fields we need | Used if there | What it is |
+|---|---|---|---|
+| `assistant` | `timestamp`, `message.id`, `message.model`, `message.content[]`, `message.usage` with the fields in section 4 | `cwd` | One reply, or a part of it |
+| `text` block inside it | `text` | none | Text for the user |
+| `tool_use` block inside it | `id`, `name`, `input` | `command` for shell tools, `file_path` for `Read`, `Edit` and `Write`, `notebook_path` for `NotebookEdit` | A call |
+| `user` | `message.content` | `isMeta`, `isCompactSummary` | A message or a note, see below |
+| `tool_result` block inside it | `tool_use_id`, `content` | `is_error`, and `toolUseResult` on the line | What a call returned |
+| `attachment` | `attachment.type` | `rendered[].content` | A note, see below |
+| `attachment` with `attachment.type: queued_command` | the same | `rendered[].content` | A message that came while the agent was working |
+| `attachment` with `attachment.type: edited_text_file` | `attachment.filename` | `rendered[].content`, `cwd` | A file changed on disk after the agent read it, and the note about it |
+| `system` | `subtype` | none | `compact_boundary` means that the context was compacted. Ignore the others |
 
+- The `content` of a `user` line, a result or a note is text, or a list of blocks. In a reply it is always a list. Each block counts by itself, in order. In a reply, ignore blocks that are not in the table.
+- **A message** is everything in a `user` line besides `tool_result` blocks, unless the line has `isMeta` or `isCompactSummary`, and any `queued_command`. Not all of them are from the user: 77 of 245 such `user` lines and 203 of 204 `queued_command` lines came from background tasks or other sessions. They count the same, because each can give the agent a reason to look again.
+- **A note** is text that Claude Code adds by itself: every other `attachment`, and `user` lines with `isMeta` or `isCompactSummary`. A note is never a message.
+- An `attachment` without `rendered` did not reach the agent, so it adds nothing. An `edited_text_file` line still says that the file changed.
+- **The folder of a call** is the `cwd` on the line of the call. The line of its result can already have another one, because the command changed it (1,421 of 8,655). Treat a missing `cwd` as empty text.
 - **Text that Claude Code adds** was in 5,933 of 7,032 `attachment` lines. It is part of the prompt: with one shell result in between, the prompt grew by 0.41 tokens per character of the result and 0.42 per character of these notes.
 - **Copies to ignore.** `api-request-blob` lines repeat whole messages (1,694 tool calls and 1,207 results) and `call-started` lines repeat tool inputs (3,372). Reading them would count calls twice.
 - **Other known types, ignored without counting as skipped:** `agent-name`, `ai-title`, `api-request`, `api-request-route`, `api-request-shape`, `atis-latch`, `cost-state`, `custom-title`, `data-flow-records`, `derived-from`, `file-history-delta`, `file-history-snapshot`, `last-prompt`, `mode`, `pr-link`, `queue-operation`, `session-owner`, `tools-used`.
 - Other values of `system.subtype` and `attachment.type` are normal. Do not count them as skipped.
 
-**A line is skipped, and counted as skipped,** if it is broken JSON, if its `type` is not named in this section, or if it is a line from the table and a field we need is missing or has the wrong type. Use nothing else from such a line. In our sample no needed field was ever missing, except that `is_error`, `isMeta`, `isCompactSummary`, `rendered` and `toolUseResult` are often left out. That is normal and not a reason to skip. The result of a call we have not seen is `other_tools`.
+**A line is skipped, and counted as skipped,** if it is broken JSON, if its `type` is not named in this section, or if it is a line from the table and a field we need is missing, `null` or of the wrong type. Use nothing else from such a line. The fields in the third column may be missing. Empty lines do not count. In our sample no needed field was ever missing. The result of a call we have not seen is `other_tools`, from a tool we do not know.
 
 ## 4. Usage and prices
+
+We need all of these except the thinking tokens:
 
 | Field in `message.usage` | Meaning |
 |---|---|
@@ -60,7 +70,7 @@ One main file is one session. No `message.id` appeared in two files, but a resum
 
 - The two cache write fields added up to `cache_creation_input_tokens` on all replies.
 - 6,105 replies wrote only to the **1-hour** cache, 47 only to the 5-minute cache, 13 wrote nothing. None wrote to both.
-- `speed` and `service_tier` were always `standard`. A missing field means the same. For any other value say "price unknown". Fast mode costs twice as much, but we have not seen it in a log yet.
+- `speed` and `service_tier` were always `standard`. A missing field or `null` means the same. For any other value say "price unknown". Fast mode costs twice as much, but we have not seen it in a log yet.
 - `inference_geo` was `global` or `not_available`. Both cost the list price. `us` costs 1.1 times as much.
 - `iterations` held one entry with the same numbers as the reply, or none. More than one would mean a second attempt that the numbers above leave out. Say how many replies had that.
 - Web searches cost $10 per 1,000 on top of the tokens. `server_tool_use.web_search_requests` was always 0. If it is not, show the number and say that it is not in the dollars.
@@ -84,7 +94,7 @@ One main file is one session. No `message.id` appeared in two files, but a resum
 
 - Writes cost 1.25x input for the 5-minute cache and 2x for the 1-hour cache, on every model.
 - **Haiku 5.5 has a step.** If the prompt of a reply (input + cache read + both cache writes) is over 100,000 tokens, every token of that reply costs 5 times as much, output too. Exactly 100,000 is not over.
-- Check the prices again when building. Source: [prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) and [pricing](https://platform.claude.com/docs/en/about-claude/pricing).
+- Checked again on 30 December 2026, no change. Source: [prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) and [pricing](https://platform.claude.com/docs/en/about-claude/pricing).
 
 **The size of a tool result** is not in the log, but the prompt grows by it. Tokens added = this prompt - the last prompt - the last output, where prompt = input + cache read + both cache writes.
 - In 4,159 steps with exactly one tool result, the prompt grew every time.
@@ -212,12 +222,12 @@ Copy the `line` you need from `docs/log-shapes.jsonl` and change the values. `ex
 }
 ```
 
-- `sessions`: main session files with at least one reply that counts, their own or a subagent's.
+- `sessions`: sessions with at least one reply that counts, their own or a subagent's.
 - `replies`: different `message.id` values, without `<synthetic>`. `replies_without_price` are the ones with an unknown price. They are in `replies` and `tokens`, not in the dollars.
-- `skipped_lines` and `cuts`: as in sections 3 and 4.
+- `skipped_lines` and `cuts`: as in sections 3 and 4. Skipped lines count in every file, also with `--days`. A cut counts if its reply does.
 - `spend`: dollars for each part, by the rules in `docs/METHOD.md` section 3 and the prices in section 4 above. The parts must add up to the price of all replies.
 - `ceilings`: by `docs/METHOD.md` section 4. `ceiling_can_be_too_low` is true if a counted Haiku 5.5 prompt was over 100,000 tokens.
-- `where` says which events count, so that two mistakes cannot cancel each other out:
+- `where` says which events count, by `docs/METHOD.md` section 2, so that two mistakes cannot cancel each other out:
   - `cold_restart`: the reply and the reason, such as `{"msg_3": "after a break"}`. The reasons are `after a break`, `other reason` and `unknown`.
   - `rerun` and `repeat_read`: the `tool_use` ID of each repeat. The first run or read is not a repeat.
   - `error_streak`: one list per streak, with the `tool_use` IDs from the third failure on.

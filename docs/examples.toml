@@ -329,20 +329,37 @@ events = [
 rerun = [3]
 
 [[history]]
-why = "Each time, something in between could have changed the answer, or a user asked for it"
+why = "Each time, something in between could have changed the answer, or a message asked for it"
 events = [
     { tool = "Bash", input = "git status", result = "clean" },
     { tool = "Edit", input = "app.py", result = "ok" },
     { tool = "Bash", input = "git status", result = "clean" },
     { tool = "Bash", input = "npm install", result = "ok" },
     { tool = "Bash", input = "git status", result = "clean" },
-    { line = "message from the user" },
+    { line = "message" },
     { tool = "Bash", input = "git status", result = "clean" },
     { line = "edited_text_file", file = "app.py" },
     { tool = "Bash", input = "git status", result = "clean" },
     { line = "compaction" },
     { tool = "Bash", input = "git status", result = "clean" },
 ]
+
+[[history]]
+why = "A note from Claude Code changes nothing"
+events = [
+    { tool = "Bash", input = "git status", result = "clean" },
+    { line = "note" },
+    { tool = "Bash", input = "git status", result = "clean" },
+]
+rerun = [3]
+
+[[history]]
+why = "One folder on Windows, spelled in two ways"
+events = [
+    { tool = "Bash", input = "ls", result = "app.py", cwd = 'c:\Demo' },
+    { tool = "Bash", input = "ls", result = "app.py", cwd = "C:/demo" },
+]
+rerun = [2]
 
 [[history]]
 why = "Another folder, shell or result is not a repeat. The first result again is one"
@@ -395,11 +412,11 @@ events = [
 ]
 
 [[history]]
-why = "A message from the user, a compaction and a cut end a streak"
+why = "A message, a compaction and a cut end a streak"
 events = [
     { tool = "Bash", input = "python app.py", error = "KeyError: 'total'" },
     { tool = "Bash", input = "python app.py", error = "KeyError: 'total'" },
-    { line = "message from the user" },
+    { line = "message" },
     { tool = "Bash", input = "python app.py", error = "KeyError: 'total'" },
     { tool = "Bash", input = "python app.py", error = "KeyError: 'total'" },
     { line = "compaction" },
@@ -420,11 +437,11 @@ rerun = [2, 3]
 error_streak = [3]
 
 [[history]]
-why = "The same content of the same file. Another file, its edit and the user do not matter"
+why = "The same content of the same file. Another file, its edit and a message do not matter"
 events = [
     { tool = "Read", input = "app.py", result = "total = 0" },
     { tool = "Edit", input = "other.py", result = "ok" },
-    { line = "message from the user" },
+    { line = "message" },
     { tool = "Read", input = "/home/demo/app.py", result = "total = 0" },
 ]
 repeat_read = [4]
@@ -451,6 +468,17 @@ events = [
     { line = "cut" },
     { tool = "Read", input = "app.py", result = "total = 0" },
 ]
+
+[[history]]
+why = "An edit that failed is a reason to look again. A read that fails in the same way is a repeat"
+events = [
+    { tool = "Read", input = "app.py", result = "total = 0" },
+    { tool = "Edit", input = "app.py", error = "Text not found" },
+    { tool = "Read", input = "app.py", result = "total = 0" },
+    { tool = "Read", input = "gone.py", error = "File does not exist" },
+    { tool = "Read", input = "gone.py", error = "File does not exist" },
+]
+repeat_read = [5]
 
 # What a repeat costs, on Opus 5.6 with 1-hour writes and a cache that works. Everything old is
 # read from the cache and everything new is written to it. `results` are the tokens that came

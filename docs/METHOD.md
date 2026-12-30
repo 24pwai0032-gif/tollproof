@@ -21,11 +21,12 @@ Part A is `scan`: what your own logs say. Part B is `trial`: what a fair test sa
 
 - **One reply** is all `assistant` lines with the same `message.id` in one file. Every line repeats the usage of the whole reply, so count it once, from the last line. Field names are in `docs/log-format.md`.
 - **A reply sits where its first line is**, and has the time of that line. Tool results and messages after that line belong to the next reply, even if more lines of the same reply follow them.
-- If two files hold the same `message.id`, its cost counts only once: in the file with the older line, or in the first path in alphabetical order if they are equally old. In the other file it still builds the context.
+- If two files hold the same `message.id`, its cost counts only once: in the file with the older line, or in the first path in alphabetical order if they are equally old. Compare paths as text, with `/`. In the other file it still builds the context.
 - Price each reply with its own model's prices: input, output, cache read, 5-minute write and 1-hour write.
 - **Price unknown:** the model is not in our price table, or `speed` or `service_tier` is something other than `standard`. A missing field means `standard`. Count the reply and its tokens, keep it in the context, leave it out of the dollars, and say how many there were.
 - Some model calls never reach the logs, so the real total is probably higher.
-- **`--days N`** means the last N x 24 hours before `scan` started, both ends included. A reply counts if its first line is inside. Older lines still build the context and the history of repeats, but nothing they cost is counted. A session counts if one of its replies counts, or one of its subagents' replies. A leak counts if any of its cost does.
+- **`--days N`** means the last N x 24 hours before `scan` started, both ends included. A reply counts if its first line is inside. Older lines still build the context and the history of repeats, but nothing they cost is counted. A session counts if one of its replies counts, or one of its subagents' replies. Without `--days`, the command uses 30 days. Claude Code deletes older logs [by default](https://code.claude.com/docs/en/settings-reference#cleanupperioddays).
+- **A leak counts if a reply that counts paid for some of it**: the reply after a cold restart, a reply with the repeated result in its prompt, or the reply that made the repeat, if it was avoidable (section 5). So a repeat at the very end of a log may cost nothing and not count. A reply without a known price counts here too, only its dollars are missing.
 - `scan` saves nothing. It reads the logs again each time.
 
 ## 3. Splitting the spend
@@ -35,14 +36,16 @@ Every token that was paid for gets exactly one name:
 | Part | What is in it |
 |---|---|
 | `start` | The first prompt of a file, and the whole prompt after a compaction or a cut: system prompt, tool definitions, `CLAUDE.md`, summaries |
-| `messages` | Text in `user` lines, messages sent while the agent works, and new tokens that nothing else explains |
-| `notes` | Text that Claude Code adds by itself, such as reminders and lists of skills |
+| `messages` | Messages to the agent, and new tokens that nothing else explains |
+| `notes` | Text that Claude Code adds by itself, such as reminders and the text of skills |
 | `command_output` | Results of `Bash` and `PowerShell` |
 | `file_reads` | Results of `Read` |
 | `other_tools` | Results of every other tool |
 | `thinking` | `output_tokens_details.thinking_tokens` |
 | `replies` | Text the agent writes to the user |
 | `tool_calls` | What the agent writes into tool calls: commands, code, edits |
+
+`docs/log-format.md` section 3 says which lines are messages and which are notes.
 
 The prompt cache always covers the beginning of the prompt. So keep the context as a list of named pieces, oldest first, one list per log file. For each reply, in order:
 
@@ -97,7 +100,7 @@ The ceiling is what those parts cost in full, as if the tool removed all of them
 | Leak | Counts when | Must not count |
 |---|---|---|
 | Cold restart | At least 20% of the last prompt, and at least 1,000 tokens, did not come from the cache this time | The first reply of a file, or the first after a compaction or a cut |
-| Re-run, nothing changed | The same reading or checking command, in the same folder, with the same result, and nothing in between that could have changed something | Any edit, any other command, any other tool that may change files, or a message from the user in between |
+| Re-run, nothing changed | The same reading or checking command, in the same folder, with the same result, and nothing in between that could have changed something | Any edit, any other command, any other tool that may change files, or a message in between |
 | Error streak | 3 or more failed calls in a row with the same cleaned-up error | Different errors, or a pass of the same command in between |
 | Repeat read | A file read again with exactly the same result | An edit of that file, a compaction or a cut in between, or a read in another log file, such as a subagent's |
 
@@ -112,7 +115,7 @@ The cache lasts 1 hour or 5 minutes. After a longer break, most of the conversat
 | Reason | When |
 |---|---|
 | Other reason | The model is not the one of the last reply. Each model has its own cache |
-| Unknown | The last reply that wrote to the cache used both kinds of write, or no reply wrote to it yet |
+| Unknown | The last reply in this file that wrote to the cache used both kinds of write, or none wrote to it yet |
 | After a break | From the first line of the last reply to the first line of this one took longer than the cache lasts: 60 minutes after a 1-hour write, 5 after a 5-minute write |
 | Other reason | Anything else, such as a changed setting |
 
@@ -120,9 +123,12 @@ The cache lasts 1 hour or 5 minutes. After a longer break, most of the conversat
 
 ### Repeats
 
-Go through each log file from top to bottom and look at the results in log order. Each file has its own memory of what already happened. A compaction or a cut empties all of it.
+Go through each log file from top to bottom and look at the results in log order. Each file has its own memory of what already happened. A compaction or a cut empties all of it. A note changes nothing.
 
-**Re-run.** Same shell tool, same command text, same `cwd`, and the same result as an earlier run that is still in this memory, once colour codes are gone and durations such as `0.31s` count as equal. Only commands on the list below can count. Empty this memory after a message from the user, an `edited_text_file` line, a shell command that is not on the list, and any other tool that is not in `quiet`.
+- **The same folder or file:** use `/`, make a relative path absolute with the folder of the call, and ignore upper and lower case if it starts with a drive letter. Change nothing else.
+- **The same result:** the same text and the same other blocks, such as images. The text of a list of blocks is all its `text` blocks, joined by line breaks. That is also the text of an error.
+
+**Re-run.** Same shell tool, same command text, same folder, and the same result as an earlier run that is still in this memory, once colour codes are gone and durations such as `0.31s` count as equal. Only commands on the list below can count. Empty this memory after a message, an `edited_text_file` line, a shell command that is not on the list, and any other tool that is not in `quiet`.
 
 The list is short on purpose. Logs do not reliably say what a command changed, so anything else counts as a change.
 
@@ -140,7 +146,7 @@ Take out `2>&1`, `2>/dev/null` and `>/dev/null`. Split the rest at `&&`, `||`, `
 **Error streak.** Count failed calls in a row, per file:
 - A failed call has `is_error: true`, or `hiddenRunFailure`, which newer versions write when a pipe hid a failed command. Older logs miss those.
 - Same cleaned error as the last failure: one more. Another error, or a failure without any text: a new streak starts at 1.
-- A pass of a call from the streak ends it: the same shell tool with the same command text, or another tool with the same `input`. Other passes change nothing. A message from the user ends it too.
+- A pass of a call from the streak ends it: the same shell tool with the same command text, or another tool with the same `input`. Other passes change nothing. A message ends it too.
 - From the third failure on, each one counts as a repeat.
 
 Clean an error like this: take every line of `content` that contains `error`, `exception`, `failed`, `cannot` or `not found`, in any case, or the last line that is not empty if there is none. Then replace, in this order, and trim each line:
@@ -160,9 +166,9 @@ durations = ['\d+(?:\.\d+)?\s?(?:ms|s|sec|secs|seconds)\b', '#s']    # for re-ru
 
 Comparing only the last line would be wrong: many test runners end with "1 failed in 0.31s", whatever went wrong.
 
-**Repeat read.** A `Read` of the same file with exactly the same `content` as an earlier one. A different part of the file has different content, so it is not a repeat. An edit of that file empties the memory for it: `Edit`, `Write`, `NotebookEdit` or an `edited_text_file` line. For the same file, make the path absolute with the `cwd` of its line, use `/`, and ignore upper and lower case if it starts with a drive letter.
+**Repeat read.** A `Read` of the same file with exactly the same `content` as an earlier one. A different part of the file has different content, so it is not a repeat. An edit of that file empties the memory for it: `Edit`, `Write` or `NotebookEdit`, also if it failed, or an `edited_text_file` line.
 
-**What a repeat costs.** Mark the result of every repeat. If a reply made nothing but repeats and wrote no text to the user, the whole reply was avoidable, so mark everything it wrote too. The cost is:
+**What a repeat costs.** Mark the result of every repeat of this kind. If a reply made nothing but these repeats and wrote no text to the user, the whole reply was avoidable, so mark everything it wrote too. The cost is:
 - everything that was paid for marked pieces, in every reply that carried them,
 - plus, for each avoidable reply, the rest of its prompt at the cache read price. Not at the price it paid, because the next reply would have had to write the new parts anyway.
 

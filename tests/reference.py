@@ -122,16 +122,18 @@ def repeats(events: list[dict[str, Any]]) -> dict[str, list[int]]:
         line, tool, call = event.get("line"), event.get("tool"), event.get("input", "")
         text = event.get("error", event.get("result", ""))
         cwd = event.get("cwd", "/home/demo")
-        if line in ("compaction", "cut", "message from the user"):
+        if line == "note":
+            continue
+        if line in ("compaction", "cut", "message"):
             ran, streak, last_error, streak_calls = {}, 0, "", set()
-            if line != "message from the user":
+            if line != "message":
                 read = {}
             continue
         if line == "edited_text_file" or tool in ("Edit", "Write", "NotebookEdit"):
             read.pop(full_path(event.get("file", call), cwd), None)
 
         if tool in ("Bash", "PowerShell") and on_the_list(call):
-            earlier = ran.setdefault((tool, call, cwd), [])
+            earlier = ran.setdefault((tool, call, full_path(cwd, "")), [])
             if any(same_result(text, old) for old in earlier):
                 found["rerun"].append(number)
             earlier.append(text)

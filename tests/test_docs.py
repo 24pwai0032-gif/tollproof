@@ -143,7 +143,8 @@ def test_log_shapes_cover_every_line_we_use() -> None:
     shapes = log_shapes()
     assert all(set(shape) == {"about", "line"} for shape in shapes)
     shown = set().union(*(fields(shape["line"]) for shape in shapes))
-    needed = re.findall(r"`([\w.\[\]]+)`", " ".join(row[1] for row in rows(LOG_FORMAT, "Line")))
+    columns = [" ".join(row[1:3]) for row in rows(LOG_FORMAT, "Line")]
+    needed = [name for text in columns for name in re.findall(r"`([a-z_][\w.\[\]]+)`", text)]
     needed += re.findall(r"^\| `([\w.]+)` \|", section(LOG_FORMAT, 4), re.M)
     needed += "hiddenRunFailure returnCodeInterpretation exitMeaning filePath".split()
     assert len(needed) > 25
@@ -169,7 +170,7 @@ def test_log_shapes_are_made_up() -> None:
         *(f"msg_{number}" for number in range(1, 20)),
         *(f"toolu_{number}" for number in range(1, 20)),
     }
-    assert not re.search(r"Users|/home/|@|sk-|https?:", text)
+    assert not re.search(r"Users|/home/|@|\bsk-|https?:", text)
 
 
 # --- PLAN.md

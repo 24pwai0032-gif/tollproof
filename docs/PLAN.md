@@ -1,6 +1,6 @@
 # Tollproof build plan
 
-**Status, 30 December 2026:** Phases 0 and 1 are done: `tollproof scan` works, it gives the same numbers as Astra on all 70 made-up logs, and the 13 findings of the review are settled. Phase 2 is ready to publish, but not done: nothing is published yet, and nobody else has tried it. The next steps are in section 4, Phase 2.
+**Status, 30 December 2026:** Phases 0 and 1 are done: `tollproof scan` works, it gives the same numbers as Astra on all 70 made-up logs, and the 13 findings of the review are settled. Phase 2 is ready to publish, but not done: the code is only in a private repository on GitHub, and nobody else has tried it. The next steps are in section 4, Phase 2.
 
 ## 1. The product
 
@@ -200,10 +200,10 @@ One agent run ($0.0025) and a number of free start-ups showed:
 **Built:** the name and the license, automatic tests that also cover macOS, a README for `scan` with its limits, and everything in `docs/SECURITY.md` section 6 that does not need an account. `tests/try_install.py` installs the package like a stranger does. With Smart App Control on, Windows blocks the `tollproof` launcher. `python -m tollproof` works with a Python from python.org. With one that uv downloaded it depends on the version: 3.14.7 worked, 3.11.16 was blocked. The README says what to do then. The full git history holds no secrets.
 
 **To publish, the user does this once:**
-1. Every commit holds the author's email address. Before the first push, decide to keep it, or replace it with GitHub's no-reply address. On a copy, replacing it took 21 seconds and changed nothing else.
+1. **Done on 30 December 2026:** `main` is in the private repository `tollgate` on GitHub, and all tests pass there on Windows, macOS and Linux.
 2. Turn on two-factor login on GitHub and PyPI.
-3. Make a private repository called `tollproof` and push `main`. Look at the tests there, because they have never run on Linux or macOS before, and fix what fails.
-4. When Astra's review is settled too, make the repository public. That cannot really be undone.
+3. Rename that repository to `tollproof`, because all links in the README and the steps below use this name.
+4. When Astra's review is settled, make the repository public. That cannot really be undone. The email address in the commits becomes public with it. It already is in other repositories of the author, so we keep it.
 5. In its settings, turn on private vulnerability reporting, Dependabot alerts, and secret scanning with push protection. Make an environment called `pypi` that needs your approval.
 6. On PyPI, under "Publishing", add a pending publisher: project `tollproof`, your GitHub name, repository `tollproof`, workflow `release.yml`, environment `pypi`.
 7. Push the tag `v0.1.0` and approve the release.

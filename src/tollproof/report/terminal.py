@@ -13,11 +13,11 @@ from importlib.metadata import version
 from typing import Any
 
 from tollproof.names import model_name, tool_name
+from tollproof.report.text import WIDTH, count, money
 from tollproof.scan import LeakEvent, Scan
 from tollproof.scan.leaks import AFTER_A_BREAK, Cost
 
 MOST_ROWS = 20
-WIDTH = 78
 WRITES = "What the agent writes"
 
 BREAK_TIP = (
@@ -67,9 +67,9 @@ def _all_leaks(found: Scan) -> list[LeakRow]:
 
 def report(found: Scan) -> str:
     spend, total = found.spend, found.total
-    whole = _money(total, found.replies_without_price > 0)
+    whole = money(total, found.replies_without_price > 0)
     lines = [
-        f"Tollproof scan   {_period(found)}   {_count(found.sessions, 'session')}   "
+        f"Tollproof scan   {_period(found)}   {count(found.sessions, 'session')}   "
         "nothing saved or sent",
         "All numbers are estimated, at list prices. Some model calls never reach the",
         "logs, so the real total is probably higher.",
@@ -106,7 +106,7 @@ def report(found: Scan) -> str:
         ("Lower effort, less thinking", "thinking"),
     ):
         most = found.ceilings[kind]
-        dollars = _money(most, without_price=not total)
+        dollars = money(most, without_price=not total)
         lines.append(f"  {label:<33}at most  {_share(most, total):>6}{dollars:>12}")
     lines.append("  Real tools remove only part of this. A trial shows how much.")
     if found.ceiling_can_be_too_low:
@@ -118,7 +118,7 @@ def report(found: Scan) -> str:
     lines += ["", "LEAKS"]
     rows = leak_rows(found)
     for number, row in enumerate(rows, 1):
-        times = _count(len(row.events), "time")
+        times = count(len(row.events), "time")
         lines.append(f"  {number}  {row.label:<35}{_cost(row.events):>10}{times:>12}")
     if not rows:
         lines.append("  None found.")
@@ -127,7 +127,7 @@ def report(found: Scan) -> str:
         if rows[0].tip:
             # A leak that misses a price can be bigger than it looks.
             which = "First" if any(row.times_without_price for row in rows[1:]) else "Biggest"
-            tip = f"{which} leak: {_count(len(rows[0].events), 'time')} {rows[0].tip}"
+            tip = f"{which} leak: {count(len(rows[0].events), 'time')} {rows[0].tip}"
             lines += ["", *textwrap.wrap(tip, WIDTH)]
         # Not a whole command to copy: after `uvx tollproof scan` there is no `tollproof` command.
         lines += ["", "Add --show 1 to the command for the times and costs of the first leak."]
@@ -143,22 +143,22 @@ def notes(found: Scan) -> list[str]:
     missing = []
     if found.replies_without_price:
         models = ", ".join(sorted({model_name(name) for name in found.models_without_price}))
-        replies = _count(found.replies_without_price, "reply", "replies")
+        replies = count(found.replies_without_price, "reply", "replies")
         missing.append(f"Not in the dollars: {replies} without a known price ({models}).")
     if found.web_searches:
-        searches = _count(found.web_searches, "web search", "web searches")
+        searches = count(found.web_searches, "web search", "web searches")
         missing.append(f"Not in the dollars: {searches}, at $10 per 1,000.")
     if found.replies_with_more_attempts:
-        replies = _count(found.replies_with_more_attempts, "reply", "replies")
+        replies = count(found.replies_with_more_attempts, "reply", "replies")
         missing.append(f"Not in the dollars: earlier attempts of {replies}.")
     if found.skipped_lines:
-        lines = _count(found.skipped_lines, "line")
+        lines = count(found.skipped_lines, "line")
         missing.append(f"Skipped: {lines}, broken or of a kind that Tollproof does not know.")
     if found.unreadable_files:
-        files = _count(found.unreadable_files, "log file")
+        files = count(found.unreadable_files, "log file")
         missing.append(f"Skipped: {files} that would not open.")
     if found.files_behind_links:
-        files = _count(found.files_behind_links, "log file")
+        files = count(found.files_behind_links, "log file")
         missing.append(f"Skipped: {files} behind a link that leads out of the log folder.")
     return missing
 
@@ -168,7 +168,7 @@ def leak_details(found: Scan, number: int) -> str:
     row = leak_rows(found)[number - 1]
     events = sorted(row.events, key=lambda event: -event.cost)
     lines = [
-        f"{row.label}   {_period(found)}   {_count(len(events), 'time')}   {_cost(events)}",
+        f"{row.label}   {_period(found)}   {count(len(events), 'time')}   {_cost(events)}",
         "Estimated, at list prices. Times are local.",
         "",
         f"  {'When':<18}{'Paid again for':>18}{'Cost':>12}{'Tool' if events[0].tools else '':>7}",
@@ -251,21 +251,9 @@ def _period(found: Scan) -> str:
     return "last day" if found.days == 1 else f"last {found.days} days"
 
 
-def _count(number: int, one: str, more: str = "") -> str:
-    return f"{number:,} {one if number == 1 else more or one + 's'}"
-
-
-def _money(dollars: float, without_price: bool = False) -> str:
-    """An unknown price must never look like $0.00. `>$0.40` means that we only know a part."""
-    if without_price:
-        cents = int(100 * dollars)  # rounded down, because more than that was paid for sure
-        return f">${cents / 100:,.2f}" if cents > 0 else "unknown"
-    return "<$0.01" if 0 < dollars < 0.005 else f"${max(dollars, 0.0):,.2f}"
-
-
 def _cost(events: list[LeakEvent]) -> str:
     dollars = sum(event.cost for event in events)
-    return _money(dollars, any(event.without_price for event in events))
+    return money(dollars, any(event.without_price for event in events))
 
 
 def _share(dollars: float, total: float) -> str:

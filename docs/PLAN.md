@@ -93,26 +93,39 @@ Before you spend anything:
   10 pairs can check a big claim. They are usually too few to prove a saving
   under 30%.
 
-This will run Claude Code 20 times, plus tiny warm-up runs. A run that fails for
-technical reasons is repeated at most twice.
-Limit per run: $0.50. Budget cap: $11.00. The last reply can go slightly over it.
+This will run Claude Code 20 times, plus tiny warm-up runs. A run that fails
+for technical reasons is repeated at most twice.
+Limit per run: $0.50. Budget cap: $11.00. The last reply can go a bit over it.
 Continue? [y/N]
 ```
 
 ### The verdict
 ```
 some-token-saver 1.4.0   vs   plain Claude Code
-10 pairs   10 tasks   same model and effort   random order   protected
+10 pairs   10 tasks   claude-haiku-5-5, medium effort   protected
 
 Total cost      4% lower    likely range: 19% lower to 14% higher    measured
 Typical task    4% lower    5 of 10 tasks got cheaper
 Tasks solved    8 of 10 with it, 9 of 10 without it
+                1 task went worse. Luck alone does that 100% of the time
 Tool was on     in 10 of 10 runs, used in 10
+
+                                     with it    without it
+Cost per solved task                  $0.115        $0.107
+Turns per run                            7.0           7.0
+Tokens per run: new input                  0             0
+  from the cache                   1,840,000     1,920,000
+  written to the cache               368,000       384,000
+  output                              55,200        57,600
 
 VERDICT   NOT PROVEN. The difference could be luck.
 CLAIM     Does it save 60%? NOT HERE. The range ends at 19% lower.
 
-Confirming a 10% saving would take about 45 pairs like these.
+- Confirming a 10% saving would take about 45 pairs like these.
+- Solving as many tasks in a small trial does not prove equal quality.
+- These numbers were not compared with those of the provider.
+
+Spent in total: $1.88, with warm-ups and repeats.
 ```
 Every trial also creates `report.html`: one offline file with the verdict on top, a chart with one dot per pair, the setup and a "how to repeat this" block. No code or prompts in it, so it is safe to share.
 

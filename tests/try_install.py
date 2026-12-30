@@ -39,6 +39,8 @@ OUR_CODE = [
     "tollproof/names.py",
     "tollproof/report/__init__.py",
     "tollproof/report/terminal.py",
+    "tollproof/report/text.py",
+    "tollproof/report/trial.py",
     "tollproof/scan/__init__.py",
     "tollproof/scan/ceiling.py",
     "tollproof/scan/leaks.py",

@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from reference import DOCS, EXAMPLES, LOG_FORMAT, METHOD, PRICES, blocks, log_shapes, reply_cost
+from reference import DOCS, EXAMPLES, LOG_FORMAT, METHOD, PRICES, blocks, log_shapes
 
 ROOT = DOCS.parent
 PLAN = (DOCS / "PLAN.md").read_text(encoding="utf-8")
@@ -103,9 +103,11 @@ def test_expected_json_follows_the_rules() -> None:
     case = json.loads(block)
     parts = [part.strip("`") for part, _ in rows(METHOD, "Part | What is in it")]
     assert list(case["spend"]) == parts
-    usage = {name.removeprefix("cache_") if "write" in name else name: count
-             for name, count in case["tokens"].items()}  # fmt: skip
-    assert sum(case["spend"].values()) == pytest.approx(reply_cost("claude-opus-5-6", usage))
+    price_in, price_out, read = PRICES["claude-opus-5-6"]
+    each = {"input": price_in, "output": price_out, "cache_read": read}
+    each |= {"cache_write_5m": 1.25 * price_in, "cache_write_1h": 2 * price_in}
+    total = sum(count * each[kind] for kind, count in case["tokens"].items()) / 1e6
+    assert sum(case["spend"].values()) == pytest.approx(total)
 
     ceilings = [re.findall(r"`(\w+)`", row[2]) for row in rows(METHOD, "Kind of tool")]
     assert list(case["ceilings"].values()) == pytest.approx(

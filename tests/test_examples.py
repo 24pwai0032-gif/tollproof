@@ -1,4 +1,7 @@
-"""Work out every example in docs/examples.toml again, from the rules in the documents."""
+"""Work out every example in docs/examples.toml again.
+
+Part A runs through the real code. Part B still uses the stand-ins in reference.py.
+"""
 
 import statistics
 from datetime import datetime, timedelta
@@ -20,7 +23,6 @@ from reference import (
     on_the_list,
     pairs_for,
     repeats,
-    reply_cost,
     restart_reason,
     same_result,
     shared,
@@ -30,6 +32,9 @@ from reference import (
     verdict,
 )
 
+from tollgate_ai.logs.prices import MODELS, cost, prices_for
+from tollgate_ai.logs.reader import Usage
+
 DOLLARS = 0.000001  # two amounts closer than this are the same
 
 
@@ -38,13 +43,31 @@ def examples(name: str) -> pytest.MarkDecorator:
     return pytest.mark.parametrize("case", cases, ids=[case.get("why", "")[:60] for case in cases])
 
 
+def usage_of(case: dict[str, Any]) -> Usage:
+    return Usage(
+        fresh=case.get("input", 0),
+        cache_read=case.get("cache_read", 0),
+        write_5m=case.get("write_5m", 0),
+        write_1h=case.get("write_1h", 0),
+        output=case.get("output", 0),
+        standard=case.get("speed", "standard") == "standard",
+        us_only=case.get("inference_geo") == "us",
+    )
+
+
 @examples("reply")
 def test_what_a_reply_costs(case: dict[str, Any]) -> None:
-    cost = reply_cost(case["model"], case["usage"])
+    usage = usage_of(case["usage"])
+    prices = prices_for(case["model"], usage)
     if case["cost"] == "unknown":
-        assert cost is None
+        assert prices is None
     else:
-        assert cost == pytest.approx(case["cost"], rel=1e-9)
+        assert cost(usage, prices) == pytest.approx(case["cost"], rel=1e-9)
+
+
+def test_the_code_has_the_prices_in_the_document() -> None:
+    ours = {name: (row["input"], row["output"], row["cache_read"]) for name, row in MODELS.items()}
+    assert ours == PRICES
 
 
 def test_days_counts_both_ends() -> None:
@@ -64,11 +87,11 @@ def test_a_cut_compares_with_the_last_prompt_plus_the_last_output(case: dict[str
 def test_a_ceiling_is_not_a_strict_limit() -> None:
     case = EXAMPLES["price_step"]
 
-    def cost(cache_read: int) -> float:
-        usage = {"cache_read": cache_read, "write_1h": 0, "output": 0}
-        return reply_cost(case["model"], usage) or 0
+    def dollars(cache_read: int) -> float:
+        usage = usage_of({"cache_read": cache_read})
+        return cost(usage, prices_for(case["model"], usage))
 
-    before, after = cost(case["cache_read"]), cost(case["cache_read"] - case["removed"])
+    before, after = dollars(case["cache_read"]), dollars(case["cache_read"] - case["removed"])
     assert before - after == pytest.approx(case["real_saving"])
     share = case["removed"] / case["cache_read"]
     assert before * share == pytest.approx(case["cost_of_removed"])

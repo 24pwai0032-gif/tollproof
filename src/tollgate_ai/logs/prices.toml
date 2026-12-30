@@ -1,0 +1,37 @@
+# List prices in dollars per million tokens, checked on 30 December 2026.
+# Source: https://platform.claude.com/docs/en/about-claude/pricing
+# docs/log-format.md section 4 has the same numbers, and a test compares them.
+
+# Writing to the cache costs this many times the input price.
+write_5m = 1.25
+write_1h = 2.0
+
+# Running only in the US costs this many times as much.
+us_only = 1.1
+
+[models]
+claude-fable-5-2 = { input = 8, output = 40, cache_read = 0.20 }
+claude-fable-5-1 = { input = 10, output = 50, cache_read = 0.25 }
+claude-fable-5 = { input = 10, output = 50, cache_read = 1.00 }
+claude-opus-5-6 = { input = 4, output = 20, cache_read = 0.20 }
+claude-opus-5-5 = { input = 4, output = 20, cache_read = 0.20 }
+claude-opus-5 = { input = 5, output = 25, cache_read = 0.50 }
+claude-opus-4-8 = { input = 5, output = 25, cache_read = 0.50 }
+claude-opus-4-7 = { input = 5, output = 25, cache_read = 0.50 }
+claude-opus-4-6 = { input = 5, output = 25, cache_read = 0.50 }
+claude-opus-4-5 = { input = 5, output = 25, cache_read = 0.50 }
+claude-opus-4-5-20251101 = { input = 5, output = 25, cache_read = 0.50 }
+claude-sonnet-5-6 = { input = 2, output = 10, cache_read = 0.10 }
+claude-sonnet-5-5 = { input = 2, output = 10, cache_read = 0.10 }
+claude-sonnet-5 = { input = 2, output = 10, cache_read = 0.20 }
+claude-sonnet-4-6 = { input = 3, output = 15, cache_read = 0.30 }
+claude-haiku-4-5 = { input = 1, output = 5, cache_read = 0.10 }
+claude-haiku-4-5-20251001 = { input = 1, output = 5, cache_read = 0.10 }
+
+# With a prompt of more than 100,000 tokens, every token of the reply costs 5 times as much.
+[models.claude-haiku-5-5]
+input = 0.10
+output = 0.50
+cache_read = 0.01
+long_prompt = 100_000
+long_prompt_costs = 5

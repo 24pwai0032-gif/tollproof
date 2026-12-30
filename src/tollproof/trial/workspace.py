@@ -1,0 +1,189 @@
+"""The folders in which an agent works and in which its work is graded.
+
+Every run gets new ones, outside the user's home folder, with names that say nothing. They are
+gone before the next run starts, so no run can learn from another one.
+"""
+
+import contextlib
+import os
+import secrets
+import shutil
+import subprocess
+import tempfile
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+from tollproof.trial.records import Refused
+from tollproof.trial.task import TEST_SETTINGS, is_link
+
+# What Claude Code or pytest would also read if it is in a folder above the work folder.
+NOT_ABOVE = ("CLAUDE.md", "CLAUDE.local.md", "AGENTS.md", ".claude", *TEST_SETTINGS)
+# The only variables of the user that an agent gets. None of them holds a key or a login.
+PASSED_ON = frozenset(
+    "PATH PATHEXT SYSTEMROOT SYSTEMDRIVE WINDIR COMSPEC OS NUMBER_OF_PROCESSORS "
+    "PROCESSOR_ARCHITECTURE PROGRAMDATA PROGRAMFILES PROGRAMFILES(X86) PROGRAMW6432 "
+    "COMMONPROGRAMFILES COMMONPROGRAMFILES(X86) COMMONPROGRAMW6432 LANG LC_ALL LC_CTYPE TZ".split()
+)
+FIRST_COMMIT = "2026-01-01T00:00:00Z"  # the same for every run, so that no side can differ
+
+
+@dataclass(frozen=True, slots=True)
+class Folders:
+    """Everything one run can write to."""
+
+    top: Path
+
+    @property
+    def work(self) -> Path:
+        return self.top / "work"
+
+    @property
+    def home(self) -> Path:
+        return self.top / "home"
+
+    @property
+    def config(self) -> Path:
+        return self.top / "config"
+
+    @property
+    def temp(self) -> Path:
+        return self.top / "temp"
+
+    @property
+    def env(self) -> dict[str, str]:
+        kept = {name: value for name, value in os.environ.items() if name.upper() in PASSED_ON}
+        home = str(self.home)
+        ours = {
+            "HOME": home,
+            "USERPROFILE": home,
+            "HOMEDRIVE": self.home.drive,
+            "HOMEPATH": home.removeprefix(self.home.drive),
+            "APPDATA": str(self.home / "AppData" / "Roaming"),
+            "LOCALAPPDATA": str(self.home / "AppData" / "Local"),
+            "XDG_CONFIG_HOME": str(self.home / ".config"),
+            "XDG_CACHE_HOME": str(self.home / ".cache"),
+            "XDG_DATA_HOME": str(self.home / ".local" / "share"),
+            "XDG_STATE_HOME": str(self.home / ".local" / "state"),
+            "CLAUDE_CONFIG_DIR": str(self.config),
+        }
+        return kept | ours | dict.fromkeys(("TMPDIR", "TEMP", "TMP"), str(self.temp))
+
+
+class Workplace:
+    """The folder that holds all runs of one trial."""
+
+    def __init__(self, trial: str, root: Path | None = None) -> None:
+        self.folder = (root or find_root()) / f"tollproof-{trial}"
+
+    def __enter__(self) -> "Workplace":
+        self.folder.mkdir(mode=0o700, exist_ok=True)
+        owner = getattr(os, "getuid", lambda: 0)()
+        if is_link(self.folder) or self.folder.stat().st_uid != owner:
+            raise Refused("Somebody else made the folder in which the agent would work")
+        self.clear()  # the last Tollproof may have been killed
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        delete(self.folder)
+
+    def clear(self) -> None:
+        for path in self.folder.iterdir():
+            delete(path)
+
+    def new(self) -> Folders:
+        folders = Folders(self.folder / secrets.token_hex(8))
+        nothing_above(folders.top)
+        for path in (folders.top, folders.work, folders.home, folders.config, folders.temp):
+            path.mkdir(mode=0o700)
+        return folders
+
+
+def find_root() -> Path:
+    """A folder outside the home folder. On Windows the one for temporary files is inside it."""
+    chosen = os.environ.get("TOLLPROOF_WORK")
+    places = [chosen] if chosen else [tempfile.gettempdir(), os.environ.get("PROGRAMDATA")]
+    home = Path.home().resolve()
+    for place in places:
+        path = Path(place).resolve() if place else home
+        if path.is_dir() and not path.is_relative_to(home):
+            return path
+    raise Refused(
+        "The agent has to work outside your home folder. "
+        "Set TOLLPROOF_WORK to an existing folder that is somewhere else"
+    )
+
+
+def nothing_above(folder: Path) -> None:
+    """An agent also reads the notes in the folders above its own."""
+    for above in folder.parents:
+        for name in NOT_ABOVE:
+            if os.path.lexists(above / name):
+                raise Refused(
+                    f"There is a {name} in {above}, above the folder where the agent would work. "
+                    "Move it, or set TOLLPROOF_WORK to a folder without one"
+                )
+
+
+def copy_files(files: dict[str, Path], to: Path) -> None:
+    for name, source in files.items():
+        target = to / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target, follow_symlinks=False)
+        if os.name != "nt" and source.stat().st_mode & 0o100:
+            target.chmod(0o755)
+
+
+def start_history(folders: Folders) -> None:
+    """A new git repository with one commit, and nothing of the user's own git settings."""
+    env = folders.env | {
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_AUTHOR_DATE": FIRST_COMMIT,
+        "GIT_COMMITTER_DATE": FIRST_COMMIT,
+    }
+
+    def git(*arguments: str) -> None:
+        command = ["git", "-c", f"core.hooksPath={os.devnull}", *arguments]
+        try:
+            subprocess.run(  # noqa: S603 - fixed commands, never a shell
+                command, cwd=folders.work, env=env, check=True, capture_output=True, timeout=60
+            )
+        except FileNotFoundError:
+            raise Refused("Tollproof needs git, and cannot find it") from None
+        except subprocess.SubprocessError:
+            raise Refused(f"git {arguments[0]} did not work in the folder of the task") from None
+
+    git("init", "--quiet", "--template=", "--initial-branch=main")
+    with (folders.work / ".git" / "config").open("a", encoding="utf-8", newline="\n") as config:
+        config.write("[core]\n\tautocrlf = false\n")
+        config.write("[user]\n\tname = Developer\n\temail = developer@example.invalid\n")
+    git("add", "--all")
+    git("commit", "--quiet", "--allow-empty", "--message=Start")
+
+
+def delete(folder: Path) -> None:
+    """Also files that are read-only, or that a process which just ended still held open."""
+    for attempt in range(20):
+        try:
+            if is_link(folder) or not folder.is_dir():
+                folder.unlink()  # only the link, never what is behind it
+            else:
+                shutil.rmtree(folder)
+        except FileNotFoundError:
+            return
+        except OSError:
+            _make_writable(folder)
+            time.sleep(0.02 * attempt)
+        else:
+            return
+    raise Refused(f"Could not delete {folder}. The next run could see what is in it")
+
+
+def _make_writable(folder: Path) -> None:
+    for path, folders, files in os.walk(folder):  # this does not go into links
+        for name in (".", *folders, *files):
+            each = Path(path, name)
+            with contextlib.suppress(OSError):
+                if not is_link(each):
+                    each.chmod(0o700)

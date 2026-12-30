@@ -174,3 +174,74 @@ def write(folder: Path, plan: dict[str, Any], runs: list[dict[str, Any]], **more
     for name, content in more.items():
         (folder / f"{name}.json").write_text(json.dumps(content), encoding="utf-8")
     return folder
+
+
+# --- A task
+
+
+BASKET = {
+    "task.toml": """
+prompt = "`total([])` crashes. The total of an empty basket should be 0. Please fix it."
+expected = [
+    "tests/test_basket.py::test_two_items",
+    "tests/test_empty.py::TestEmpty::test_total_is_zero",
+    "tests/test_empty.py::test_more[one item]",
+]
+controlled = []
+""",
+    "start/basket.py": """
+def total(prices):
+    result = prices[0]
+    for price in prices[1:]:
+        result += price
+    return result
+""",
+    "start/README.md": "# A basket\n",
+    "start/tests/test_basket.py": """
+from basket import total
+
+
+def test_two_items():
+    assert total([1, 2]) == 3
+""",
+    "grader/tests/test_empty.py": """
+import pytest
+
+from basket import total
+
+
+class TestEmpty:
+    def test_total_is_zero(self):
+        assert total([]) == 0
+
+
+@pytest.mark.parametrize("prices", [[5]], ids=["one item"])
+def test_more(prices):
+    assert total(prices) == 5
+
+
+def test_that_nobody_expects():
+    assert False
+""",
+    "solution/basket.py": """
+def total(prices):
+    return sum(prices)
+""",
+}
+SOLUTION = {"basket.py": BASKET["solution/basket.py"]}
+
+
+def write_files(folder: Path, files: dict[str, str | bytes]) -> Path:
+    for name, content in files.items():
+        path = folder / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content if isinstance(content, bytes) else content.encode())
+    return folder
+
+
+def make_task(folder: Path, name: str = "empty-basket", **changed: str) -> Path:
+    """The task of docs/trial-format.md. `changed` replaces files, `None` leaves one out."""
+    files = BASKET | {key.replace("__", "/"): value for key, value in changed.items()}
+    return write_files(
+        folder / name, {key: text for key, text in files.items() if text is not None}
+    )

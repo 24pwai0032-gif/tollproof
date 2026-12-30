@@ -4,7 +4,7 @@ import re
 
 import pytest
 from power import LARGER, SMALL, costs_more, rules_out, saves, share
-from reference import METHOD
+from reference import DOCS, METHOD
 
 COLUMNS = [("small", SMALL), ("larger", LARGER)]
 
@@ -63,3 +63,24 @@ def test_the_model_in_the_document_is_the_one_in_the_code() -> None:
     for text, key in rows.items():
         ((small, larger),) = table(text)
         assert (float(small), float(larger)) == (SMALL[key], LARGER[key])
+
+
+def test_uneven_tools() -> None:
+    (limits,) = re.findall(r"about (\d+)% of the time at (\d\.\d), and (\d+)% at (\d\.\d)", METHOD)
+    for chance, swing in (limits[:2], limits[2:]):
+        found = share(saves, 6000, 10, 0, SMALL | {"tool_effect": float(swing)})
+        assert 100 * found == pytest.approx(int(chance), abs=1.2)
+
+
+def test_rare_disasters() -> None:
+    (missed,) = re.findall(r"one task in ten far more expensive, 10 tasks miss that (\d+)%", METHOD)
+    assert round(100 * 0.9**10) == int(missed)
+
+
+def test_what_the_launch_can_find() -> None:
+    """Phase 8: plain and three tools, one block for each of 20 tasks."""
+    plan = (DOCS / "PLAN.md").read_text(encoding="utf-8")
+    assert "a real saving of 30% about 9 times out of 10, but one of 20% only half the time" in plan
+    for saving, chance in ((0.3, 0.9), (0.2, 0.5)):
+        found = share(saves, 4000, 20, -saving, SMALL, tools=3)
+        assert found == pytest.approx(chance, abs=0.04)

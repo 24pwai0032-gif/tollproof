@@ -99,7 +99,7 @@ One main file is one session. No `message.id` appeared in two files, but a resum
 - A failed shell command usually starts with `Exit code N` (120 of 133).
 - Shell tools write `is_error: false` when they succeed. Other tools leave the field out.
 - **Some failures are marked as successes.** 70 shell results had `is_error: false` and also `hiddenRunFailure` (65 said `tests`, 5 said `other`). Every one of those commands had a pipe or `;` in it, which can hide the exit code. We only saw the field in 2.1.353, 2.1.355 and 2.1.358. Where it is missing, we cannot tell if nothing was hidden.
-- A search that finds nothing is not an error. It has `returnCodeInterpretation: "No matches found"` or `exitMeaning: "no_match"`, and all 45 had `is_error: false`.
+- A search that finds nothing is not an error. Its `toolUseResult` has `returnCodeInterpretation: "No matches found"`, and from 2.1.353 on also `exitMeaning: "no_match"` (20 of 45). All 45 had `is_error: false`.
 
 **File changes**
 - `Edit` and `Write` results name the file in `toolUseResult.filePath`.
@@ -166,7 +166,7 @@ With `--setting-sources project` and `--strict-mcp-config`:
 - The first prompt had 25,538 tokens, and 15,416 of them (60%) came from the cache although the folder was new. We do not know which earlier session wrote them. A new folder does not mean an empty cache.
 - We have not tested yet that a tiny warm-up run gives both sides the same start. Phase 4 does.
 - The agent had 27 tools, with both `Bash` and `PowerShell`, and used `PowerShell` for the `echo`. A token saver that only watches `Bash` would have missed it.
-- With `--no-session-persistence` we found no session log in the projects folder afterwards, so trial runs should not show up in `scan`.
+- With `--no-session-persistence` this one run left no session log in the projects folder. We have not tried it with a subagent. Trials use their own config folder, so `scan` would not see them anyway.
 
 ### Versions and login
 - The terminal `claude` on this laptop is 2.1.175 and has no `--permission-prompts`. VS Code uses 2.1.358, which does.

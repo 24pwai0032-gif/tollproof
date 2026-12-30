@@ -96,6 +96,94 @@ def full_path(path: str, cwd: str) -> str:
     return path.lower() if has_drive.match(path) else path
 
 
+def characters(block: dict[str, Any]) -> int:
+    if block["type"] == "text":
+        return len(block["text"])
+    if block["type"] in ("image", "document"):
+        return 4000
+    value = block["input"] if block["type"] == "tool_use" else block
+    return len(json.dumps(value, ensure_ascii=False, separators=(",", ":")))
+
+
+def shared(tokens: float, by_characters: dict[str, int]) -> dict[str, float]:
+    total = sum(by_characters.values())
+    if not total:
+        return {"messages": tokens}
+    return {part: tokens * count / total for part, count in by_characters.items()}
+
+
+def repeats(events: list[dict[str, Any]]) -> dict[str, list[int]]:
+    """The events that count as repeats in one log file."""
+    found: dict[str, list[int]] = {"rerun": [], "error_streak": [], "repeat_read": []}
+    ran: dict[Any, list[str]] = {}
+    read: dict[str, list[str]] = {}
+    streak, last_error, streak_calls = 0, "", set()
+    for number, event in enumerate(events, 1):
+        line, tool, call = event.get("line"), event.get("tool"), event.get("input", "")
+        text = event.get("error", event.get("result", ""))
+        cwd = event.get("cwd", "/home/demo")
+        if line in ("compaction", "cut", "message from the user"):
+            ran, streak, last_error, streak_calls = {}, 0, "", set()
+            if line != "message from the user":
+                read = {}
+            continue
+        if line == "edited_text_file" or tool in ("Edit", "Write", "NotebookEdit"):
+            read.pop(full_path(event.get("file", call), cwd), None)
+
+        if tool in ("Bash", "PowerShell") and on_the_list(call):
+            earlier = ran.setdefault((tool, call, cwd), [])
+            if any(same_result(text, old) for old in earlier):
+                found["rerun"].append(number)
+            earlier.append(text)
+        elif tool not in SETTINGS["quiet"]:
+            ran = {}
+
+        if tool == "Read":
+            earlier = read.setdefault(full_path(call, cwd), [])
+            if text in earlier:
+                found["repeat_read"].append(number)
+            earlier.append(text)
+
+        if "error" in event:
+            error = cleaned_error(text)
+            if not error or error != last_error:
+                streak, streak_calls = 0, set()
+            streak, last_error = streak + 1, error
+            streak_calls.add((tool, call))
+            if streak >= 3:
+                found["error_streak"].append(number)
+        elif (tool, call) in streak_calls:
+            streak, last_error, streak_calls = 0, "", set()
+    return found
+
+
+def cost_of_repeats(first_prompt: int, replies: list[dict[str, Any]]) -> float:
+    """METHOD.md section 5, "What a repeat costs", for Opus 5.6 and a cache that works."""
+    price_in, price_out, price_read = PRICES["claude-opus-5-6"]
+    dollars, old, new = 0.0, [], [(first_prompt, False)]
+    for reply in replies:
+        avoidable = reply.get("avoidable", False)
+        for pieces, price in ((old, price_read), (new, 2 * price_in)):
+            for tokens, marked in pieces:
+                dollars += tokens * (price if marked else price_read if avoidable else 0)
+        dollars += reply["output"] * price_out if avoidable else 0
+        old += new
+        new = [(reply["output"], avoidable)]
+        new += [(tokens, False) for tokens in reply.get("results", [])]
+        new += [(tokens, True) for tokens in reply.get("repeats", [])]
+    return dollars / 1e6
+
+
+def cost_of_session(first_prompt: int, replies: list[dict[str, Any]]) -> float:
+    dollars, old, new = 0.0, 0, first_prompt
+    for reply in replies:
+        usage = {"cache_read": old, "write_1h": new, "output": reply["output"]}
+        dollars += reply_cost("claude-opus-5-6", usage) or 0
+        old += new
+        new = reply["output"] + sum(reply.get("results", [])) + sum(reply.get("repeats", []))
+    return dollars
+
+
 def restart_reason(last_write: str, minutes: float, same_model: bool) -> str:
     if not same_model:
         return "other reason"
@@ -162,12 +250,13 @@ def cost_per_task(tasks: Sequence[Any], unknown: str) -> list[float]:
     return [sum(task) / len(task) for task in known]
 
 
-def verdict(trial: dict[str, Any]) -> tuple[str, str | None]:
+def verdict(trial: dict[str, Any]) -> tuple[str, list[str]]:
+    """The verdict, and for NO VERDICT every reason."""
     tasks = len(trial["plain"])
     pairs = sum(len(task) if isinstance(task, list) else 1 for task in trial["plain"])
     solved_plain, solved_tool = trial.get("solved", [tasks, tasks])
     provider = trial.get("provider_is_higher_by")
-    reasons = {
+    checks = {
         "not finished": pairs < trial.get("planned_pairs", pairs),
         "too few tasks or pairs": tasks < 5 or pairs < 10,
         "the tool was not on": trial.get("tool_on", pairs) * 10 < pairs * 9,
@@ -176,9 +265,8 @@ def verdict(trial: dict[str, Any]) -> tuple[str, str | None]:
         "the provider's numbers are missing": trial.get("kind") == "proxy" and provider is None,
         "the provider's numbers do not match": any(abs(gap) > 2 for gap in provider or []),
     }
-    for reason, is_true in reasons.items():
-        if is_true:
-            return "NO VERDICT", reason
+    if reasons := [reason for reason, is_true in checks.items() if is_true]:
+        return "NO VERDICT", reasons
 
     def answer(plain_end: str, tool_end: str) -> str:
         found = total_range(
@@ -192,8 +280,8 @@ def verdict(trial: dict[str, Any]) -> tuple[str, str | None]:
 
     in_favour, against = answer("to", "from"), answer("from", "to")
     if in_favour != against:
-        return "NO VERDICT", "a missing cost decides"
-    return in_favour, None
+        return "NO VERDICT", ["a missing cost decides"]
+    return in_favour, []
 
 
 def claim_answer(found: tuple[float, float] | None, claim: float) -> str:
@@ -206,6 +294,10 @@ def claim_answer(found: tuple[float, float] | None, claim: float) -> str:
 
 def shares(tasks: list[list[bool]]) -> list[Fraction]:
     return [Fraction(sum(runs), len(runs)) for runs in tasks]
+
+
+def is_test_file(path: str) -> bool:
+    return bool({"test", "tests", "spec", "specs"} & set(re.split(r"[/._-]", path.lower())))
 
 
 def luck(plain: list[Fraction], tool: list[Fraction]) -> float | str:

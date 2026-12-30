@@ -1,6 +1,6 @@
 """The simulation behind the tables in docs/METHOD.md section 12.
 
-Run `uv run python tests/power.py` to print them again. It takes about half a minute.
+Run `uv run python tests/power.py` to print them again. It takes about a minute.
 Astra must not read this file: its own numbers are the second opinion.
 """
 
@@ -82,13 +82,16 @@ def main() -> None:
             print(f"  {pairs_needed(saving, vary):4d}  pairs needed to confirm {saving:.0%}")
         for saving in (0.4, 0.3, 0.2, 0.1):
             show(f"10 pairs confirm a real saving of {saving:.0%}", saves, -saving)
-        show("10 pairs say SAVES for a tool that changes nothing", saves, 0)
         for claim in (0.6, 0.4, 0.2):
             show(f"10 pairs rule out {claim:.0%} if it saves 5%", rules_out(claim), -0.05)
         show("10 pairs wrongly rule out a true 60%", rules_out(0.6), -0.6)
         show("10 pairs notice dead weight that adds 100%", costs_more, 1.0)
         for saving in (0.3, 0.2):
             show(f"20 tasks and 3 tools confirm {saving:.0%}", saves, -saving, tasks=20, tools=3)
+        show("10 pairs say SAVES for a tool that changes nothing", saves, 0)
+        for swing in (0.35, 0.5, 1.0):
+            chance = share(saves, 10_000, 10, 0, vary | {"tool_effect": swing})
+            print(f"  {chance:4.0%}  the same, if the effect swings by {swing} from task to task")
 
 
 if __name__ == "__main__":

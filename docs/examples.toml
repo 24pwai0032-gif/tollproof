@@ -87,6 +87,47 @@ new = -50
 cut = true
 
 # ---------------------------------------------------------------------------------------
+# Characters, and sharing tokens by them: METHOD.md section 3
+# ---------------------------------------------------------------------------------------
+
+[[characters]]
+why = "Every letter counts once, also outside English. As bytes this would be 7"
+block = { type = "text", text = "gr\u00F6\u00DFe" }
+count = 5
+
+[[characters]]
+why = "An emoji is one code point. JavaScript would say 2"
+block = { type = "text", text = "\U0001F600" }
+count = 1
+
+[[characters]]
+why = 'A tool call counts its input: {"command":"ls","timeout":5}'
+block = { type = "tool_use", id = "toolu_1", name = "Bash", input = { command = "ls", timeout = 5 } }
+count = 28
+
+[[characters]]
+why = "An image, however large"
+block = { type = "image", source = { type = "base64", media_type = "image/png", data = "AAAA" } }
+count = 4000
+
+[[characters]]
+why = 'Any other block counts all of itself: {"type":"tool_reference","tool_name":"WebFetch"}'
+block = { type = "tool_reference", tool_name = "WebFetch" }
+count = 48
+
+[[share]]
+why = "1,000 new tokens for 3,000 characters. Nothing is rounded"
+new = 1000
+characters = { command_output = 2000, messages = 1000, notes = 0 }
+tokens = { command_output = 666.6666666666666, messages = 333.3333333333333, notes = 0 }
+
+[[share]]
+why = "Only an empty result, but the prompt grew by 12 tokens"
+new = 12
+characters = { command_output = 0 }
+tokens = { messages = 12 }
+
+# ---------------------------------------------------------------------------------------
 # A ceiling is not a strict limit: METHOD.md section 4
 # ---------------------------------------------------------------------------------------
 
@@ -266,29 +307,211 @@ second = "/home/demo/app.py"
 cwd = "/home/demo"
 same = false
 
-[repeat]
-# One file is read twice. Reply 3 does nothing but read it again, so all of it was avoidable.
-# Marked: the output of reply 3 and the second result, 3,000 tokens together.
-#   output of reply 3                      100 x $20      $0.0020
-#   both written to the cache in reply 4   3,000 x $8     $0.0240
-#   both read from the cache in reply 5    3,000 x $0.20  $0.0006
-#   rest of the prompt of reply 3          15,000 x $0.20 $0.0030
-# Pricing the same session without the repeat gives the same difference.
-model = "claude-opus-5-6"
-session = [
-    { cache_read = 0, write_1h = 10000, output = 200 },      # a Bash call
-    { cache_read = 10000, write_1h = 2000, output = 100 },   # a Read call
-    { cache_read = 12000, write_1h = 3000, output = 100 },   # the same Read call again
-    { cache_read = 15000, write_1h = 3000, output = 300 },   # text
-    { cache_read = 18000, write_1h = 500, output = 50 },     # text, after a message from the user
+# What counts as a repeat, and what ends the memory. Each list is one log file from top to
+# bottom. `rerun`, `error_streak` and `repeat_read` name the events that count, starting at 1.
+# A call with `error` failed, one with `result` worked.
+
+[[history]]
+why = "The same check twice, and nothing in between"
+events = [
+    { tool = "Bash", input = "pytest -q", result = "5 passed in 0.31s" },
+    { tool = "Bash", input = "pytest -q", result = "5 passed in 0.29s" },
 ]
-without_the_repeat = [
-    { cache_read = 0, write_1h = 10000, output = 200 },
-    { cache_read = 10000, write_1h = 2000, output = 100 },
-    { cache_read = 12000, write_1h = 3000, output = 300 },
-    { cache_read = 15000, write_1h = 500, output = 50 },
+rerun = [2]
+
+[[history]]
+why = "Reading a file in between changes nothing"
+events = [
+    { tool = "Bash", input = "git status", result = "clean" },
+    { tool = "Read", input = "app.py", result = "total = 0" },
+    { tool = "Bash", input = "git status", result = "clean" },
+]
+rerun = [3]
+
+[[history]]
+why = "Each time, something in between could have changed the answer, or a user asked for it"
+events = [
+    { tool = "Bash", input = "git status", result = "clean" },
+    { tool = "Edit", input = "app.py", result = "ok" },
+    { tool = "Bash", input = "git status", result = "clean" },
+    { tool = "Bash", input = "npm install", result = "ok" },
+    { tool = "Bash", input = "git status", result = "clean" },
+    { line = "message from the user" },
+    { tool = "Bash", input = "git status", result = "clean" },
+    { line = "edited_text_file", file = "app.py" },
+    { tool = "Bash", input = "git status", result = "clean" },
+    { line = "compaction" },
+    { tool = "Bash", input = "git status", result = "clean" },
+]
+
+[[history]]
+why = "Another folder, shell or result is not a repeat. The first result again is one"
+events = [
+    { tool = "Bash", input = "ls", result = "app.py" },
+    { tool = "Bash", input = "ls", result = "app.py", cwd = "/home/demo/other" },
+    { tool = "PowerShell", input = "ls", result = "app.py" },
+    { tool = "Bash", input = "ls", result = "app.py new.py" },
+    { tool = "Bash", input = "ls", result = "app.py" },
+]
+rerun = [5]
+
+[[history]]
+why = "The agent is stuck. Edits, other calls that work and other commands do not end a streak"
+events = [
+    { tool = "Bash", input = "python app.py", error = "KeyError: 'total'" },
+    { tool = "Edit", input = "app.py", result = "ok" },
+    { tool = "Bash", input = "python app.py", error = "KeyError: 'total'" },
+    { tool = "Bash", input = "ls", result = "app.py" },
+    { tool = "Bash", input = "python main.py", error = "KeyError: 'total'" },
+    { tool = "Bash", input = "python app.py", error = "KeyError: 'total'" },
+]
+error_streak = [5, 6]
+
+[[history]]
+why = "Another error starts a new streak, and going back to the first one starts another"
+events = [
+    { tool = "Bash", input = "python app.py", error = "KeyError: 'total'" },
+    { tool = "Bash", input = "python app.py", error = "KeyError: 'total'" },
+    { tool = "Bash", input = "python app.py", error = "KeyError: 'name'" },
+    { tool = "Bash", input = "python app.py", error = "KeyError: 'total'" },
+    { tool = "Bash", input = "python app.py", error = "KeyError: 'total'" },
+]
+
+[[history]]
+why = "A failure without any text is never the same as another one"
+events = [
+    { tool = "Bash", input = "python app.py", error = "" },
+    { tool = "Bash", input = "python app.py", error = "" },
+    { tool = "Bash", input = "python app.py", error = "" },
+]
+
+[[history]]
+why = "A command from the streak works, so the streak is over"
+events = [
+    { tool = "Bash", input = "python app.py", error = "KeyError: 'total'" },
+    { tool = "Bash", input = "python app.py", error = "KeyError: 'total'" },
+    { tool = "Bash", input = "python app.py", result = "3" },
+    { tool = "Bash", input = "python app.py", error = "KeyError: 'total'" },
+]
+
+[[history]]
+why = "A message from the user, a compaction and a cut end a streak"
+events = [
+    { tool = "Bash", input = "python app.py", error = "KeyError: 'total'" },
+    { tool = "Bash", input = "python app.py", error = "KeyError: 'total'" },
+    { line = "message from the user" },
+    { tool = "Bash", input = "python app.py", error = "KeyError: 'total'" },
+    { tool = "Bash", input = "python app.py", error = "KeyError: 'total'" },
+    { line = "compaction" },
+    { tool = "Bash", input = "python app.py", error = "KeyError: 'total'" },
+    { tool = "Bash", input = "python app.py", error = "KeyError: 'total'" },
+    { line = "cut" },
+    { tool = "Bash", input = "python app.py", error = "KeyError: 'total'" },
+]
+
+[[history]]
+why = "One result can be both. This is why leaks are never added up"
+events = [
+    { tool = "Bash", input = "pytest -q", error = "1 failed in 0.31s" },
+    { tool = "Bash", input = "pytest -q", error = "1 failed in 0.28s" },
+    { tool = "Bash", input = "pytest -q", error = "1 failed in 0.30s" },
+]
+rerun = [2, 3]
+error_streak = [3]
+
+[[history]]
+why = "The same content of the same file. Another file, its edit and the user do not matter"
+events = [
+    { tool = "Read", input = "app.py", result = "total = 0" },
+    { tool = "Edit", input = "other.py", result = "ok" },
+    { line = "message from the user" },
+    { tool = "Read", input = "/home/demo/app.py", result = "total = 0" },
+]
+repeat_read = [4]
+
+[[history]]
+why = "Another part of the file has other content. The first part again is a repeat"
+events = [
+    { tool = "Read", input = "app.py", result = "lines 1 to 100" },
+    { tool = "Read", input = "app.py", result = "lines 101 to 200" },
+    { tool = "Read", input = "app.py", result = "lines 1 to 100" },
+]
+repeat_read = [3]
+
+[[history]]
+why = "After an edit of that file, a change outside the agent, a compaction or a cut, it may look again"
+events = [
+    { tool = "Read", input = "app.py", result = "total = 0" },
+    { tool = "Edit", input = "app.py", result = "ok" },
+    { tool = "Read", input = "app.py", result = "total = 0" },
+    { line = "edited_text_file", file = "app.py" },
+    { tool = "Read", input = "app.py", result = "total = 0" },
+    { line = "compaction" },
+    { tool = "Read", input = "app.py", result = "total = 0" },
+    { line = "cut" },
+    { tool = "Read", input = "app.py", result = "total = 0" },
+]
+
+# What a repeat costs, on Opus 5.6 with 1-hour writes and a cache that works. Everything old is
+# read from the cache and everything new is written to it. `results` are the tokens that came
+# back after a reply, `repeats` the ones that were repeats. `avoidable` means that the reply made
+# nothing but repeats and wrote no text to the user.
+
+[[repeat]]
+why = "A file is read twice. The second reply did nothing else, so all of it was avoidable"
+#   its output                     100 x $20      $0.00200
+#   output and result, written     3,000 x $8     $0.02400
+#   output and result, read once   3,000 x $0.20  $0.00060
+#   the rest of its prompt         15,000 x $0.20 $0.00300
+first_prompt = 10000
+replies = [
+    { output = 200, results = [1800] },
+    { output = 100, results = [2900] },
+    { output = 100, repeats = [2900], avoidable = true },
+    { output = 300, results = [200] },
+    { output = 50 },
 ]
 cost = 0.0296
+
+[[repeat]]
+why = "Two repeats in one reply. The reply itself counts once, not twice"
+#   its output                     150 x $20      $0.00300
+#   output and results, written    4,050 x $8     $0.03240
+#   the rest of its prompt         14,100 x $0.20 $0.00282
+first_prompt = 10000
+replies = [
+    { output = 200, results = [2900, 1000] },
+    { output = 150, repeats = [2900, 1000], avoidable = true },
+    { output = 300 },
+]
+cost = 0.03822
+
+[[repeat]]
+why = "The reply also wrote text to the user or made a new call, so only the second result counts"
+#   the result, written            2,900 x $8     $0.02320
+first_prompt = 10000
+replies = [
+    { output = 200, results = [2900] },
+    { output = 150, repeats = [2900] },
+    { output = 300 },
+]
+cost = 0.0232
+
+[[repeat]]
+why = "Two avoidable replies in a row. The second one also carried what the first one added"
+#   both outputs                   200 x $20      $0.00400
+#   the first pair, written        3,000 x $8     $0.02400
+#   the first pair, read once      3,000 x $0.20  $0.00060
+#   the second pair, written       3,000 x $8     $0.02400
+#   the rest of both prompts       26,200 x $0.20 $0.00524
+first_prompt = 10000
+replies = [
+    { output = 200, results = [2900] },
+    { output = 100, repeats = [2900], avoidable = true },
+    { output = 100, repeats = [2900], avoidable = true },
+    { output = 300 },
+]
+cost = 0.05784
 
 # ---------------------------------------------------------------------------------------
 # Verdicts: METHOD.md section 9. One cost per task, or a list with one cost per run.
@@ -354,7 +577,7 @@ tool = [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 2, 2, 2, 2, 2, 2, 2, 2
 tool_on = 10
 change = 25.0
 verdict = "NO VERDICT"
-reason = "the tool was not on"
+reasons = ["the tool was not on"]
 
 [[trial]]
 why = "On in 9 of 10 runs is just enough. The run without it still counts"
@@ -369,14 +592,14 @@ plain = [0.11, 0.11, 0.07, 0.05, 0.10, 0.07, 0.15, 0.06, 0.10, 0.15]
 tool = [0.07, 0.11, 0.06, 0.03, 0.05, 0.06, 0.09, 0.06, 0.06, 0.09]
 solved = [0, 0]
 verdict = "NO VERDICT"
-reason = "plain solved too few"
+reasons = ["plain solved too few"]
 
 [[trial]]
 why = "Ten pairs, but only four tasks"
 plain = [[0.10, 0.11, 0.12], [0.08, 0.07, 0.09], [0.15, 0.14], [0.05, 0.06]]
 tool = [[0.05, 0.05, 0.06], [0.04, 0.04, 0.04], [0.07, 0.07], [0.03, 0.03]]
 verdict = "NO VERDICT"
-reason = "too few tasks or pairs"
+reasons = ["too few tasks or pairs"]
 
 [[trial]]
 why = "Stopped one pair before the end"
@@ -384,7 +607,7 @@ plain = [0.11, 0.11, 0.07, 0.05, 0.10, 0.07, 0.15, 0.06, 0.10, 0.15]
 tool = [0.07, 0.11, 0.06, 0.03, 0.05, 0.06, 0.09, 0.06, 0.06, 0.09]
 planned_pairs = 11
 verdict = "NO VERDICT"
-reason = "not finished"
+reasons = ["not finished"]
 
 [[trial]]
 why = "One run with the tool was killed. It cost between $0.02 and its limit of $0.50, and that decides the answer"
@@ -392,7 +615,7 @@ plain = [0.11, 0.11, 0.07, 0.05, 0.10, 0.07, 0.15, 0.06, 0.10, 0.15]
 tool = [0.07, 0.11, 0.06, 0.03, 0.05, 0.06, 0.09, 0.06, 0.06, { from = 0.02, to = 0.50 }]
 solved = [10, 9]
 verdict = "NO VERDICT"
-reason = "a missing cost decides"
+reasons = ["a missing cost decides"]
 
 [[trial]]
 why = "The same, with a low limit. Both ends give the same verdict, so it stands"
@@ -407,7 +630,7 @@ plain = [0.11, 0.11, 0.07, 0.05, 0.10, 0.07, 0.15, 0.06, 0.10, 0.15]
 tool = [0.07, 0.11, 0.06, 0.03, 0.05, 0.06, 0.09, 0.06, 0.06, 0.09]
 kind = "proxy"
 verdict = "NO VERDICT"
-reason = "the provider's numbers are missing"
+reasons = ["the provider's numbers are missing"]
 
 [[trial]]
 why = "The provider counted 60% more on the side with the tool than the tool let through"
@@ -416,7 +639,16 @@ tool = [0.07, 0.11, 0.06, 0.03, 0.05, 0.06, 0.09, 0.06, 0.06, 0.09]
 kind = "proxy"
 provider_is_higher_by = [0.4, 60.0]    # percent, plain and with the tool
 verdict = "NO VERDICT"
-reason = "the provider's numbers do not match"
+reasons = ["the provider's numbers do not match"]
+
+[[trial]]
+why = "Every reason is shown, not only the first one"
+plain = [0.11, 0.11, 0.07, 0.05, 0.10]
+tool = [0.07, 0.11, 0.06, 0.03, 0.05]
+kind = "proxy"
+provider_is_higher_by = [0.4, 60.0]
+verdict = "NO VERDICT"
+reasons = ["too few tasks or pairs", "the provider's numbers do not match"]
 
 [[trial]]
 why = "The tool also pays for its own model calls somewhere else"
@@ -424,7 +656,7 @@ plain = [0.11, 0.11, 0.07, 0.05, 0.10, 0.07, 0.15, 0.06, 0.10, 0.15]
 tool = [0.07, 0.11, 0.06, 0.03, 0.05, 0.06, 0.09, 0.06, 0.06, 0.09]
 spends_elsewhere = true
 verdict = "NO VERDICT"
-reason = "the tool spends money elsewhere"
+reasons = ["the tool spends money elsewhere"]
 
 # ---------------------------------------------------------------------------------------
 # Claims: METHOD.md section 10
@@ -496,6 +728,14 @@ plain = [[true], [false]]
 tool = [[true], [false]]
 average = ["1/2", "1/2"]
 luck = "no difference seen"
+
+# ---------------------------------------------------------------------------------------
+# Which files are tests? METHOD.md section 8
+# ---------------------------------------------------------------------------------------
+
+[test_files]
+yes = ["tests/app.py", "test_app.py", "src/app_test.go", "web/app.spec.ts", "src/test/java/App.java", "Tests/App.cs"]
+no = ["src/app.py", "src/latest/app.py", "contest.py", "guide/testing.md", "inspect.py"]
 
 # ---------------------------------------------------------------------------------------
 # May the next run start? METHOD.md section 7, "Money"

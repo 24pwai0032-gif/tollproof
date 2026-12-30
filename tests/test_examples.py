@@ -8,16 +8,22 @@ import pytest
 from reference import (
     EXAMPLES,
     PRICES,
+    characters,
     claim_answer,
     cleaned_error,
+    cost_of_repeats,
+    cost_of_session,
     cost_per_task,
     full_path,
+    is_test_file,
     luck,
     on_the_list,
     pairs_for,
+    repeats,
     reply_cost,
     restart_reason,
     same_result,
+    shared,
     shares,
     t_point,
     total_range,
@@ -113,29 +119,39 @@ def test_the_same_file(case: dict[str, Any]) -> None:
     assert (first == second) is case["same"]
 
 
-def test_a_repeat_costs_what_the_session_would_have_saved_without_it() -> None:
-    case = EXAMPLES["repeat"]
-    model = case["model"]
-    price_in, price_out, price_read = PRICES[model]
-    session = case["session"]
-    again, *later = session[2:]
-    marked = again["output"] + later[0]["write_1h"] - again["output"]
-    by_the_rule = (
-        again["output"] * price_out
-        + marked * 2 * price_in
-        + marked * price_read
-        + (again["cache_read"] + again["write_1h"]) * price_read
-    ) / 1e6
-    assert by_the_rule == pytest.approx(case["cost"])
+@examples("characters")
+def test_counting_characters(case: dict[str, Any]) -> None:
+    assert characters(case["block"]) == case["count"]
 
-    with_it = sum(reply_cost(model, reply) or 0 for reply in session)
-    without_it = sum(reply_cost(model, reply) or 0 for reply in case["without_the_repeat"])
-    assert with_it - without_it == pytest.approx(case["cost"])
+
+@examples("share")
+def test_sharing_new_tokens(case: dict[str, Any]) -> None:
+    assert shared(case["new"], case["characters"]) == pytest.approx(case["tokens"])
+
+
+@examples("history")
+def test_what_counts_as_a_repeat(case: dict[str, Any]) -> None:
+    kinds = ("rerun", "error_streak", "repeat_read")
+    assert repeats(case["events"]) == {kind: case.get(kind, []) for kind in kinds}
+
+
+@examples("repeat")
+def test_a_repeat_costs_what_the_session_would_have_saved(case: dict[str, Any]) -> None:
+    first, replies = case["first_prompt"], case["replies"]
+    assert cost_of_repeats(first, replies) == pytest.approx(case["cost"])
+
+    without = [
+        {"output": reply["output"], "results": reply.get("results", [])}
+        for reply in replies
+        if not reply.get("avoidable")
+    ]
+    saved = cost_of_session(first, replies) - cost_of_session(first, without)
+    assert saved == pytest.approx(case["cost"])
 
 
 @examples("trial")
 def test_verdicts(case: dict[str, Any]) -> None:
-    assert verdict(case) == (case["verdict"], case.get("reason"))
+    assert verdict(case) == (case["verdict"], case.get("reasons", []))
     plain, tool = (cost_per_task(case[side], "from") for side in ("plain", "tool"))
     found = total_range(plain, tool)
     if "change" in case:
@@ -167,6 +183,12 @@ def test_tasks_solved(case: dict[str, Any]) -> None:
     assert luck(plain, tool) == case["luck"]
 
 
+def test_which_files_are_tests() -> None:
+    case = EXAMPLES["test_files"]
+    assert all(is_test_file(path) for path in case["yes"])
+    assert not any(is_test_file(path) for path in case["no"])
+
+
 @examples("budget")
 def test_may_the_next_run_start(case: dict[str, Any]) -> None:
     set_aside = (case["started_without_a_result"] + 1) * case["limit_per_run"]
@@ -190,6 +212,7 @@ def test_dead_weight() -> None:
 
 def test_every_example_is_checked() -> None:
     """A new kind of example needs a test here."""
-    checked = "reply days cut price_step cold_restart restart_reason commands same_result"
-    checked += " same_error same_file repeat trial claim solved budget t_point dead_weight"
+    checked = "reply days cut characters share price_step cold_restart restart_reason commands"
+    checked += " same_result same_error same_file history repeat"
+    checked += " trial claim solved test_files budget t_point dead_weight"
     assert set(EXAMPLES) == set(checked.split())

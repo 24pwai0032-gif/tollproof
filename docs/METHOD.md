@@ -49,10 +49,10 @@ The prompt cache always covers the beginning of the prompt. So keep the context 
 1. `prompt` = input + cache read + both cache writes.
 2. **First reply of the file, or first after a compaction:** the list becomes one piece called `start`, with `prompt` tokens.
 3. **Any other reply:** `new` = `prompt` minus the tokens already in the list, which are the last prompt plus the last output.
-   - If `new` is zero or more, share it between the results, messages and notes that appeared since the last reply, by their number of characters, in log order. If there is nothing to share it between, it is `messages`.
+   - If `new` is zero or more, share it between the results, messages and notes that appeared since the last reply, by their number of characters, in log order. If there are none, or all of them are empty, it is `messages`.
    - If `new` is negative, the context was **cut** without a compaction. Start again as in step 2, and count how often this happens.
 4. **Charge the prompt.** Walk the list from the oldest token. The first `cache read` tokens pay the read price, the next `cache write` tokens pay the write price, the rest pay the input price. If one reply has both kinds of write, each written token pays the average, weighted by tokens.
-5. **Charge the output.** Thinking tokens first. Share the rest between text and tool calls by characters. If there are neither, it is `replies`. Then add these pieces to the end of the list: thinking, then the blocks in their order.
+5. **Charge the output.** Thinking tokens first. Share the rest between text and tool calls by characters. If there are neither, or only empty text, it is `replies`. Then add these pieces to the end of the list: thinking, then the blocks in their order.
 
 **Counting characters.** Count Unicode code points, Python's `len`. Text counts its own length. An image or document block counts 4,000. A tool call counts its `input` as compact JSON: `json.dumps(input, ensure_ascii=False, separators=(",", ":"))`. Any other block counts itself as compact JSON. Do not round shares of tokens.
 
@@ -122,7 +122,7 @@ The cache lasts 1 hour or 5 minutes. After a longer break, most of the conversat
 
 Go through each log file from top to bottom and look at the results in log order. Each file has its own memory of what already happened. A compaction or a cut empties all of it.
 
-**Re-run.** Same shell tool, same command text, same `cwd`, and the same result once colour codes are gone and durations such as `0.31s` count as equal. Only commands on the list below can count. Empty this memory after a message from the user, an `edited_text_file` line, a shell command that is not on the list, and any other tool except `Read`, `Grep`, `Glob`, `WebFetch`, `WebSearch` and `ToolSearch`.
+**Re-run.** Same shell tool, same command text, same `cwd`, and the same result as an earlier run that is still in this memory, once colour codes are gone and durations such as `0.31s` count as equal. Only commands on the list below can count. Empty this memory after a message from the user, an `edited_text_file` line, a shell command that is not on the list, and any other tool that is not in `quiet`.
 
 The list is short on purpose. Logs do not reliably say what a command changed, so anything else counts as a change.
 
@@ -132,6 +132,7 @@ checking = ["pytest", "ruff check", "ruff format --check", "mypy", "tsc --noEmit
 ignored = ["cd", "echo", "true"]
 runners = ["uv run", "python -m", "npx"]
 never = [">", "&", "`", "$(", "<<", "--fix", "--output", "-delete", "-exec"]
+quiet = ["Read", "Grep", "Glob", "WebFetch", "WebSearch", "ToolSearch"]    # tools that change nothing
 ```
 
 Take out `2>&1`, `2>/dev/null` and `>/dev/null`. Split the rest at `&&`, `||`, `;`, `|` and line breaks, without looking at quotes, and drop empty parts. The command is on the list if every part starts with the words of an entry in `reading`, `checking` or `ignored`, after any `runners` in front of it, and no part holds anything from `never`.
@@ -165,7 +166,7 @@ Comparing only the last line would be wrong: many test runners end with "1 faile
 - everything that was paid for marked pieces, in every reply that carried them,
 - plus, for each avoidable reply, the rest of its prompt at the cache read price. Not at the price it paid, because the next reply would have had to write the new parts anyway.
 
-This is what the session would have cost less without the repeats. `docs/examples.toml` shows both sides of that sum.
+This is what the session would have cost less without the repeats. `docs/examples.toml` has an example for one repeat, two in one reply, one next to other work, and two in a row.
 
 **Leaks can overlap. Never add them up.** To ask what two or three kinds of repeats cost together, mark them all at once and use the same rule.
 
@@ -256,7 +257,7 @@ source = "https://example.com"
 - A tool that requests pass through gets no verdict without this check. For every other tool, the report says if it was done.
 
 **Grading**
-- Grade in another fresh copy, without the tested tool, a key or a network: the original task plus the agent's changes. Then put the grader's own files in last: the hidden tests, and the files that control how tests run, such as `conftest.py`, `pytest.ini` and `pyproject.toml`. Each task lists them. The agent's changes to those files are thrown away, and its prompt says so.
+- Grade in another fresh copy, without the tested tool and without a key: the original task plus the agent's changes. In the protected mode of `docs/SECURITY.md` it has no network either. Then put the grader's own files in last: the hidden tests, and the files that control how tests run, such as `conftest.py`, `pytest.ini` and `pyproject.toml`. Each task lists them. The agent's changes to those files are thrown away, and its prompt says so.
 - The test command and the installed packages come from the task, never from the agent's copy.
 - A task is solved only if every expected test really ran and passed. Fewer tests than expected means not solved.
 - The agent never sees the hidden tests or the real fix.
@@ -265,8 +266,9 @@ source = "https://example.com"
 
 Pick tasks by fixed rules, before any run. Choosing them by hand is an easy way to make a tool look good.
 
-1. Start with the newest commit and go back. Take commits that are not merges, changed both source and test files, and have the same lock file as today.
-2. Skip commits that changed more than 10 files or 300 lines, so that tasks stay similar in size.
+1. Start with the newest commit of the current branch and go back. Take commits that are not merges, changed both test files and other files, and have the same lock file as today. If there is no lock file, compare the file that lists the dependencies.
+   - A **test file** has `test`, `tests`, `spec` or `specs` as a word in its path, in upper or lower case, once the path is split at `/`, `.`, `_` and `-`.
+2. Skip commits that changed more than 10 files, or more than 300 lines, added and removed together. That keeps tasks similar in size.
 3. Export the files of the parent commit into a new folder and start a new git history there. Never use a git worktree: from inside one, `git log --all` shows the real fix.
 4. The hidden tests are the test files the commit changed, as they were after it. Keep them outside the agent's folder.
 5. Keep the task only if the hidden tests fail before the fix and pass after it, three times in a row. The expected tests for grading are these, plus every test that passed both before and after.
@@ -302,7 +304,7 @@ If `A` is zero or less, one or two tasks make up most of the spend, and there is
 | SAVES | The whole range is below zero change, and it solved at least as many tasks |
 | SAVES, BUT SOLVED FEWER | The whole range is below zero change, but it solved fewer tasks |
 
-**NO VERDICT** when any of these is true. Show the numbers and the reason.
+**NO VERDICT** when any of these is true. Show the numbers and every reason that applies.
 - A planned pair is missing, or there are fewer than 5 tasks or 10 pairs.
 - The tool was on in fewer than 9 of 10 of its runs.
 - Plain Claude Code solved fewer than half of the tasks. Then they were too hard to say anything.
@@ -313,7 +315,7 @@ Do not use a bootstrap here. With few pairs it finds false savings two to four t
 
 **Always show with it**
 - The typical task: the median of `b / a - 1`, and how many tasks got cheaper. For information only.
-- Tasks solved. For each task, take the share of its runs that were solved. A side's result is the average of these shares, compared as exact fractions.
+- Tasks solved. For each task, take the share of its runs that were solved. A side's result is the average of these shares, compared as exact fractions. Also show how many tasks went better with the tool and how many went worse, because equal totals can hide that.
 - If that gap could be luck: the exact two-sided sign test over tasks where the shares differ. If they never differ, say "no difference seen".
 - Cost per solved task: the cost of all runs of a side that count, divided by its solved runs. "None solved" if there are none.
 - Turns, and tokens by type.
@@ -380,7 +382,7 @@ What 10 pairs can do:
 | Noise between two runs of the same task | 0.20 | 0.34 |
 | Effect of the tool, from task to task | 0.20 | 0.20 |
 
-These numbers come from other people's data. Phase 4 replaces the ones for small tasks with ours, and Phase 6 the ones for larger tasks.
+These numbers come from other people's data. Phase 4 replaces the size and noise of small tasks with ours, and Phase 6 those of larger tasks. The effect from task to task stays borrowed until Phase 8 has tested real tools.
 
 **After a trial**, use its own noise instead. With `w` = half the width of the range and `s` = the saving to confirm, it takes about `n x (2.8 x w / (t x s))^2` pairs, rounded up to the next 5.
 
@@ -389,7 +391,8 @@ More tasks beat more repeats. Use 10 different tasks once each before repeating 
 ## 13. What a result cannot tell you
 
 - It holds for the model, effort and versions that were tested. Nothing else.
-- **Rare disasters.** If a tool makes one task in ten far more expensive, 10 tasks miss that 35% of the time. If its effect swings strongly from task to task, SAVES can be wrong in up to 6% of trials instead of 3%.
+- **Rare disasters.** If a tool makes one task in ten far more expensive, 10 tasks miss that 35% of the time.
+- **Uneven tools.** Section 12 assumes that a tool does about the same on every task: a standard deviation of 0.20. One real change had 0.13 to 0.31. The more the effect swings, the more often SAVES is wrong for a tool that changes nothing in total. With 10 small tasks that is about 5% of the time at 0.5, and 14% at 1.0. So look at the dots of the tasks, not only at the verdict.
 - Other people's tools are tested in a Linux container. On Windows the agent also has a `PowerShell` tool, so a token saver that only watches `Bash` saves less there.
 - Short tasks may not behave like long sessions, where most of the cost is old context. Show how long the user's real sessions are next to how long the trial runs were.
 - Code that the hidden tests import was written by the agent, so it could in theory fake a pass. Controlling the test files makes that hard, not impossible.

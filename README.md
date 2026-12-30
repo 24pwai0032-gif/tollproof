@@ -17,10 +17,10 @@ You need [uv](https://docs.astral.sh/uv/). In this folder, run:
 uv run python -m tollgate_ai scan
 ```
 
-It only reads your logs. It saves nothing, and never shows prompts, code, commands or paths. These options help you look closer:
+It only reads your logs. It saves nothing from them, and never shows prompts, code, commands or paths. These options help you look closer:
 
 - `--days 7` looks at another period than the last 30 days.
-- `--show 1` lists every time the first leak happened, with sizes and costs.
+- `--show 1` lists the 20 most expensive times that the first leak happened. Add `--json` to see all of them.
 - `--json` prints the numbers for other programs.
 
 All dollars are estimates at list prices. If you have a subscription, you do not pay them directly.

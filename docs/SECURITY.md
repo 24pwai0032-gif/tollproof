@@ -5,8 +5,8 @@ Tollgate reads private logs and runs other people's code. No tool is 100% safe, 
 ## 1. Private data
 Risk: logs can hold code, prompts, passwords and keys.
 - Read-only access to the logs. No network calls and no telemetry from Tollgate itself.
-- `scan` saves nothing. It reads the logs again each time.
-- **No option shows or saves text from a log:** no prompts, commands, file contents, paths or repo names. That includes `scan --show`, `--json` and error messages. They show times, counts, sizes, tool names, model names and costs. No switch turns this off.
+- `scan` saves nothing. It reads the logs again each time. Python itself can keep compiled copies of our code (`.pyc` files) next to that code. Nothing from a log is in them, and `python -B` turns them off.
+- **No option shows or saves text from a log:** no prompts, commands, file contents, paths or repo names. That includes `scan --show`, `--json` and error messages. They show times, counts, sizes, tool names, model names and costs. A tool can have a private name, so only the tools that come with Claude Code are named. No switch turns this off.
 - If anything worked out from a command or an error must be stored, as the guard needs, use a keyed hash with a random key made on the user's machine. Plain hashes of short commands can be guessed. Limit those files to the current user where the system allows it.
 
 **A trial makes three kinds of files. Keep them apart:**

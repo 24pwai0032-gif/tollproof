@@ -152,7 +152,7 @@ def test_exactly_one_hour_is_not_too_long(log: MadeUpLog) -> None:
     assert [event.reason for event in scanned(log).leaks["cold_restart"]] == ["other reason"]
 
 
-# --- Re-run, nothing changed
+# --- Re-run, same result
 
 
 def test_a_rerun_counts(session: Session) -> None:

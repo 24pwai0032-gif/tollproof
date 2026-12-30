@@ -40,7 +40,7 @@ $ uvx --from tollgate-ai tollgate scan
 
 Tollgate scan   last 30 days   42 sessions   nothing saved or sent
 All numbers are estimated, at list prices. Some model calls never reach the
-logs, so the real total is probably a bit higher.
+logs, so the real total is probably higher.
 
 Spend since 2026-11-30                      $61.20
 
@@ -60,13 +60,14 @@ THE MOST A TOKEN SAVER COULD SAVE YOU, if the agent takes the same steps
   Shrinking command output         at most     14%       $8.57
   Shrinking all tool output        at most     30%      $18.36
   Shorter replies                  at most      2%       $1.22
+  Lower effort, less thinking      at most     15%       $9.18
   Real tools remove only part of this. A trial shows how much.
 
 LEAKS
   1  Coming back after the cache expired     $5.10     9 times
-  2  Repeat reads of unchanged files         $0.40    12 times
+  2  Same file read again, same result       $0.40    12 times
   3  Same error 3 or more times in a row     $0.30     2 times
-  4  Re-run commands, nothing changed        $0.10     3 times
+  4  Same command again, same result         $0.10     3 times
 
 Leaks can overlap, so do not add them up.
 
@@ -182,7 +183,7 @@ One agent run ($0.0025) and a number of free start-ups showed:
 
 ### Phase 1: scan
 - Write these two tests first: a reply split over several lines is counted once, and the parts of the spend add up to the total.
-- Build in this order: log reader, prices, split, ceiling, cold restarts, the three repeat rules, terminal report, then `--json`, `--days` and `--show`. `--show` lists the events of one leak with times, sizes, tool names and costs. No option prints commands, paths or text.
+- Build in this order: log reader, prices, split, ceiling, cold restarts, the three repeat rules, terminal report, then `--json`, `--days` and `--show`. `--show` lists the 20 most expensive events of one leak with times, sizes, tool names and costs, and with `--json` all of them. No option prints commands, paths or text.
 - Keep the repeat rules simple. They are there so that Phase 2 can find out if repeats matter for anyone.
 - Skip broken or unknown lines, and say how many were skipped.
 - Astra writes made-up logs with numbers counted by hand, without seeing our code.

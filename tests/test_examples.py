@@ -18,12 +18,14 @@ from reference import (
     METHOD,
     PRICES,
     SETTINGS,
+    blocks,
     claim_answer,
     cost_per_task,
     is_test_file,
     luck,
     pairs_for,
     rows,
+    section,
     shares,
     t_point,
     total_range,
@@ -45,6 +47,7 @@ from tollgate_ai.logs.reader import (
     full_path,
     read_log,
 )
+from tollgate_ai.report.terminal import SHOWN_TOOLS
 from tollgate_ai.scan import leaks, scan
 from tollgate_ai.scan.ceiling import TOUCHES
 from tollgate_ai.scan.split import PARTS, Bill, split
@@ -156,6 +159,12 @@ def test_the_code_ignores_the_line_types_in_the_document() -> None:
     (others,) = re.findall(r"\*\*Other known types, .*?:\*\* (.*)", LOG_FORMAT)
     known = set(re.findall(r"`([\w-]+)`", others)) | {"api-request-blob", "call-started"}
     assert known == IGNORED
+
+
+def test_the_report_only_names_the_tools_in_the_document() -> None:
+    (names,) = blocks(section(LOG_FORMAT, 3), "text")
+    assert set(names.split()) == SHOWN_TOOLS
+    assert len(SHOWN_TOOLS) == 60
 
 
 def test_the_code_has_the_lists_and_patterns_in_the_document() -> None:

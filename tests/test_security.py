@@ -6,6 +6,7 @@ no new or changed file behind.
 
 import json
 import os
+import shutil
 import string
 import subprocess
 import sys
@@ -18,6 +19,7 @@ from conftest import Run
 from logs import MadeUpLog, call, text
 from typer.testing import CliRunner
 
+import tollgate_ai
 from tollgate_ai.cli import app
 
 KEY = "sk-test-TOLLGATE-FAKE"
@@ -71,7 +73,8 @@ def write_logs(config: Path, word: str, name: str = "", start: datetime | None =
         use("Read", word, file_path=word)
         use("Bash", word, command="git status")
     use("Edit", word, file_path=word, new_string=word)
-    for tool in ("Bash", "PowerShell", f"mcp__{word}__{word}", word, "Bash"):
+    like_a_real_tool = "".join(filter(str.isalpha, word.title()))
+    for tool in ("Bash", "PowerShell", f"mcp__{word}__{word}", word, like_a_real_tool, "Bash"):
         use(tool, f"Error: {word}", failed=True, command=word)
     log.wait(70)
     step(text(word), lost=True, iterations=[{}, {}], server_tool_use={"web_search_requests": 3})
@@ -319,19 +322,46 @@ def tree(folder: Path) -> dict[str, tuple[int, str]]:
     }
 
 
-@in_a_normal_terminal
-@pytest.mark.parametrize("options", [(), ("--json",), ("--show", "1"), ("--show", "9")])
-def test_scan_needs_no_network_and_leaves_no_file(
-    tmp_path: Path, run: Run, options: tuple[str, ...]
-) -> None:
-    """In a home folder of its own, so that a file in any of the usual places would be seen."""
-    write_logs(tmp_path / ".claude", "words", "name")
+@pytest.fixture
+def own_home(tmp_path: Path) -> dict[str, str]:
+    """A home folder with logs, so that a new file in any of the usual places would be seen."""
+    write_logs(tmp_path / ".claude", KEY, "name")
     (tmp_path / "temp").mkdir()
     home = dict.fromkeys(("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA"), str(tmp_path))
     temp = dict.fromkeys(("TMP", "TEMP", "TMPDIR"), str(tmp_path / "temp"))
+    return {"CLAUDE_CONFIG_DIR": "", **home, **temp}
+
+
+@in_a_normal_terminal
+@pytest.mark.parametrize("options", [(), ("--json",), ("--show", "1"), ("--show", "9")])
+def test_scan_needs_no_network_and_leaves_no_file(
+    tmp_path: Path, run: Run, own_home: dict[str, str], options: tuple[str, ...]
+) -> None:
     before = tree(tmp_path)
     start = "runpy.run_module('tollgate_ai', run_name='__main__', alter_sys=True)"
-    result = run("scan", *options, code=GUARD + start, CLAUDE_CONFIG_DIR="", **home, **temp)
+    result = run("scan", *options, code=GUARD + start, **own_home)
     assert "REFUSED" not in result.stderr
     assert result.returncode == (1 if "9" in options else 0), result.stderr
     assert tree(tmp_path) == before
+
+
+@in_a_normal_terminal
+def test_python_itself_only_adds_compiled_copies_of_our_code(
+    tmp_path: Path, run: Run, own_home: dict[str, str]
+) -> None:
+    """The other tests turn that off. Here it is on, with a new copy of the code."""
+    ours, copy = Path(tollgate_ai.__file__).parent, tmp_path / "code" / "tollgate_ai"
+    shutil.copytree(ours, copy, ignore=shutil.ignore_patterns("__pycache__"))
+    before, logs = tree(tmp_path), tree(tmp_path / ".claude")
+    on = {"PYTHONDONTWRITEBYTECODE": "", "PYTHONPATH": str(copy.parent)}
+    result = run("scan", **own_home, **on)
+    assert result.returncode == 0, result.stderr
+    assert tree(tmp_path / ".claude") == logs
+    after = tree(tmp_path)
+    assert all(after[path][1] == content for path, (_, content) in before.items())
+    new = [tmp_path / path for path in after if path not in before]
+    assert any(path.name.startswith("reader.") for path in new)
+    for path in new:
+        assert path.is_relative_to(copy)
+        assert path.name == "__pycache__" or path.suffix == ".pyc"
+        assert path.is_dir() or KEY.encode() not in path.read_bytes()

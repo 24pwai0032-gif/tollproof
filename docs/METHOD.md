@@ -100,7 +100,7 @@ The ceiling is what those parts cost in full, as if the tool removed all of them
 | Leak | Counts when | Must not count |
 |---|---|---|
 | Cold restart | At least 20% of the last prompt, and at least 1,000 tokens, did not come from the cache this time | The first reply of a file, or the first after a compaction or a cut |
-| Re-run, nothing changed | The same reading or checking command, in the same folder, with the same result, and nothing in between that could have changed something | Any edit, any other command, any other tool that may change files, or a message in between |
+| Re-run, same result | The same reading or checking command, in the same folder, with the same result, and nothing in between that could have changed something | Any edit, any other command, any other tool that may change files, or a message in between |
 | Error streak | 3 or more failed calls in a row with the same cleaned-up error | Different errors, or a pass of the same command in between |
 | Repeat read | A file read again with exactly the same result | An edit of that file, a compaction or a cut in between, or a read in another log file, such as a subagent's |
 
@@ -132,6 +132,8 @@ Go through each log file from top to bottom and look at the results in log order
 **Re-run.** Same shell tool, same command text, same folder, and the same result as an earlier run that is still in this memory, once colour codes are gone and durations such as `0.31s` count as equal. Only commands on the list below can count. Empty this memory after a message, an `edited_text_file` line, a shell command that is not on the list, and any other tool that is not in `quiet`.
 
 The list is short on purpose. Logs do not reliably say what a command changed, so anything else counts as a change.
+
+**Say "same result", never "unchanged".** Logs do not show every change either. A file can change and change back between two reads, and both rules would still count the second one.
 
 ```toml
 reading = ["cat", "head", "tail", "ls", "dir", "wc", "grep", "rg", "find", "git status", "git log", "git diff", "git show", "Get-Content", "Get-ChildItem", "Select-String"]

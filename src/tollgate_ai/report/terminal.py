@@ -1,8 +1,8 @@
 """What `tollgate scan` prints.
 
 Logs are private, and they can be hostile too. So nothing here shows a text, path, command or ID
-from a log. The only words that can come from one are the names of tools and models, and only if
-they look like the names that Claude Code and Anthropic use.
+from a log. The only words that can come from one are the names of Claude Code's own tools, and
+names that only a Claude model has.
 """
 
 import json
@@ -19,6 +19,18 @@ from tollgate_ai.scan.leaks import AFTER_A_BREAK
 USUAL_DAYS = 30
 MOST_ROWS = 20
 WIDTH = 78
+# The tools that come with Claude Code: docs/log-format.md section 3. Others can have private names.
+SHOWN_TOOLS = frozenset(
+    "Agent Artifact AskUserQuestion Bash CodeHost CronCreate CronDelete CronList Edit "
+    "EndConversation EnterPlanMode EnterWorktree ExitPlanMode ExitWorktree Glob Grep "
+    "ListAgents ListConnectors ListMcpResourcesTool ListPlugins ListSkills LSP McpEvents "
+    "Monitor NotebookEdit PowerShell propose_skills PushNotification Read "
+    "ReadMcpResourceTool ReadNotifications RemoteTrigger REPL ReportFindings ScheduleWakeup "
+    "SearchMcpRegistry SearchPlugins SearchSkills SendFeedback SendMessage SendUserFile "
+    "ShareOnboardingGuide Skill SubagentHandback SuggestConnectors SuggestPluginInstall "
+    "SuggestSkills TaskCreate TaskGet TaskList TaskOutput TaskStop TaskUpdate TodoWrite "
+    "ToolSearch WaitForMcpServers WebFetch WebSearch Workflow Write".split()
+)
 WRITES = "What the agent writes"
 
 BREAK_TIP = (
@@ -59,9 +71,9 @@ def _all_leaks(found: Scan) -> list[LeakRow]:
     rows = [
         LeakRow("cold_restart_break", "Coming back after the cache expired", breaks, BREAK_TIP),
         LeakRow("cold_restart_other", "Cache lost for another reason", others, OTHER_TIP),
-        LeakRow("repeat_read", "Repeat reads of unchanged files", leaks["repeat_read"]),
+        LeakRow("repeat_read", "Same file read again, same result", leaks["repeat_read"]),
         LeakRow("error_streak", "Same error 3 or more times in a row", leaks["error_streak"]),
-        LeakRow("rerun", "Re-run commands, nothing changed", leaks["rerun"]),
+        LeakRow("rerun", "Same command again, same result", leaks["rerun"]),
     ]
     return sorted(rows, key=lambda row: -row.cost)
 
@@ -73,7 +85,7 @@ def report(found: Scan) -> str:
         f"Tollgate scan   {_period(found)}   {_count(found.sessions, 'session')}   "
         "nothing saved or sent",
         "All numbers are estimated, at list prices. Some model calls never reach the",
-        "logs, so the real total is probably a bit higher.",
+        "logs, so the real total is probably higher.",
         "",
         f"{f'Spend since {_when(found.since)[:10]}':<40}{whole:>10}",
         "",
@@ -104,6 +116,7 @@ def report(found: Scan) -> str:
         ("Shrinking command output", "command_output"),
         ("Shrinking all tool output", "all_tool_output"),
         ("Shorter replies", "replies"),
+        ("Lower effort, less thinking", "thinking"),
     ):
         most = found.ceilings[kind]
         dollars = _money(most, without_price=not total)
@@ -132,39 +145,40 @@ def report(found: Scan) -> str:
             "",
             f"Details:  tollgate scan{days} --show 1   times and costs, never any text",
         ]
-    if notes := _notes(found):
+    if missing := notes(found):
         lines += [""]
-        for note in notes:
+        for note in missing:
             lines += textwrap.wrap(note, WIDTH, break_on_hyphens=False)
     return "\n".join(lines)
 
 
-def _notes(found: Scan) -> list[str]:
+def notes(found: Scan) -> list[str]:
     """What is not in the numbers, so that nobody has to find out alone."""
-    notes = []
+    missing = []
     if found.replies_without_price:
         models = ", ".join(sorted({_model_name(name) for name in found.models_without_price}))
         replies = _count(found.replies_without_price, "reply", "replies")
-        notes.append(f"Not in the dollars: {replies} without a known price ({models}).")
+        missing.append(f"Not in the dollars: {replies} without a known price ({models}).")
     if found.web_searches:
         searches = _count(found.web_searches, "web search", "web searches")
-        notes.append(f"Not in the dollars: {searches}, at $10 per 1,000.")
+        missing.append(f"Not in the dollars: {searches}, at $10 per 1,000.")
     if found.replies_with_more_attempts:
         replies = _count(found.replies_with_more_attempts, "reply", "replies")
-        notes.append(f"Not in the dollars: earlier attempts of {replies}.")
+        missing.append(f"Not in the dollars: earlier attempts of {replies}.")
     if found.skipped_lines:
         lines = _count(found.skipped_lines, "line")
-        notes.append(f"Skipped: {lines}, broken or of a kind that Tollgate does not know.")
+        missing.append(f"Skipped: {lines}, broken or of a kind that Tollgate does not know.")
     if found.unreadable_files:
-        notes.append(f"Skipped: {_count(found.unreadable_files, 'log file')} that would not open.")
+        files = _count(found.unreadable_files, "log file")
+        missing.append(f"Skipped: {files} that would not open.")
     if found.files_behind_links:
         files = _count(found.files_behind_links, "log file")
-        notes.append(f"Skipped: {files} behind a link that leads out of the log folder.")
-    return notes
+        missing.append(f"Skipped: {files} behind a link that leads out of the log folder.")
+    return missing
 
 
 def leak_details(found: Scan, number: int) -> str:
-    """Every time that one leak happened, the most expensive ones first."""
+    """The most expensive times that one leak happened. `--json` has all of them."""
     row = leak_rows(found)[number - 1]
     events = sorted(row.events, key=lambda event: -event.cost)
     lines = [
@@ -178,7 +192,10 @@ def leak_details(found: Scan, number: int) -> str:
         when, cost = _when(event.time), _cost([event])
         lines.append(f"  {when:<18}{size:>18}{cost:>12}   {tools}".rstrip())
     if rest := events[MOST_ROWS:]:
-        lines += ["", f"  And {len(rest)} smaller ones, {_cost(rest)} together."]
+        lines += [
+            "",
+            f"  And {len(rest)} more, {_cost(rest)} together. Add --json to see them all.",
+        ]
     if row.times_without_price:
         lines += ["", "Not in the dollars: what replies without a known price paid."]
     return "\n".join(lines)
@@ -239,10 +256,9 @@ def _tool_names(event: LeakEvent) -> list[str]:
 
 
 def _tool_name(name: str) -> str:
-    """Tools from MCP servers can have private names, and a log can hold anything as a name."""
     if name.startswith("mcp__"):
         return "MCP tool"
-    return name if re.fullmatch("[A-Z][A-Za-z]{1,30}", name) else "another tool"
+    return name if name in SHOWN_TOOLS else "another tool"
 
 
 def _model_name(name: str) -> str:

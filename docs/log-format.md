@@ -59,6 +59,19 @@ One main file is one session. No `message.id` appeared in two files, but a resum
 
 **A line is skipped, and counted as skipped,** if it is broken JSON, if its `type` is not named in this section, or if it is a line from the table and a field we need is missing, `null` or of the wrong type. A number of tokens below 0 or over 1,000,000,000 is wrong too, because no reply can have it. `NaN` and `Infinity` are not JSON. Use nothing else from such a line. The fields in the third column may be missing. Empty lines do not count. In our sample no needed field was ever missing. The result of a call we have not seen is `other_tools`, from a tool we do not know.
 
+**Tool names can be private.** Only show the names of the tools that come with Claude Code. Those are the ones below, from the [docs](https://code.claude.com/docs/en/tools-reference) on 30 December 2026. Say "MCP tool" for names that start with `mcp__`, and "another tool" for everything else.
+
+```text
+Agent Artifact AskUserQuestion Bash CodeHost CronCreate CronDelete CronList Edit EndConversation
+EnterPlanMode EnterWorktree ExitPlanMode ExitWorktree Glob Grep ListAgents ListConnectors
+ListMcpResourcesTool ListPlugins ListSkills LSP McpEvents Monitor NotebookEdit PowerShell propose_skills
+PushNotification Read ReadMcpResourceTool ReadNotifications RemoteTrigger REPL ReportFindings
+ScheduleWakeup SearchMcpRegistry SearchPlugins SearchSkills SendFeedback SendMessage SendUserFile
+ShareOnboardingGuide Skill SubagentHandback SuggestConnectors SuggestPluginInstall SuggestSkills
+TaskCreate TaskGet TaskList TaskOutput TaskStop TaskUpdate TodoWrite ToolSearch WaitForMcpServers
+WebFetch WebSearch Workflow Write
+```
+
 ## 4. Usage and prices
 
 We need all of these except the thinking tokens:

@@ -93,7 +93,7 @@ def test_small_numbers_do_not_become_zero(found: Scan) -> None:
     text = report(found)
     assert "  Messages to the agent                        <1%\n" in text
     assert "  Notes that Claude Code adds                   0%\n" in text
-    assert "Re-run commands, nothing changed       <$0.01      1 time\n" in text
+    assert "Same command again, same result        <$0.01      1 time\n" in text
 
 
 def test_a_leak_without_a_price_is_not_free(found: Scan) -> None:
@@ -164,7 +164,8 @@ def test_show_without_tools_and_with_many_events(found: Scan) -> None:
     assert len(lines) == 4 + 20 + 2
     assert "Tool" not in lines[3]
     rest = sum(1 / n for n in range(21, 31))
-    assert lines[-1] == f"  And 10 smaller ones, ${rest:.2f} together."
+    assert lines[-1] == f"  And 10 more, ${rest:.2f} together. Add --json to see them all."
+    assert len(json.loads(as_json(found, 1))["events"]) == 30
 
 
 def test_a_date_that_cannot_be_shown(found: Scan) -> None:
@@ -206,7 +207,10 @@ def test_json_has_the_same_numbers(found: Scan) -> None:
     [
         ("Read", "Read"),
         ("PowerShell", "PowerShell"),
+        ("propose_skills", "propose_skills"),
         ("mcp__acme_payroll__salaries", "MCP tool"),
+        ("PrivatePayrollRepo", "another tool"),  # looks like a tool of Claude Code
+        ("read", "another tool"),
         ("sk-test-TOLLGATE-FAKE", "another tool"),
         ("Bash\x1b[2J", "another tool"),
         ("[red]Bash[/red]", "another tool"),
@@ -214,7 +218,7 @@ def test_json_has_the_same_numbers(found: Scan) -> None:
         ("", "another tool"),
     ],
 )
-def test_only_plain_tool_names_are_shown(found: Scan, tool: str, shown: str) -> None:
+def test_only_known_tool_names_are_shown(found: Scan, tool: str, shown: str) -> None:
     found.leaks["rerun"] = [LeakEvent({"id": 1}, NOON, 99.0, [tool])]
     assert leak_details(found, 1).splitlines()[-1].endswith(f"$99.00   {shown}")
     assert json.loads(as_json(found, 1))["events"][0]["tools"] == [shown]

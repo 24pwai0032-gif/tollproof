@@ -42,7 +42,12 @@ def scan_command(
     ] = terminal.USUAL_DAYS,
     show: Annotated[
         int | None,
-        typer.Option(min=1, metavar="NUMBER", help="List every time that leak happened."),
+        typer.Option(
+            min=1,
+            metavar="NUMBER",
+            help=f"List the {terminal.MOST_ROWS} most expensive times of one leak. "
+            "Add --json to see them all.",
+        ),
     ] = None,
     as_json: Annotated[
         bool, typer.Option("--json", help="Print the numbers as JSON, without private names.")
@@ -87,6 +92,7 @@ def _scan(days: int, show: int | None, as_json: bool) -> tuple[str, str]:
     if not found.replies:
         folder = "CLAUDE_CONFIG_DIR" if config else "~/.claude"
         problem = f"No replies from the last {days} days in the Claude Code logs of {folder}."
+        problem = "\n".join([problem, *terminal.notes(found)])
     elif show and show > leaks:
         problem = f"There is no leak {show}. This scan found {leaks}."
     if problem:

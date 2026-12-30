@@ -10,9 +10,11 @@ from types import SimpleNamespace
 import pytest
 from conftest import Run
 from logs import MadeUpLog, call, text
+from typer.main import get_command
 from typer.testing import CliRunner, Result
 
 from tollgate_ai.cli import app
+from tollgate_ai.report.terminal import MOST_ROWS
 
 PYPROJECT = Path(__file__).parents[1] / "pyproject.toml"
 
@@ -65,7 +67,7 @@ def test_scan_shows_the_last_30_days(config: Path, run: Run) -> None:
     result = run("scan", CLAUDE_CONFIG_DIR=str(config))
     assert (result.returncode, result.stderr) == (0, "")
     assert result.stdout.startswith("Tollgate scan   last 30 days   2 sessions   ")
-    assert "Repeat reads of unchanged files" in result.stdout
+    assert "Same file read again, same result" in result.stdout
 
 
 def test_it_says_that_it_is_reading_only_in_a_terminal(
@@ -90,9 +92,20 @@ def test_days(config: Path) -> None:
 def test_show(config: Path) -> None:
     result = scan(config, "--show", "1")
     assert result.exit_code == 0
-    assert result.stdout.startswith("Repeat reads of unchanged files   last 30 days   2 times")
+    assert result.stdout.startswith("Same file read again, same result   last 30 days   2 times")
     events = json.loads(scan(config, "--show", "1", "--json").stdout)["events"]
     assert [event["tools"] for event in events] == [["Read"], ["Read"]]
+
+
+def test_every_place_says_that_show_has_a_limit() -> None:
+    (show,) = [
+        option for option in get_command(app).commands["scan"].params if option.name == "show"
+    ]
+    readme = PYPROJECT.with_name("README.md").read_text(encoding="utf-8")
+    (line,) = [line for line in readme.splitlines() if line.startswith("- `--show 1`")]
+    for place in (show.help, line):
+        assert f"the {MOST_ROWS} most expensive times" in place
+        assert "--json" in place
 
 
 def test_show_of_a_leak_that_is_not_there(config: Path) -> None:
@@ -119,6 +132,23 @@ def test_no_logs(tmp_path: Path) -> None:
     result = scan(tmp_path / "nothing", "--json")
     assert result.exit_code == 1
     assert json.loads(result.stdout)["replies"] == 0
+
+
+def test_no_replies_says_what_was_skipped(tmp_path: Path) -> None:
+    """Otherwise a log that nobody can read looks the same as no log."""
+    log = MadeUpLog(tmp_path / "projects" / "demo" / "s1.jsonl")
+    log.raw("broken")
+    log.raw("[1, 2]")
+    assert log.path.exists()
+    (tmp_path / "projects" / "demo" / "s2.jsonl").mkdir()
+    for options in ((), ("--json",), ("--show", "1")):
+        result = scan(tmp_path, *options)
+        assert result.exit_code == 1
+        assert result.stderr.splitlines() == [
+            "No replies from the last 30 days in the Claude Code logs of CLAUDE_CONFIG_DIR.",
+            "Skipped: 2 lines, broken or of a kind that Tollgate does not know.",
+            "Skipped: 1 log file that would not open.",
+        ]
 
 
 @pytest.mark.parametrize("variable", [None, ""])

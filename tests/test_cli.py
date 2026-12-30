@@ -1,52 +1,19 @@
-"""Run Tollgate the way a user does, in its own process with its output piped.
+"""The `tollgate` command: its options, its exit codes and what it says when something is wrong."""
 
-These use `python -m tollgate_ai` because Windows Smart App Control blocks the unsigned
-`tollgate.exe` launcher. CI runs the plain `tollgate` command as its own step.
-"""
-
-import os
-import subprocess
-import sys
+import json
 import tomllib
-from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from importlib.metadata import entry_points
 from pathlib import Path
 
 import pytest
+from conftest import Run
+from logs import MadeUpLog, call, text
+from typer.testing import CliRunner, Result
 
 from tollgate_ai.cli import app
 
 PYPROJECT = Path(__file__).parents[1] / "pyproject.toml"
-
-Run = Callable[..., subprocess.CompletedProcess[str]]
-
-
-@pytest.fixture(params=[None, "utf-8:surrogateescape"], ids=["normal terminal", "Claude Code chat"])
-def run(request: pytest.FixtureRequest) -> Run:
-    """Start Tollgate in both places where it is used, whichever one runs this test.
-
-    The Claude Code chat sets PYTHONIOENCODING, a normal terminal does not. That changes how
-    Tollgate writes, so ask Python which encoding it will use there, and read with the same one.
-    """
-    env = {name: value for name, value in os.environ.items() if name != "PYTHONIOENCODING"}
-    if request.param:
-        env["PYTHONIOENCODING"] = request.param
-
-    def start(*args: str) -> subprocess.CompletedProcess[bytes]:
-        return subprocess.run([sys.executable, *args], capture_output=True, timeout=60, env=env)
-
-    encoding = start("-c", "import sys; print(sys.stdout.encoding)").stdout.decode().strip()
-
-    def tollgate(*args: str) -> subprocess.CompletedProcess[str]:
-        result = start("-m", "tollgate_ai", *args)
-        return subprocess.CompletedProcess(
-            result.args,
-            result.returncode,
-            result.stdout.decode(encoding),
-            result.stderr.decode(encoding),
-        )
-
-    return tollgate
 
 
 def test_version_matches_pyproject(run: Run) -> None:
@@ -61,8 +28,96 @@ def test_help_says_what_it_is_for(run: Run) -> None:
     assert result.returncode == 0, result.stderr
     assert "Usage: tollgate" in result.stdout
     assert "token saver" in result.stdout
+    assert "scan" in result.stdout
 
 
 def test_tollgate_command_starts_the_same_app() -> None:
     (command,) = entry_points(group="console_scripts", name="tollgate")
     assert command.load() is app
+
+
+# --- tollgate scan
+
+
+@pytest.fixture
+def config(tmp_path: Path) -> Path:
+    """A config folder with a session from 20 days ago and one from today, each with a repeat."""
+    now = datetime.now(UTC)
+    for name, days in (("old", 20), ("new", 0.5)):
+        log = MadeUpLog(tmp_path / ".claude" / "projects" / "demo" / f"{name}.jsonl")
+        log.time = now - timedelta(days=days)
+        for number, cached in ((1, 0), (2, 10_000)):
+            read = call(f"{name}{number}", "Read", file_path="a.py")
+            log.reply(f"{name}{number}", read, read=cached, write=10_000)
+            log.result(f"{name}{number}", "total = 0")
+        log.reply(f"{name}3", text("Done."), read=20_000, write=1_000)
+        assert log.path.exists()
+    return tmp_path / ".claude"
+
+
+def scan(config: Path, *options: str) -> Result:
+    """The command in this process, which is a lot faster than starting a new one."""
+    return CliRunner().invoke(app, ["scan", *options], env={"CLAUDE_CONFIG_DIR": str(config)})
+
+
+def test_scan_shows_the_last_30_days(config: Path, run: Run) -> None:
+    result = run("scan", CLAUDE_CONFIG_DIR=str(config))
+    assert (result.returncode, result.stderr) == (0, "")
+    assert result.stdout.startswith("Tollgate scan   last 30 days   2 sessions   ")
+    assert "Repeat reads of unchanged files" in result.stdout
+
+
+def test_days(config: Path) -> None:
+    assert json.loads(scan(config, "--json").stdout)["replies"] == 6
+    recent = scan(config, "--json", "--days", "7")
+    assert (recent.exit_code, json.loads(recent.stdout)["replies"]) == (0, 3)
+    assert "last 7 days   1 session " in scan(config, "--days", "7").stdout
+
+
+def test_show(config: Path) -> None:
+    result = scan(config, "--show", "1")
+    assert result.exit_code == 0
+    assert result.stdout.startswith("Repeat reads of unchanged files   last 30 days   2 times")
+    events = json.loads(scan(config, "--show", "1", "--json").stdout)["events"]
+    assert [event["tools"] for event in events] == [["Read"], ["Read"]]
+
+
+def test_show_of_a_leak_that_is_not_there(config: Path) -> None:
+    result = scan(config, "--show", "2")
+    assert (result.exit_code, result.stdout) == (1, "")
+    assert result.stderr == "There is no leak 2. This scan found 1.\n"
+    result = scan(config, "--show", "2", "--json")
+    assert result.exit_code == 1
+    assert "events" not in json.loads(result.stdout)
+
+
+@pytest.mark.parametrize("options", [("--days", "0"), ("--days", "3651"), ("--show", "0")])
+def test_impossible_numbers_are_refused(config: Path, options: tuple[str, str]) -> None:
+    result = scan(config, *options)
+    assert (result.exit_code, result.stdout) == (2, "")
+
+
+def test_no_logs(tmp_path: Path) -> None:
+    result = scan(tmp_path / "nothing", "--days", "7")
+    assert (result.exit_code, result.stdout) == (1, "")
+    assert result.stderr == (
+        "No replies from the last 7 days in the Claude Code logs of CLAUDE_CONFIG_DIR.\n"
+    )
+    result = scan(tmp_path / "nothing", "--json")
+    assert result.exit_code == 1
+    assert json.loads(result.stdout)["replies"] == 0
+
+
+@pytest.mark.parametrize("variable", [None, ""])
+def test_the_normal_folder(
+    config: Path, monkeypatch: pytest.MonkeyPatch, variable: str | None
+) -> None:
+    """Without CLAUDE_CONFIG_DIR, or with an empty one, the logs are in `~/.claude`."""
+    env = {"CLAUDE_CONFIG_DIR": variable}
+    monkeypatch.setattr(Path, "home", lambda: config.parent)
+    assert CliRunner().invoke(app, ["scan"], env=env).exit_code == 0
+    monkeypatch.setattr(Path, "home", lambda: config)
+    result = CliRunner().invoke(app, ["scan"], env=env)
+    assert result.stderr == (
+        "No replies from the last 30 days in the Claude Code logs of ~/.claude.\n"
+    )

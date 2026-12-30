@@ -38,38 +38,43 @@ All numbers below are examples, not results.
 ```
 $ uvx --from tollgate-ai tollgate scan
 
-Tollgate scan   last 30 days   42 sessions   nothing saved, nothing sent
-All numbers are estimated, at list prices.
+Tollgate scan   last 30 days   42 sessions   nothing saved or sent
+All numbers are estimated, at list prices. Some model calls never reach the
+logs, so the real total is probably a bit higher.
 
-Spend                                       $61.20
+Spend since 2026-11-30                      $61.20
 
 WHERE IT GOES
-  What the agent writes                      41%   code and commands 24%, thinking 15%, replies 2%
-  Start of each session, and summaries       26%
-  Command output                             14%
-  File reads                                 11%
-  Other tool results                          5%
-  Notes that Claude Code adds                 2%
-  Messages to the agent                       1%
+  What the agent writes                        41%
+    Code and commands                          24%
+    Thinking                                   15%
+    Replies                                     2%
+  Start of each session, and summaries         26%
+  Command output                               14%
+  File reads                                   11%
+  Other tool results                            5%
+  Notes that Claude Code adds                   2%
+  Messages to the agent                         1%
 
 THE MOST A TOKEN SAVER COULD SAVE YOU, if the agent takes the same steps
-  Shrinking command output         at most   14%    $8.57
-  Shrinking all tool output        at most   30%   $18.36
-  Shorter replies                  at most    2%    $1.22
+  Shrinking command output         at most     14%       $8.57
+  Shrinking all tool output        at most     30%      $18.36
+  Shorter replies                  at most      2%       $1.22
   Real tools remove only part of this. A trial shows how much.
 
 LEAKS
-  Coming back after the cache expired       $5.10    9 times
-  Repeat reads of unchanged files           $0.40   12 times
-  Same error 3 or more times in a row       $0.30    2 times
-  Re-run commands, nothing changed          $0.10    3 times
+  1  Coming back after the cache expired     $5.10     9 times
+  2  Repeat reads of unchanged files         $0.40    12 times
+  3  Same error 3 or more times in a row     $0.30     2 times
+  4  Re-run commands, nothing changed        $0.10     3 times
 
 Leaks can overlap, so do not add them up.
 
-Biggest leak: 9 times you came back to a long session after more than an hour
-and paid for most of it again. Before a long break, type /compact, or start a
-new session afterwards.
-Details:  tollgate scan --show 1     times, sizes and costs, never any text
+Biggest leak: 9 times a session went on after the cache had expired, and paid
+for its old context again. Before a long break, type /compact, or start a new
+session afterwards.
+
+Details:  tollgate scan --show 1   times and costs, never any text
 ```
 
 Some Windows PCs block the `tollgate` launcher (Smart App Control). There, use `uvx --from tollgate-ai python -m tollgate_ai scan`.

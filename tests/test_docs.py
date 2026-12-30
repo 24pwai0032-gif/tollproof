@@ -176,15 +176,16 @@ def test_log_shapes_are_made_up() -> None:
 
 def test_the_scan_example_adds_up() -> None:
     report = PLAN.split("tollgate scan\n", 1)[1].split("```")[0]
-    spend = float(re.search(r"Spend +\$([\d.]+)", report)[1])
+    spend = float(re.search(r"Spend .+ \$([\d.]+)", report)[1])
     where, ceilings = report.split("THE MOST A TOKEN SAVER COULD SAVE YOU")
     shares = {name: int(share) for name, share in re.findall(r"^  (\S.+?) +(\d+)%", where, re.M)}
     assert sum(shares.values()) == 100
-    assert shares["What the agent writes"] == 24 + 15 + 2
+    inner = [int(share) for share in re.findall(r"^    \S.+? +(\d+)%", where, re.M)]
+    assert shares["What the agent writes"] == sum(inner)
     for share, dollars in re.findall(r"at most +(\d+)% +\$([\d.]+)", ceilings):
         assert float(dollars) == pytest.approx(spend * int(share) / 100, abs=0.005)
     results = ("Command output", "File reads", "Other tool results")
-    assert f"at most   {sum(shares[name] for name in results)}%" in ceilings
+    assert f"at most     {sum(shares[name] for name in results)}%" in ceilings
 
 
 def test_the_question_before_a_trial_fits_the_cap() -> None:

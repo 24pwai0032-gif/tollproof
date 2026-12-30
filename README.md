@@ -22,7 +22,7 @@ uv run ruff check .
 If Windows blocks `tollgate` or `pytest`, that is Smart App Control stopping unsigned launchers. Use `uv run python -m tollgate_ai` and `uv run python -m pytest` instead.
 
 - [Build plan](docs/PLAN.md)
-- [How Tollgate counts and judges](docs/METHOD.md)
+- [How Tollgate counts and judges](docs/METHOD.md), with [worked examples](docs/examples.toml)
 - [How the parts fit together](docs/ARCHITECTURE.md)
 - [What Claude Code logs contain](docs/log-format.md)
 - [Security rules](docs/SECURITY.md)

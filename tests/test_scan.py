@@ -159,6 +159,38 @@ def test_a_copied_reply_counts_once_and_still_builds_the_context(
     assert found.spend["start"] == pytest.approx(10_000 * (8 + 0.2 + 0.2) / 1e6)
 
 
+def test_a_repeat_that_two_files_paid_for_is_one_repeat(tmp_path: Path) -> None:
+    """The second session copied the first one with its repeat, and both went on."""
+    logs = [MadeUpLog(tmp_path / "demo" / name) for name in ("s1.jsonl", "s2.jsonl")]
+    for number, log in enumerate(logs, 4):
+        log.reply(1, call(1, "Read", file_path="a.py"), write=10_000, output=100)
+        log.result(1, "total = 0")
+        log.reply(2, call(2, "Read", file_path="a.py"), read=10_000, write=1_100, output=100)
+        log.result(2, "total = 0")
+        log.reply(3, text("Done."), read=11_100, write=1_100, output=100)
+        log.reply(number, text("Done."), read=12_200, write=600, output=20)
+        folder = log.path.parents[1]
+    (event,) = scan(folder).leaks["repeat_read"]
+    assert (event.ids, event.tokens, event.tools) == (["toolu_2"], 1_000, ["Read"])
+    avoidable = 11_100 * 0.2 + 100 * 20
+    carried = 1_100 * 8 + 2 * 1_100 * 0.2  # once by the third reply, then once in each session
+    assert event.cost == pytest.approx((avoidable + carried) / 1e6)
+
+
+def test_a_streak_that_went_on_in_the_second_file_is_one_streak(tmp_path: Path) -> None:
+    logs = [MadeUpLog(tmp_path / "demo" / name) for name in ("s1.jsonl", "s2.jsonl")]
+    for failures, log in zip((3, 4), logs, strict=True):
+        prompt = 10_000
+        for number in range(1, failures + 1):
+            log.reply(number, call(number, command=f"try {number}"), write=prompt, output=100)
+            log.result(number, "Error: no", failed=True)
+            prompt += 1_100
+        log.reply(10 + failures, text("Done."), write=prompt, output=100)
+        folder = log.path.parents[1]
+    (event,) = scan(folder).leaks["error_streak"]
+    assert (event.ids, event.tokens) == (["toolu_3", "toolu_4"], 2_000)
+
+
 @pytest.mark.parametrize(("minutes", "sessions"), [(0, 1), (5, 1), (-5, 1)])
 def test_a_session_that_only_holds_copies_does_not_count(
     tmp_path: Path, minutes: float, sessions: int
@@ -205,6 +237,8 @@ def test_older_lines_build_the_context_and_the_history(tmp_path: Path) -> None:
     # One day after a moment between the second and the third reply.
     recent = scan(folder, 1, datetime.fromisoformat("2026-01-02T10:15:00+00:00"))
     assert (recent.sessions, recent.replies, recent.days) == (1, 2, 1)
+    assert everything.since == datetime.fromisoformat("2026-01-01T10:00:01+00:00")
+    assert recent.since == datetime.fromisoformat("2026-01-01T10:30:05+00:00")
     assert recent.spend["start"] == pytest.approx(2 * 10_000 * 0.2e-6)
     assert recent.spend["command_output"] == pytest.approx(
         (1_000 * 0.2 + 1_000 * 8) / 1e6 + (2_000 * 0.2 + 1_000 * 8) / 1e6

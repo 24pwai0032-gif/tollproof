@@ -21,7 +21,7 @@ Part A is `scan`: what your own logs say. Part B is `trial`: what a fair test sa
 
 - **One reply** is all `assistant` lines with the same `message.id` in one file. Every line repeats the usage of the whole reply, so count it once, from the last line. Field names are in `docs/log-format.md`.
 - **A reply sits where its first line is**, and has the time of that line. Tool results and messages after that line belong to the next reply, even if more lines of the same reply follow them.
-- If two files hold the same `message.id`, its cost counts only once: in the file with the older line, or in the first path in alphabetical order if they are equally old. Compare paths as text, with `/`. In the other file it still builds the context.
+- If two files hold the same `message.id`, its cost counts only once: in the file with the older line, or in the first path in alphabetical order if they are equally old. Compare paths as text, with `/`. In the other file it still builds the context. A repeat that both files paid for is one repeat, with both costs.
 - Price each reply with its own model's prices: input, output, cache read, 5-minute write and 1-hour write.
 - **Price unknown:** the model is not in our price table, or `speed` or `service_tier` is something other than `standard`. A missing field means `standard`. Count the reply and its tokens, keep it in the context, leave it out of the dollars, and say how many there were.
 - Some model calls never reach the logs, so the real total is probably higher.

@@ -30,6 +30,7 @@ class Scan:
     """Everything a scan finds. All dollars are `estimated`, at list prices."""
 
     days: int | None = None
+    since: datetime | None = None  # the oldest reply that counts, because old logs get deleted
     sessions: int = 0
     replies: int = 0
     replies_without_price: int = 0
@@ -85,6 +86,7 @@ def scan(projects: Path, days: int | None = None, now: datetime | None = None) -
 
     now = now or datetime.now(UTC)
     sessions = set()
+    repeats: dict[tuple[str, str], LeakEvent] = {}
     for name, log in logs.items():
         bills = split(log.events)
         for bill in bills:
@@ -94,7 +96,7 @@ def scan(projects: Path, days: int | None = None, now: datetime | None = None) -
         if any(bill.counts for bill in bills):
             sessions.add(tuple(name.removesuffix(".jsonl").split("/")[:2]))
             _add_spend(found, bills)
-            _add_leaks(found, log, bills)
+            _add_leaks(found, log, bills, repeats)
     found.sessions = len(sessions)
     return found
 
@@ -103,7 +105,8 @@ def _add_spend(found: Scan, bills: list[Bill]) -> None:
     for bill in bills:
         if not bill.counts:
             continue
-        usage, model = bill.usage, bill.reply.model
+        usage, model, time = bill.usage, bill.reply.model, bill.reply.time
+        found.since = min(found.since or time, time)
         found.replies += 1
         found.replies_with_more_attempts += usage.more_attempts
         found.web_searches += usage.web_searches
@@ -121,7 +124,10 @@ def _add_spend(found: Scan, bills: list[Bill]) -> None:
             found.spend[part] += dollars
 
 
-def _add_leaks(found: Scan, log: Log, bills: list[Bill]) -> None:
+def _add_leaks(
+    found: Scan, log: Log, bills: list[Bill], seen: dict[tuple[str, str], LeakEvent]
+) -> None:
+    """Add the leaks of one file. `seen` holds the repeats of the files before it."""
     for restart in find_restarts(bills):
         reply = restart.reply
         found.leaks["cold_restart"].append(
@@ -141,15 +147,21 @@ def _add_leaks(found: Scan, log: Log, bills: list[Bill]) -> None:
         costs = cost_of_repeats(bills, ids[leak])
         for group in groups:
             paid = [result for result in group if result.call.id in costs]
-            if paid:
-                event = LeakEvent(
-                    ids=[result.call.id for result in paid],
-                    time=paid[0].time,
-                    tokens=sum(sizes.get(result.call.id, 0.0) for result in paid),
-                    cost=sum(costs[result.call.id] for result in paid),
-                    tools=sorted({result.call.tool for result in paid}),
-                )
-                found.leaks[leak].append(event)
+            if not paid:
+                continue
+            # A resumed session can copy a repeat, and pay for it again. It stays one repeat.
+            key = (leak, group[0].call.id)
+            if key not in seen:
+                seen[key] = LeakEvent([], paid[0].time, 0.0, 0.0)
+                found.leaks[leak].append(seen[key])
+            event = seen[key]
+            for result in paid:
+                call = result.call
+                event.cost += costs[call.id]
+                if call.id not in event.ids:
+                    event.ids.append(call.id)
+                    event.tokens += sizes.get(call.id, 0.0)
+                    event.tools = sorted({*event.tools, call.tool})
     reruns_and_streaks = ids["rerun"] | ids["error_streak"]
     found.reruns_and_streaks_cost += sum(cost_of_repeats(bills, reruns_and_streaks).values())
     everything = reruns_and_streaks | ids["repeat_read"]

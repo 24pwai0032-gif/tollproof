@@ -5,6 +5,7 @@ So a run that cost money can never be missing, whenever Tollproof is stopped.
 
 import os
 import sys
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -39,6 +40,7 @@ else:
     import fcntl
 
 MOST_TRIES = 3  # runs for the same side of the same pair
+PATIENCE = 3  # seconds to wait for another Tollproof that may just have ended
 
 
 def exact(dollars: float) -> Fraction:
@@ -218,14 +220,21 @@ def opened(folder: Path) -> Iterator[Store]:
 
 
 def _take(lock: BinaryIO) -> None:
-    """The system gives the lock back when this process ends, however it ends."""
-    try:
-        if sys.platform == "win32":
-            msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+    """The system gives the lock back when a process ends, however it ends. After a kill, Windows
+    can need a moment for that.
+    """
+    deadline = time.monotonic() + PATIENCE
+    while True:
+        try:
+            if sys.platform == "win32":
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            refuse_if(time.monotonic() > deadline, "This trial is already running")
+            time.sleep(0.05)
         else:
-            fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
-        raise Refused("This trial is already running") from None
+            return
 
 
 def _runs(folder: Path) -> bytes:

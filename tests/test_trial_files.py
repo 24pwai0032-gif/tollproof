@@ -406,24 +406,43 @@ def test_a_run_without_an_end_is_lost_and_charged_at_its_limit(tmp_path: Path) -
     assert [line["line"] for line in lines_of(folder)] == ["start", "end"]
 
 
-def test_only_one_at_a_time(tmp_path: Path) -> None:
-    """Also between two processes, and the lock is gone when the other one is killed."""
-    folder = saved(tmp_path)
+def somebody_else(folder: Path, seconds: float) -> subprocess.Popen:
+    """Another Tollproof that works on the same trial for this long."""
     code = (
         "import sys, time; from pathlib import Path; from tollproof.trial.store import opened\n"
-        "with opened(Path(sys.argv[1])):\n    print('open', flush=True); time.sleep(60)"
+        "with opened(Path(sys.argv[1])):\n"
+        "    print('open', flush=True); time.sleep(float(sys.argv[2]))"
     )
-    other = subprocess.Popen([sys.executable, "-c", code, str(folder)], stdout=subprocess.PIPE)
+    command = [sys.executable, "-c", code, str(folder), str(seconds)]
+    other = subprocess.Popen(command, stdout=subprocess.PIPE)
+    assert other.stdout.readline().strip() == b"open"
+    return other
+
+
+def test_only_one_at_a_time(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Also between two processes, and the lock is gone when the other one is killed."""
+    folder = saved(tmp_path)
+    other = somebody_else(folder, 60)
     try:
-        assert other.stdout.readline().strip() == b"open"
-        with pytest.raises(Refused, match="already running"), store.opened(folder):
-            pass
+        with monkeypatch.context() as soon:
+            soon.setattr(store, "PATIENCE", 0.1)
+            with pytest.raises(Refused, match="already running"), store.opened(folder):
+                pass
         assert store.load(folder).runs == []  # looking is always allowed
     finally:
         other.kill()
         other.wait()
     with store.opened(folder):
         pass
+
+
+def test_the_lock_can_be_free_a_moment_later(tmp_path: Path) -> None:
+    """Windows needs that moment for a process that was killed."""
+    folder = saved(tmp_path)
+    other = somebody_else(folder, 0.5)
+    with store.opened(folder):
+        pass
+    assert other.wait(timeout=10) == 0
 
 
 def test_a_private_name_never_gets_into_a_plan_by_accident() -> None:

@@ -280,8 +280,7 @@ def test_nothing_from_a_skipped_line_is_used(log: MadeUpLog) -> None:
 
 def test_a_line_that_is_not_text_is_skipped(log: MadeUpLog) -> None:
     log.message("Before")
-    with log.path.open("ab") as file:
-        file.write(b'{"type": "user", "message": {"content": "\xff\xfe"}}\n')
+    log.raw(b'{"type": "user", "message": {"content": "\xff\xfe"}}')
     log.message("After")
     found = read_log(log.path)
     assert (found.skipped, len(found.events)) == (1, 2)

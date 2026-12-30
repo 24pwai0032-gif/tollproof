@@ -25,13 +25,18 @@ class MadeUpLog:
     """One log file. Every line comes a second after the last one, unless `wait` says otherwise."""
 
     def __init__(self, path: Path, folder: str = FOLDER) -> None:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        self.path, self.folder, self.time = path, folder, START
-        path.write_text("", encoding="utf-8")
+        self._path, self.folder, self.time = path, folder, START
+        self.lines: list[bytes] = []
 
-    def raw(self, line: str) -> None:
-        with self.path.open("a", encoding="utf-8", newline="\n") as file:
-            file.write(line + "\n")
+    @property
+    def path(self) -> Path:
+        """Where the file is. This also writes it, so ask again after adding lines."""
+        self._path.parent.mkdir(parents=True, exist_ok=True)
+        self._path.write_bytes(b"".join(line + b"\n" for line in self.lines))
+        return self._path
+
+    def raw(self, line: str | bytes) -> None:
+        self.lines.append(line.encode() if isinstance(line, str) else line)
 
     def line(self, kind: str, folder: str | None = None, **fields: Any) -> None:
         self.time += timedelta(seconds=1)

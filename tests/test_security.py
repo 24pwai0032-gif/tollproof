@@ -79,6 +79,7 @@ def write_logs(config: Path, word: str, name: str = "", start: datetime | None =
     log.wait(70)
     step(text(word), lost=True, iterations=[{}, {}], server_tool_use={"web_search_requests": 3})
     step(text(word), lost=True, model=word)
+    step(text(word), lost=True, model=f"claude-{sum(map(ord, word))}")  # a private number
     step(text(word), lost=True, speed=word)
     log.compaction()
     step(text(word))

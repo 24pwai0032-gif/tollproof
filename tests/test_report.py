@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from tollproof.logs.prices import MODELS
 from tollproof.report.terminal import as_json, leak_details, leak_rows, report
 from tollproof.scan import LeakEvent, Scan
 
@@ -45,7 +46,7 @@ def test_nothing_is_wider_than_a_small_terminal(found: Scan) -> None:
     found.replies_without_price = found.web_searches = found.skipped_lines = 1_000_000
     found.replies_with_more_attempts = found.unreadable_files = 1_000_000
     found.files_behind_links = 1_000_000
-    found.models_without_price = {f"claude-opus-{number}" for number in range(9)}
+    found.models_without_price = set(MODELS)
     found.spend["start"] = 1_000_000.0
     found.leaks["rerun"] = [leak(99_999, 10_000_000, tool="ReadMcpResourceDirTool")] * 25
     for text in (report(found), leak_details(found, 1)):
@@ -56,7 +57,7 @@ def test_what_is_missing_from_the_numbers_is_said(found: Scan) -> None:
     clean = report(found)
     for word in ("Not in the dollars", "Skipped", "Haiku"):
         assert word not in clean
-    found.replies_without_price, found.models_without_price = 3, {"claude-opus-9", "acme-secret"}
+    found.replies_without_price, found.models_without_price = 3, {"claude-opus-5-6", "acme-secret"}
     found.web_searches = 1
     found.replies_with_more_attempts = 1
     found.skipped_lines = 1_200
@@ -67,7 +68,7 @@ def test_what_is_missing_from_the_numbers_is_said(found: Scan) -> None:
     assert "5 times as much" in " ".join(text.split())
     assert text.endswith("""\
 Not in the dollars: 3 replies without a known price (another model,
-claude-opus-9).
+claude-opus-5-6).
 Not in the dollars: 1 web search, at $10 per 1,000.
 Not in the dollars: earlier attempts of 1 reply.
 Skipped: 1,200 lines, broken or of a kind that Tollproof does not know.
@@ -232,15 +233,19 @@ def test_only_known_tool_names_are_shown(found: Scan, tool: str, shown: str) -> 
 @pytest.mark.parametrize(
     ("model", "shown"),
     [
-        ("claude-opus-9", "claude-opus-9"),
-        ("claude-3-5-sonnet-20241022", "claude-3-5-sonnet-20241022"),
+        ("claude-opus-5-6", "claude-opus-5-6"),  # we have no price for its fast mode
+        ("claude-haiku-4-5-20251001", "claude-haiku-4-5-20251001"),
+        ("claude-opus-9", "another model"),  # a new one, or a private name that looks like one
+        ("claude-84726195", "another model"),
+        ("claude-opus-5-6-84726195", "another model"),
+        ("claude-opus-\u0665-\u0666", "another model"),  # 5 and 6 in Arabic
         ("claude-acme-payroll", "another model"),
         ("arn:aws:bedrock:us-east-1:123456789012:model/x", "another model"),
         ("sk-test-TOLLGATE-FAKE", "another model"),
-        ("claude-opus-9\x1b[2J", "another model"),
+        ("claude-opus-5-6\x1b[2J", "another model"),
     ],
 )
-def test_only_plain_model_names_are_shown(found: Scan, model: str, shown: str) -> None:
+def test_only_models_from_our_price_list_are_named(found: Scan, model: str, shown: str) -> None:
     found.replies_without_price, found.models_without_price = 1, {model}
     assert f"({shown})" in report(found)
     assert json.loads(as_json(found))["models_without_price"] == [shown]

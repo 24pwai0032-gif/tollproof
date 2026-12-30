@@ -179,7 +179,7 @@ def test_people_are_told_exactly_what_they_send() -> None:
                 datetime.fromisoformat(since)
             models.update(numbers.pop("models_without_price"))
             shapes.append(shape(numbers))
-    assert models == {"claude-opus-9", "claude-opus-5-6"}  # not in our table, and in fast mode
+    assert models == {"another model", "claude-opus-5-6"}  # not in our table, and in fast mode
     assert len(shapes) == 70 and all(each == shapes[0] for each in shapes)
     ours = {"tollproof": PROJECT["version"], "label": "estimated"}
     assert {name: shapes[0][name] for name in ours} == ours

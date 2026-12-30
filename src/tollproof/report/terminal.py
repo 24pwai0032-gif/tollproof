@@ -1,18 +1,18 @@
 """What `tollproof scan` prints.
 
 Logs are private, and they can be hostile too. So nothing here shows a text, path, command or ID
-from a log. The only words that can come from one are the names of Claude Code's own tools, and
-names that only a Claude model has.
+from a log. The only words that can come from one are the names of Claude Code's own tools, and of
+the models in our price list.
 """
 
 import json
-import re
 import textwrap
 from dataclasses import dataclass
 from datetime import datetime
 from importlib.metadata import version
 from typing import Any
 
+from tollproof.logs.prices import MODELS
 from tollproof.scan import LeakEvent, Scan
 from tollproof.scan.leaks import AFTER_A_BREAK
 
@@ -258,8 +258,8 @@ def _tool_name(name: str) -> str:
 
 
 def _model_name(name: str) -> str:
-    known = r"claude(-(opus|sonnet|haiku|fable|mythos)|-\d{1,8}){1,5}"
-    return name if re.fullmatch(known, name) else "another model"
+    """A company can give a model a private name that looks like one from Anthropic."""
+    return name if name in MODELS else "another model"
 
 
 def _period(found: Scan) -> str:

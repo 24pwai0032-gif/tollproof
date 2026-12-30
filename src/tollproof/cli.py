@@ -69,7 +69,8 @@ def scan_command(
         typer.echo("That is a bug in Tollproof. Nothing was saved or changed.", err=True)
         raise typer.Exit(3) from None
     if text:
-        typer.echo(text)
+        # Not every output can hold every character. A log must never turn that into an error.
+        typer.echo(text.encode("ascii", "backslashreplace").decode())
     if problem:
         typer.echo(problem, err=True)
         raise typer.Exit(1)

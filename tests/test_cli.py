@@ -3,6 +3,7 @@
 import json
 import tomllib
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from importlib.metadata import entry_points
 from pathlib import Path
 from types import SimpleNamespace
@@ -80,6 +81,22 @@ def test_it_says_that_it_is_reading_only_in_a_terminal(
     result = scan(config, "--json")
     assert result.stderr == "Reading your Claude Code logs...\n"
     assert json.loads(result.stdout)["replies"] == 6
+
+
+def test_output_works_on_an_old_code_page(config: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Windows writes to a file with one that lacks most characters. That must never be an error."""
+    log = MadeUpLog(config / "projects" / "demo" / "arabic.jsonl")
+    log.time = datetime.now(UTC) - timedelta(days=1)
+    log.reply(1, text("Hello"), write=10_000, model="claude-opus-\u0665-\u0666")
+    assert log.path.exists()
+    start = partial(CliRunner(charset="cp1252").invoke, app, ["scan"])
+    result = start(env={"CLAUDE_CONFIG_DIR": str(config)})
+    assert (result.exit_code, result.exception) == (0, None)
+    assert "1 reply without a known price (another model)" in " ".join(result.stdout.split())
+
+    monkeypatch.setattr("tollproof.report.terminal.report", lambda found: "3 \u0665 \u20ac")
+    result = start(env={"CLAUDE_CONFIG_DIR": str(config)})
+    assert (result.exit_code, result.stdout) == (0, "3 \\u0665 \\u20ac\n")
 
 
 def test_days(config: Path) -> None:

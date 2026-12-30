@@ -55,7 +55,9 @@ def read(folder: Path) -> list[Person]:
             sent = json.loads(path.read_bytes())  # also reads the UTF-16 that PowerShell writes
             person = _shares(sent)
         except (ValueError, KeyError, TypeError, AttributeError):
-            raise BadFile(f"{path.name}: not the output of tollproof scan --json") from None
+            raise BadFile(
+                f"{path.name}: not the output of tollproof scan --json, or nothing spent"
+            ) from None
         mark = hashlib.sha256(json.dumps(sent, sort_keys=True).encode()).hexdigest()
         if mark in people:
             raise BadFile(f"{path.name}: the same numbers as {people[mark][0]}")

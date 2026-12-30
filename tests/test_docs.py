@@ -24,7 +24,8 @@ from reference import (
 ROOT = DOCS.parent
 PLAN = (DOCS / "PLAN.md").read_text(encoding="utf-8")
 SECURITY = (DOCS / "SECURITY.md").read_text(encoding="utf-8")
-DOCUMENTS = sorted([*ROOT.glob("*.md"), *DOCS.iterdir()])
+DOCUMENTS = sorted([*ROOT.glob("*.md"), *ROOT.glob(".github/*.md"), *DOCS.iterdir()])
+FORMS = sorted(ROOT.glob(".github/ISSUE_TEMPLATE/*"))
 CODE = sorted([*ROOT.glob("src/**/*.py"), *ROOT.glob("tests/*.py"), ROOT / "pyproject.toml"])
 # The plan names these files, and a later phase writes them.
 LATER = {"docs/findings.md": 2, "docs/trial-format.md": 3}
@@ -37,7 +38,7 @@ def names(paths: list[Path]) -> list[str]:
 # --- Every document
 
 
-@pytest.mark.parametrize("path", DOCUMENTS, ids=names(DOCUMENTS))
+@pytest.mark.parametrize("path", DOCUMENTS + FORMS, ids=names(DOCUMENTS + FORMS))
 def test_plain_text_only(path: Path) -> None:
     """No em dashes, curly quotes or odd spaces."""
     odd = {char for char in path.read_text(encoding="utf-8") if ord(char) > 126}

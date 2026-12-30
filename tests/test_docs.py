@@ -241,10 +241,12 @@ def test_every_security_test_belongs_to_a_phase() -> None:
 def test_astra_is_told_which_files_to_skip() -> None:
     """These files hold our own version of the rules. Its numbers must not come from them."""
     agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    assert "any file in `tests/` whose name starts with `trial` or `test_trial`" in agents
     ours = {"reference.py", "power.py"}
     for path in (ROOT / "tests").glob("test_*.py"):
-        if path.name != Path(__file__).name and re.search(
-            r"^from (reference|power) import", path.read_text(encoding="utf-8"), re.M
-        ):
+        if path.name == Path(__file__).name or path.name.startswith("test_trial"):
+            continue
+        content = path.read_text(encoding="utf-8")
+        if re.search(r"^(from|import) (reference|power|trials)\b", content, re.M):
             ours.add(path.name)
     assert set(re.findall(r"`tests/(\w+\.py)`", agents)) == ours

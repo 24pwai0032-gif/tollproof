@@ -33,12 +33,18 @@ OUR_CODE = [
     "tollproof/logs/prices.py",
     "tollproof/logs/prices.toml",
     "tollproof/logs/reader.py",
+    "tollproof/names.py",
     "tollproof/report/__init__.py",
     "tollproof/report/terminal.py",
     "tollproof/scan/__init__.py",
     "tollproof/scan/ceiling.py",
     "tollproof/scan/leaks.py",
     "tollproof/scan/split.py",
+    "tollproof/trial/__init__.py",
+    "tollproof/trial/records.py",
+    "tollproof/trial/stats.py",
+    "tollproof/trial/store.py",
+    "tollproof/trial/verdict.py",
 ]
 IN_THE_WHEEL = ["METADATA", "WHEEL", "RECORD", "entry_points.txt", "licenses/LICENSE"]
 IN_THE_SOURCE = ["LICENSE", "README.md", "pyproject.toml", "PKG-INFO", ".gitignore"]

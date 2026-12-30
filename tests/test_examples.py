@@ -1,17 +1,16 @@
-"""Work out every example in docs/examples.toml again.
+"""Work out every example in docs/examples.toml again, with the real code.
 
-Part A runs through the real code. Part B still uses the stand-ins in reference.py.
+Two examples wait for theirs: which files are tests (Phase 6) and the dead weight (Phase 4).
 """
 
 import json
 import re
-import statistics
 from datetime import UTC, datetime, timedelta
-from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
 import pytest
+import trials
 from logs import FOLDER, MadeUpLog, call, text
 from reference import (
     EXAMPLES,
@@ -20,19 +19,9 @@ from reference import (
     PRICES,
     SETTINGS,
     blocks,
-    claim_answer,
-    cost_per_task,
     is_test_file,
-    luck,
-    pairs_for,
-    provider_differs,
     rows,
-    run_that_counts,
     section,
-    shares,
-    t_point,
-    total_range,
-    verdict,
 )
 
 from tollproof.logs.prices import MODELS, cost, prices_for
@@ -50,10 +39,14 @@ from tollproof.logs.reader import (
     full_path,
     read_log,
 )
-from tollproof.report.terminal import SHOWN_TOOLS
+from tollproof.names import SHOWN_TOOLS
 from tollproof.scan import leaks, scan
 from tollproof.scan.ceiling import TOUCHES
 from tollproof.scan.split import PARTS, Bill, split
+from tollproof.trial.records import RESULTS
+from tollproof.trial.stats import t_point
+from tollproof.trial.store import Trial, load
+from tollproof.trial.verdict import claim_answer, provider_differs, results
 
 DOLLARS = 0.000001  # two amounts closer than this are the same
 NOON = datetime(2026, 1, 1, 12, tzinfo=UTC)
@@ -264,12 +257,12 @@ def test_what_counts_as_a_repeat(case: dict[str, Any], tmp_path: Path) -> None:
     assert len(cuts) == sum(event.get("line") == "cut" for event in case["events"])
     found = leaks.find_repeats(events, cuts)
     streaks = [failure for streak in found.error_streak for failure in streak]
-    for kind, results in (
+    for kind, repeats in (
         ("rerun", found.rerun),
         ("error_streak", streaks),
         ("repeat_read", found.repeat_read),
     ):
-        numbers = [int(repeat.call.id.removeprefix("toolu_")) for repeat in results]
+        numbers = [int(repeat.call.id.removeprefix("toolu_")) for repeat in repeats]
         assert numbers == case.get(kind, []), kind
 
 
@@ -312,49 +305,94 @@ def test_a_repeat_costs_what_the_session_would_have_saved(case: dict[str, Any]) 
     assert saved == pytest.approx(case["cost"])
 
 
+def one_trial(folder: Path, case: dict[str, Any]) -> Trial:
+    """The files of a trial with these costs, one list for each task, and read by the real code."""
+    costs = {
+        side: [task if isinstance(task, list) else [task] for task in case[side]]
+        for side in ("plain", "tool")
+    }
+    counts = [len(task) for task in costs["plain"]]
+    pairs = sum(counts)
+    # A pair that is missing gets a task of its own.
+    counts += [1] * (case.get("planned_pairs", pairs) - pairs)
+    solved = dict(zip(("plain", "tool"), case.get("solved", [pairs, pairs]), strict=True))
+    unknown = [each for task in costs["tool"] for each in task if isinstance(each, dict)]
+    tested = trials.tool(
+        "saver",
+        kind=case.get("kind", "hook"),
+        spends_elsewhere=case.get("spends_elsewhere", False),
+        claim=trials.claim(case["claim"]) if "claim" in case else None,
+    )
+    plan = trials.plan(counts, [tested], limit_dollars=unknown[0]["to"] if unknown else 0.5)
+    ends = {}
+    for side, tasks in costs.items():
+        runs = [(number, dollars) for number, task in enumerate(tasks) for dollars in task]
+        for pair, (task, dollars) in enumerate(runs, 1):
+            missing = isinstance(dollars, dict)
+            end = trials.end(
+                None if missing else dollars,
+                side,
+                at_least=dollars["from"] if missing else 0,
+                tests_passed=3 if task < solved[side] else 0,
+            )
+            if side == "tool":
+                end["tool_on"] = pair <= case.get("tool_on", pairs)
+            ends[pair, "plain" if side == "plain" else "saver"] = [end]
+    provider = {}
+    if "provider_is_higher_by" in case:
+        for side, percent in zip(("plain", "saver"), case["provider_is_higher_by"], strict=True):
+            output = round(1000 * pairs * (1 + percent / 100))
+            provider["provider"] = provider.get("provider", {})
+            provider["provider"][side] = {trials.MODEL: trials.tokens(output=output)}
+    return load(trials.write(folder, plan, trials.lines(plan, ends), **provider))
+
+
+def rounded(numbers: list[float] | None) -> list[float] | str:
+    return "none" if numbers is None else [round(number, 1) for number in numbers]
+
+
 @examples("trial")
-def test_verdicts(case: dict[str, Any]) -> None:
-    assert verdict(case) == (case["verdict"], case.get("reasons", []))
-    plain, tool = cost_per_task(case["plain"], "from"), cost_per_task(case["tool"], "to")
-    found = total_range(plain, tool)
+def test_verdicts(case: dict[str, Any], tmp_path: Path) -> None:
+    (found,) = results(one_trial(tmp_path, case))
+    assert (found.verdict, found.reasons) == (case["verdict"], case.get("reasons", []))
     if "change" in case:
-        assert round(100 * (sum(tool) / sum(plain) - 1), 1) == case["change"]
-    if "typical_change" in case:
-        changes = [b / a - 1 for a, b in zip(plain, tool, strict=True)]
-        assert 100 * statistics.median(changes) == pytest.approx(case["typical_change"])
-    if case.get("range") == "none":
-        assert found is None
-    elif "range" in case:
-        assert found is not None
-        assert [round(100 * end, 1) for end in found] == case["range"]
+        assert round(found.change, 1) == case["change"]
+    if "range" in case:
+        assert rounded(found.range) == case["range"]
     if "at_best" in case:
-        plain_best, tool_best = (
-            cost_per_task(case["plain"], "to"),
-            cost_per_task(case["tool"], "from"),
-        )
-        best = total_range(plain_best, tool_best)
-        change = round(100 * (sum(tool_best) / sum(plain_best) - 1), 1)
-        assert (change, [round(100 * end, 1) for end in best]) == tuple(case["at_best"].values())
+        assert round(found.change_at_best, 1) == case["at_best"]["change"]
+        assert rounded(found.range_at_best) == case["at_best"]["range"]
+    if "typical_change" in case:
+        assert found.typical_change == pytest.approx(case["typical_change"])
     if "pairs_for_10_percent" in case:
-        assert found is not None
-        pairs = sum(len(task) if isinstance(task, list) else 1 for task in case["plain"])
-        needed = pairs_for(0.10, sum(tool) / sum(plain) - 1, found, len(plain), pairs)
-        assert needed == case["pairs_for_10_percent"]
+        assert found.pairs_for_10_percent == case["pairs_for_10_percent"]
     if "claim" in case:
-        ranges = [found, best] if "at_best" in case else [found]
-        answers = {claim_answer((100 * low, 100 * high), case["claim"]) for low, high in ranges}
-        assert (answers.pop() if len(answers) == 1 else "CANNOT TELL") == case["answer"]
+        assert found.claim["answer"] == case["answer"]
 
 
 @examples("claim")
 def test_claims(case: dict[str, Any]) -> None:
-    found = None if case["range"] == "none" else tuple(case["range"])
+    found = None if case["range"] == "none" else tuple(end / 100 for end in case["range"])
     assert claim_answer(found, case["claim"]) == case["answer"]
 
 
 @examples("attempts")
-def test_which_run_counts(case: dict[str, Any]) -> None:
-    assert run_that_counts(case["ended"]) == case["counts"]
+def test_which_run_counts(case: dict[str, Any], tmp_path: Path) -> None:
+    plan = trials.plan(1)
+    first = plan["pairs"][0]["order"][0]
+    ends = [
+        trials.end(side=first) if ended in RESULTS else trials.no_result(ended)
+        for ended in case["ended"]
+    ]
+    for end, ended in zip(ends, case["ended"], strict=True):
+        end["ended"] = ended
+    trial = load(trials.write(tmp_path, plan, trials.lines(plan, {(1, first): ends})))
+    if case["counts"] == "run again":
+        assert not trial.done and trial.next == (1, first)
+    else:
+        run = trial.done[1, first]
+        assert run.start.run == case["counts"] == len(trial.runs)
+        assert run.solved is (case["ended"][-1] in RESULTS)
 
 
 @examples("provider")
@@ -365,11 +403,15 @@ def test_the_numbers_of_the_provider(case: dict[str, Any]) -> None:
 
 
 @examples("solved")
-def test_tasks_solved(case: dict[str, Any]) -> None:
-    plain, tool = shares(case["plain"]), shares(case["tool"])
-    averages = [str(sum(side) / len(side)) for side in (plain, tool)]
-    assert averages == case["average"]
-    assert luck(plain, tool) == case["luck"]
+def test_tasks_solved(case: dict[str, Any], tmp_path: Path) -> None:
+    plan = trials.plan([len(task) for task in case["plain"]])
+    ends = {}
+    for side, name in (("plain", "plain"), ("tool", "saver")):
+        for pair, solved in enumerate([run for task in case[side] for run in task], 1):
+            ends[pair, name] = [trials.end(side=name, tests_passed=3 if solved else 2)]
+    (found,) = results(load(trials.write(tmp_path, plan, trials.lines(plan, ends))))
+    assert list(found.solved.values()) == case["average"]
+    assert found.luck == (None if case["luck"] == "no difference seen" else case["luck"])
 
 
 def test_which_files_are_tests() -> None:
@@ -379,10 +421,16 @@ def test_which_files_are_tests() -> None:
 
 
 @examples("budget")
-def test_may_the_next_run_start(case: dict[str, Any]) -> None:
-    spent, limit, cap = (Fraction(str(case[key])) for key in ("spent", "limit_per_run", "cap"))
-    set_aside = (case["started_without_a_result"] + 1) * limit
-    assert (spent + set_aside <= cap) is case["may_start"]
+def test_may_the_next_run_start(case: dict[str, Any], tmp_path: Path) -> None:
+    limits = {"limit_dollars": case["limit_per_run"], "budget_dollars": case["cap"]}
+    plan = trials.plan(2, **limits)
+    first, second = plan["pairs"][0]["order"]
+    ends = {
+        (1, first): [trials.end(case["spent"], first)],
+        (1, second): [trials.no_result()] * case["started_without_a_result"],
+    }
+    trial = load(trials.write(tmp_path, plan, trials.lines(plan, ends)))
+    assert trial.another_run_fits is case["may_start"]
 
 
 @pytest.mark.parametrize("case", EXAMPLES["t_point"])

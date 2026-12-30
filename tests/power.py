@@ -8,13 +8,12 @@ import math
 import random
 from collections.abc import Callable, Iterator
 
-from reference import total_range
+from tollproof.trial.stats import Range, likely_range
 
 # How much things vary: the standard deviation of the natural logarithm of each factor.
 SMALL = {"task_size": 0.5, "run_noise": 0.20, "tool_effect": 0.20}
 LARGER = {"task_size": 0.8, "run_noise": 0.34, "tool_effect": 0.20}
 
-Range = tuple[float, float]
 Answer = Callable[[Range], bool]
 
 
@@ -43,7 +42,7 @@ def share(
     answer: Answer, count: int, tasks: int, change: float, vary: dict[str, float], tools: int = 1
 ) -> float:
     """How often the likely range gives this answer. No range counts as no."""
-    ranges = (total_range(*trial, tools) for trial in trials(count, tasks, change, vary))
+    ranges = (likely_range(*trial, tools) for trial in trials(count, tasks, change, vary))
     return sum(bool(found and answer(found)) for found in ranges) / count
 
 

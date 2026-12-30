@@ -23,13 +23,17 @@ class Prices:
     output: float
 
 
-def prices_for(model: str, usage: Usage) -> Prices | None:
-    """The prices of this reply, or None if we do not know them. We never guess one."""
+def prices_for(model: str, usage: Usage, many_replies: bool = False) -> Prices | None:
+    """The prices of this reply, or None if we do not know them. We never guess one.
+
+    The tokens of many replies together do not show how long each prompt was. So then it is the
+    normal price, also for a model that costs more after a long prompt.
+    """
     listed = MODELS.get(model)
     if listed is None or not usage.standard:
         return None
     dollars = 1e-6
-    if has_long_prompt(model, usage):
+    if not many_replies and has_long_prompt(model, usage):
         dollars *= listed["long_prompt_costs"]
     if usage.us_only:
         dollars *= _LIST["us_only"]

@@ -3,8 +3,12 @@
 import re
 
 import pytest
-from power import LARGER, SMALL, costs_more, rules_out, saves, share
+import trials as made_up
+from power import LARGER, SMALL, costs_more, rules_out, saves, share, trials
 from reference import DOCS, METHOD
+
+from tollproof.trial.records import Plan, parse
+from tollproof.trial.verdict import results
 
 COLUMNS = [("small", SMALL), ("larger", LARGER)]
 
@@ -44,8 +48,16 @@ def test_what_ten_pairs_can_do(column: int, name: str) -> None:
 
 @pytest.mark.parametrize("name", ["small", "larger"])
 def test_false_wins_are_rare(name: str) -> None:
+    """Each of the 10,000 goes through the whole verdict, as a real trial does."""
     (limit,) = re.findall(r"SAVES in at most ([\d.]+)% of them", METHOD)
-    assert 100 * share(saves, 10_000, 10, 0, dict(COLUMNS)[name]) <= float(limit)
+    trial = made_up.finished(parse(Plan, made_up.plan()))
+    wins = 0
+    for plain, tool in trials(10_000, 10, 0, dict(COLUMNS)[name]):
+        made_up.change_costs(trial, {"plain": plain, "saver": tool})
+        (found,) = results(trial)
+        assert found.verdict in ("SAVES", "NOT PROVEN", "COSTS MORE")
+        wins += found.verdict == "SAVES"
+    assert 1 < wins / 100 <= float(limit)
 
 
 def test_dead_weight_shows() -> None:

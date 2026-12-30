@@ -12,24 +12,12 @@ from datetime import datetime
 from importlib.metadata import version
 from typing import Any
 
-from tollproof.logs.prices import MODELS
+from tollproof.names import model_name, tool_name
 from tollproof.scan import LeakEvent, Scan
 from tollproof.scan.leaks import AFTER_A_BREAK, Cost
 
 MOST_ROWS = 20
 WIDTH = 78
-# The tools that come with Claude Code: docs/log-format.md section 3. Others can have private names.
-SHOWN_TOOLS = frozenset(
-    "Agent Artifact AskUserQuestion Bash CodeHost CronCreate CronDelete CronList Edit "
-    "EndConversation EnterPlanMode EnterWorktree ExitPlanMode ExitWorktree Glob Grep "
-    "ListAgents ListConnectors ListMcpResourcesTool ListPlugins ListSkills LSP McpEvents "
-    "Monitor NotebookEdit PowerShell propose_skills PushNotification Read "
-    "ReadMcpResourceTool ReadNotifications RemoteTrigger REPL ReportFindings ScheduleWakeup "
-    "SearchMcpRegistry SearchPlugins SearchSkills SendFeedback SendMessage SendUserFile "
-    "ShareOnboardingGuide Skill SubagentHandback SuggestConnectors SuggestPluginInstall "
-    "SuggestSkills TaskCreate TaskGet TaskList TaskOutput TaskStop TaskUpdate TodoWrite "
-    "ToolSearch WaitForMcpServers WebFetch WebSearch Workflow Write".split()
-)
 WRITES = "What the agent writes"
 
 BREAK_TIP = (
@@ -154,7 +142,7 @@ def notes(found: Scan) -> list[str]:
     """What is not in the numbers, so that nobody has to find out alone."""
     missing = []
     if found.replies_without_price:
-        models = ", ".join(sorted({_model_name(name) for name in found.models_without_price}))
+        models = ", ".join(sorted({model_name(name) for name in found.models_without_price}))
         replies = _count(found.replies_without_price, "reply", "replies")
         missing.append(f"Not in the dollars: {replies} without a known price ({models}).")
     if found.web_searches:
@@ -209,7 +197,7 @@ def as_json(found: Scan, number: int | None = None) -> str:
         "sessions": found.sessions,
         "replies": found.replies,
         "replies_without_price": found.replies_without_price,
-        "models_without_price": sorted({_model_name(name) for name in found.models_without_price}),
+        "models_without_price": sorted({model_name(name) for name in found.models_without_price}),
         "replies_with_more_attempts": found.replies_with_more_attempts,
         "web_searches": found.web_searches,
         "skipped_lines": found.skipped_lines,
@@ -254,18 +242,7 @@ def _together(cost: Cost) -> dict[str, Any]:
 
 
 def _tool_names(event: LeakEvent) -> list[str]:
-    return sorted({_tool_name(tool) for tool in event.tools})
-
-
-def _tool_name(name: str) -> str:
-    if name.startswith("mcp__"):
-        return "MCP tool"
-    return name if name in SHOWN_TOOLS else "another tool"
-
-
-def _model_name(name: str) -> str:
-    """A company can give a model a private name that looks like one from Anthropic."""
-    return name if name in MODELS else "another model"
+    return sorted({tool_name(tool) for tool in event.tools})
 
 
 def _period(found: Scan) -> str:

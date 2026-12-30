@@ -61,12 +61,15 @@ A cost verdict on your own code is no longer unique, because prove-it has one. S
 
 | Question | Answer |
 |---|---|
-| Does our verdict rule find savings that are not there? | On real Claude Code costs from agent-ab's public data, plain against plain, it did so 2.0 to 2.5% of the time with 5, 10 and 20 pairs. The target is 2.5%. A bootstrap did so 5 to 9% of the time with 5 or 10 pairs |
-| How much do runs of the same task differ? | Small Python tasks: 8 to 27%, depending on the model (same data). Larger repo tasks: about 34%, worked out from the "twice as many tokens" result in section 1 |
+| Does our verdict rule find savings that are not there? | On real Claude Code costs from agent-ab's public data, plain against plain, it did so 0.4 to 1.4% of the time with 5, 10 and 20 tasks. In the simulation from `docs/METHOD.md` section 12 it was 1.3 to 2.9%. A bootstrap did so 6 to 11% of the time with 5 or 10 tasks |
+| How much can one huge task decide? | In the same data, one of 50 tasks was 30% of all spend. It left plain trials without any range 21 to 27% of the time. A change that really halved the total was seen in 52% of trials with 10 tasks, and only 36% with 20. With a limit of 5 times the typical run it was 73% and 96%. So keep tasks similar in size, and limit every run |
+| How much do runs of the same task differ? | Small Python tasks: 8 to 27%, depending on the model (same data). Larger repo tasks: about 34%, worked out from the "twice as many tokens" result in section 1. Both are standard deviations of the logarithm of the cost |
+| How much does the effect of a change differ from task to task? | One real change, tested four times, had a standard deviation of 0.13 to 0.31 after taking out the noise (same data). Our simulation uses 0.20 |
 | What does a run cost? | Small tasks: $0.05 on average with Haiku 5.5, $0.14 with Sonnet 5.5 (same data). Larger tasks: about $0.44 to $0.75 (JetBrains, second hand) |
 | Can very few runs be trusted? | No. We simulated a rule that accepts 3 runs of one task, looks at 5 numbers and uses a simple bootstrap. It said "proven" 19% of the time for a tool that does nothing. With 5 tasks and 5 runs each it was 3% |
-| Can logs show the size of a tool result? | Yes, from how much the prompt grew. Command output came to 0.44 tokens per character, file reads to 0.41. A paper measured 0.39 to 0.49 |
-| Does the split in `docs/METHOD.md` section 3 add up? | Yes, exactly, on 23 real log files with about 6,000 replies, in under 10 seconds |
+| Can logs show the size of a tool result? | Yes, from how much the prompt grew. Command output came to 0.42 tokens per character, file reads to 0.41. A paper measured 0.39 to 0.49 |
+| Does the split in `docs/METHOD.md` section 3 add up? | Yes, exactly, on 23 real log files with 6,165 replies, in under 10 seconds |
+| Is our price for a repeat right? | Yes. In 20,000 random made-up sessions with a working cache it was exactly what the session would have cost less without the repeats. Charging each avoidable reply everything it paid came out up to 8.6 times as high |
 | Does Claude Code's own cost match our prices? | Yes, exactly, in one run on Haiku 5.5 |
 | Can personal notes get into a trial by accident? | Yes, in three ways, even with `--setting-sources project`. See `docs/log-format.md` section 7 |
 | Where is the leak? | On the first laptop we checked, coming back to a session after its cache had expired cost far more than all exact repeats together. This is one laptop. Phase 2 asks more people |
@@ -79,6 +82,8 @@ A cost verdict on your own code is no longer unique, because prove-it has one. S
 |---|---|
 | Lead with the ceiling | It is free, nobody else offers it, and it tells people if a trial is worth paying for |
 | Judge cost, not tokens | See rtk's stronger mode in section 2 |
+| Judge total spend, not the average change per task | A tool that halves nine small tasks and doubles one big one looks 43% cheaper on average, while the user pays 53% more |
+| Every planned pair counts | A tool that fails to load on the hard tasks would otherwise throw out its own bad results |
 | Add a claim check | 10 pairs can rarely prove a small saving, but they can rule out a big claim |
 | One number per task, and a range across tasks | People want to know about their next task, not only about the ones tested |
 | At least 5 tasks and 10 pairs | Fewer runs give false wins too easily |
@@ -89,6 +94,9 @@ A cost verdict on your own code is no longer unique, because prove-it has one. S
 | A separate config folder for trials, and work folders outside the home folder | agent-ab found that `--setting-sources project` alone still let the owner's `CLAUDE.md` in. In our own test that happened when the work folder was inside the home folder. Claude Code keeps the login in the config folder too, so the user signs in there once |
 | No free models from other providers | People want to know what happens in Claude Code, and none of the 18 free models on OpenRouter is Claude. OpenRouter says that Claude Code [may not work correctly](https://openrouter.ai/docs/guides/coding-agents/claude-code-integration) with other providers. The limits are too low as well: [50 requests a day](https://openrouter.ai/docs/faq) there, and at most [8,000 tokens a minute](https://console.groq.com/docs/rate-limits) for chat models on Groq's free plan. The first request of our own test run had 25,538 |
 | The key stays outside the container | A tool that never sees the key cannot steal it. [Anthropic's own guide](https://code.claude.com/docs/en/agent-sdk/secure-deployment) suggests this |
+| The relay replaces every key it sees | In a [known attack](https://embracethered.com/blog/posts/2025/claude-abusing-network-access-and-anthropic-api-for-data-exfiltration), data left a closed sandbox through the allowed Anthropic address, with the attacker's own key |
+| One key per side, checked on the provider's usage page | A proxy can change the token counts in every answer, but not that page. The page can be split by key, not by run |
+| One protected mode, and no switch that shows private text | A promise with exceptions is not a promise |
 | Standard library only, apart from `typer` | Less to trust, faster to start, and nothing for Windows to block |
 
 ## 6. Why blocking repeated file reads is risky
@@ -113,7 +121,7 @@ From the [hooks](https://code.claude.com/docs/en/hooks), [headless](https://code
 - `/context` as the prompt lists what was loaded, without a model call.
 - The first `system/init` event lists the plugins and MCP servers that loaded, and `plugin_errors` and `mcp_server_errors` for those that did not. `--include-hook-events` shows hooks as they run.
 - `--bare` skips hooks and does not use a subscription login. The docs say it will become the default for `-p` in a future release, so check on every run that hooks fired.
-- Useful flags: `--plugin-dir`, `--settings`, `--setting-sources`, `--strict-mcp-config`, `--mcp-config`, `--max-budget-usd`, `--max-turns`, `--permission-prompts none`, `--no-session-persistence`. Useful variables: `CLAUDE_CONFIG_DIR`, `DISABLE_AUTOUPDATER`.
+- Useful flags: `--plugin-dir`, `--settings`, `--setting-sources`, `--strict-mcp-config`, `--mcp-config`, `--max-budget-usd`, `--max-turns`, `--permission-prompts none`, `--no-session-persistence`. Useful variables: `CLAUDE_CONFIG_DIR`, `DISABLE_AUTOUPDATER`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY`, and `CLAUDE_CODE_PROMPT_CACHE_TTL` with `5m` or `1h`.
 - `-p` runs a project's hooks even in a folder that was never trusted. Only run trials on code you trust.
 - The Bash sandbox does not work on native Windows. The agent also has a `PowerShell` tool there.
 
@@ -126,6 +134,9 @@ From the [hooks](https://code.claude.com/docs/en/hooks), [headless](https://code
 - `PreToolUse` can deny a call, change its input or add context. `PostToolUse` can add context or replace what the model sees. `PostToolUseFailure` can only add context.
 - Exit code 0 with no output means "no opinion". A timeout does not block the call unless `onFailure` is `block`. The default timeout is 600 seconds, so set a short one.
 - Codex also has [hooks](https://learn.chatgpt.com/docs/hooks.md), so it can come later.
+
+**Keys and limits**
+- [Spending limits](https://platform.claude.com/docs/en/manage-claude/workspaces) are monthly and belong to a workspace, not to a key. On the default workspace they might miss some usage. A [key](https://platform.claude.com/docs/en/manage-claude/api-keys) can belong to one workspace and can expire.
 
 **Logins**
 - [Anthropic's rules](https://code.claude.com/docs/en/legal-and-compliance) do not let other tools offer a Claude login, or collect, store or pass on login tokens. Tollgate only starts the user's own, unmodified Claude Code.

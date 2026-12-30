@@ -191,9 +191,10 @@ def test_the_search_for_secrets_looks_into_merges(tmp_path: Path) -> None:
     commit("second")
     git("merge", "--quiet", "--no-commit", "side")
     commit("merge")
-    # This is how gitleaks reads a history: it adds the options to `git log -p -U0`.
+    # This is how gitleaks reads a history: it adds the options to `git log -p -U0`. It only knows
+    # normal changes, with one plus. The `--cc` of git shows a merge with two.
     names = ("first", "side", "second", "merge")
-    assert all(f"+added by {name}" in git("log", "-p", "-U0", *options) for name in names)
+    assert all(f"\n+added by {name}" in git("log", "-p", "-U0", *options) for name in names)
     assert "+added by merge" not in git("log", "-p", "-U0", "--all")
 
 

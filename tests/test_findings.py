@@ -126,8 +126,8 @@ def test_the_biggest_leak_of_each_person_is_counted(tmp_path: Path) -> None:
 
 
 def test_two_leaks_can_be_equally_big(tmp_path: Path) -> None:
-    """A computer adds up 0.1 + 0.2 to a little more than 0.3."""
-    assert biggest(findings(read(save(tmp_path, person(0.1 + 0.2, error_streak=0.3))))) == [
+    """A computer adds up 0.1 + 0.2 to a little more than 0.3, so to more than both together."""
+    assert biggest(findings(read(save(tmp_path, person(0.3, error_streak=0.1 + 0.2))))) == [
         "- Same command again, same result: the biggest leak for 1 of 1 people",
         "- Same error 3 or more times in a row: the biggest leak for 1 of 1 people",
     ]
@@ -267,11 +267,18 @@ def test_only_percentages_and_no_way_to_tell_who_is_who(tmp_path: Path) -> None:
 
 def test_the_output_of_every_made_up_log_is_accepted(tmp_path: Path) -> None:
     """The checks below must never refuse what Tollproof really prints."""
-    accepted = 0
-    for case in FIXTURES.iterdir():
-        if case.is_dir() and (numbers := sent(case))["total_spend"]:
-            accepted += len(read(save(tmp_path, numbers)))
-    assert accepted > 60
+    cases = [case for case in FIXTURES.iterdir() if case.is_dir()]
+    assert len(cases) == 70
+    for case in cases:
+        assert len(read(save(tmp_path, sent(case)))) == 1
+
+
+def test_someone_whose_spend_we_do_not_know_is_refused(tmp_path: Path) -> None:
+    """No reply has a known price, so there is nothing to take a share of."""
+    log = MadeUpLog(tmp_path / "logs" / "demo" / "s1.jsonl")
+    log.reply(1, fresh=1_000, output=10, model="claude-opus-9")
+    with pytest.raises(BadFile, match="or nothing spent"):
+        read(save(tmp_path, sent(log.path.parents[1])))
 
 
 @pytest.mark.parametrize(
@@ -282,7 +289,9 @@ def test_the_output_of_every_made_up_log_is_accepted(tmp_path: Path) -> None:
         ("total_spend", "sk-test-TOLLGATE-FAKE"),
         ("total_spend", 0),
         ("total_spend", -1.0),
-        ("total_spend", 5.0),  # not what the parts add up to
+        ("total_spend", 120.0),  # not what the parts add up to
+        ("web_searches", -1),
+        ("web_searches", math.inf),
         ("spend.start", "<script>"),
         ("spend.something_else", 0),
         ("ceilings", {}),

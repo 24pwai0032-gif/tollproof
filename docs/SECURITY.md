@@ -15,7 +15,7 @@ Risk: logs can hold code, prompts, passwords and keys.
 |---|---|---|
 | Tasks | On this computer, in a folder that git ignores | The code, the prompts, the hidden tests and the commit IDs |
 | Run records | The same | IDs of the trial, task, pair and run. Side, order and random seed. Versions, model, effort, limits and times. Tokens, costs and turns. How the run ended, if the tool was on and used, and how many tests were expected and passed. Tool names |
-| Report, `--json` and export | Made to be shared | A shorter list of the same fields. Tasks from the user's own repo are called "task 1", "task 2" and so on |
+| Report, `--json` and export | Made to be shared | A shorter list of the same fields. Names can be private too, so tasks from the user's own repo are called "task 1", "task 2" and so on, and tools from MCP servers only "MCP tool" |
 
 `docs/trial-format.md` will name every allowed field. Refuse to write any other.
 
@@ -96,7 +96,7 @@ Risk: it runs on the agent's tool calls.
 | 1 | A fake key in a made-up log never shows up: not on screen, in `--json`, in output sent to a file or in an error message, with any option |
 | 1 | `scan` works with the network switched off, and leaves no new or changed file behind |
 | 1, 7 | A hostile file name, tool name or plugin name cannot control the terminal or run a script in the report |
-| 3 | The fake key never shows up in a run record, a report or an export. A field that is not on the list is refused |
+| 3 | The fake key never shows up in a run record, a report or an export. A field that is not on the list is refused. A task or MCP tool with a private name keeps it out of the export |
 | 3 | Killed at any moment, a trial loses no run and hides no cost. No run starts that does not fit under the cap |
 | 3, 5 | No attempt to fool the grader counts as solved. Nothing that one run leaves behind changes the grading or the next run |
 | 4 | The free start-up check finds a planted personal note, for every way of signing in that we support |

@@ -219,12 +219,15 @@ The user first picks a name and a license and creates the GitHub and PyPI accoun
 ### Phase 4: first real trials
 - Connect the real Claude Code. Use a separate config folder where the user has signed in once, or an API key. Stop before paying if the installed version lacks a flag we need, as the terminal version on this laptop does.
 - Build the free start-up check and the warm-up runs from `docs/METHOD.md` section 7. Prove that the check can fail, with a planted personal note, for every way of signing in that we support.
-- Show that warm-up runs give both sides the same share of the first prompt from the cache.
 - Run one pair first and check every number by hand. Its cost sets the spending limit per run.
 - Then run both controls from `docs/METHOD.md` section 11, with 10 pairs each on the starter tasks. Use the cheapest model. On Haiku 5.5, keep every prompt under 100,000 tokens, because the price jumps there. If the dead weight does not fit under that, use Sonnet.
 - Replace the borrowed noise numbers for small tasks in `docs/METHOD.md` section 12 with our own.
 
-**Done when:** plain against plain says NOT PROVEN, dead weight says COSTS MORE with the calculated extra cost inside the range, our total is within 1% of Claude Code's own total, and nothing personal got into any run. A control can be wrong by luck, about 4 times in 100. Then `docs/METHOD.md` section 11 allows one new run, of a size fixed in advance, and both are published.
+**Done when:**
+1. The start-up check found the planted note for every way of signing in, and nothing personal got into any run.
+2. After the warm-up runs, both sides got about the same share of the first prompt from the cache, at most 10 percentage points apart.
+3. Our total is within 1% of Claude Code's own total.
+4. Plain against plain says NOT PROVEN, and dead weight says COSTS MORE with the calculated extra cost inside the range. A control can be wrong by luck, about 4 times in 100. Then `docs/METHOD.md` section 11 allows one new run, of a size fixed in advance, and both are published.
 
 ### Phase 5: other people's tools
 - Build the container and the key relay from `docs/SECURITY.md` section 2. First check that Claude Code works the same through the relay. If it does not, stop and tell the user. There is no second way with the key inside.

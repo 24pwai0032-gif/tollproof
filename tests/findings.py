@@ -1,4 +1,4 @@
-"""Answers the three questions of docs/PLAN.md Phase 2 from the numbers that people send us.
+"""Answers the three questions of docs/PLAN.md Phase 8 from the numbers that people send us.
 
 Save what each person sent as one file in a folder that git ignores, then run
 

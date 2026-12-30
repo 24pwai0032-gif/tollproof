@@ -28,7 +28,7 @@ DOCUMENTS = sorted([*ROOT.glob("*.md"), *ROOT.glob(".github/*.md"), *DOCS.iterdi
 FORMS = sorted(ROOT.glob(".github/ISSUE_TEMPLATE/*"))
 CODE = sorted([*ROOT.glob("src/**/*.py"), *ROOT.glob("tests/*.py"), ROOT / "pyproject.toml"])
 # The plan names these files, and a later phase writes them.
-LATER = {"docs/findings.md": 2, "docs/trial-format.md": 3}
+LATER = {"docs/findings.md": 8, "docs/trial-format.md": 3}
 
 
 def names(paths: list[Path]) -> list[str]:

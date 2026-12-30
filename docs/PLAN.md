@@ -1,6 +1,6 @@
 # Tollproof build plan
 
-**Status, 30 December 2026:** Phases 0 and 1 are done: `tollproof scan` works, it gives the same numbers as Astra on all 70 made-up logs, and the 13 findings of the review are settled. Phase 2 is ready to publish, and the 12 findings of its review are settled too. It is not done: the code is only in a private repository on GitHub, and nobody else has tried it. The next steps are in section 4, Phase 2.
+**Status, 30 December 2026:** Phases 0 to 2 are done. `tollproof scan` works, it gives the same numbers as Astra on all 70 made-up logs, and it is ready to publish. The 25 findings of both reviews are settled. We publish when the product is complete, in Phase 8. Until then the code stays in a private repository on GitHub, so nobody else has tried it yet. Phase 3, the trial engine, is being built.
 
 ## 1. The product
 
@@ -23,7 +23,7 @@ Many tools promise 60 to 90% savings. Independent tests have found far less, and
 3. **A test you can check.** It proves that the tool was really on, and says "not proven" when it is not. We publish control runs with the real agent: one where nothing changed, and one with a tool that must lose.
 4. **Every kind of token saver**, including proxies and tools that must be installed.
 
-Testing on your own code is not unique. prove-it, a new open source tool, also gives a cost verdict on tasks from your git history, and it is moving fast. Anthropic's `claude plugin eval` and agent-ab are close too. They are compared in `docs/RESEARCH.md` sections 3 and 10. That is why `scan` comes out first, and why Phase 2 ends with a decision.
+Testing on your own code is not unique. prove-it, a new open source tool, also gives a cost verdict on tasks from your git history, and it is moving fast. Anthropic's `claude plugin eval` and agent-ab are close too. They are compared in `docs/RESEARCH.md` sections 3 and 10. Look at all three again before each phase.
 
 ### First users
 Developers who use Claude Code often and have installed, or are thinking about installing, a token saver. Next: tool authors who want proof, then teams choosing a standard setup.
@@ -157,13 +157,13 @@ Each phase ends with something that works. Stop after each one.
 |---|---|---|---|
 | 0 Check the ground, done | A project that builds, and facts instead of guesses | 1 | $0.0025 |
 | 1 Scan | `tollproof scan` on your own logs | 0 | $0 |
-| 2 Publish scan | Something people can use, and numbers from other people | 0 | $0 |
+| 2 Ready to publish | `scan` as a package that a stranger can install, and a prepared release | 0 | $0 |
 | 3 Trial engine | A full trial with a fake agent | 0 | $0 |
 | 4 First real trials | Proof that the test itself can be trusted | about 48, or 70 if one control must be repeated | $2 to $4 |
 | 5 Other people's tools | A safe place to run them | about 18 | about $1 |
 | 6 Your own code | Tasks from your git history | about 12 | $1 to $8 |
 | 7 Report page | `report.html` | 0 | $0 |
-| 8 Launch | Results for 3 popular tools | about 85 | $4 to $60 |
+| 8 Launch | The first release, results for 3 popular tools, and numbers from other people | about 85 | $4 to $60 |
 | 9 Guard, optional | Our own token saver, tested in public | decided then | decided then |
 
 Costs use other people's averages: about $0.05 a run on Haiku 5.5, $0.14 on Sonnet 5.5 and up to $0.75 for larger tasks. The counts include one tiny warm-up run per side. Long breaks and technical failures can add a few more. Always ask the user before any agent run, with the number of runs and the cap.
@@ -184,7 +184,7 @@ One agent run ($0.0025) and a number of free start-ups showed:
 ### Phase 1: scan
 - Write these two tests first: a reply split over several lines is counted once, and the parts of the spend add up to the total.
 - Build in this order: log reader, prices, split, ceiling, cold restarts, the three repeat rules, terminal report, then `--json`, `--days` and `--show`. `--show` lists the 20 most expensive events of one leak with times, sizes, tool names and costs, and with `--json` all of them. No option prints commands, paths or text.
-- Keep the repeat rules simple. They are there so that Phase 2 can find out if repeats matter for anyone.
+- Keep the repeat rules simple. They are there so that Phase 8 can find out if repeats matter for anyone.
 - Skip broken or unknown lines, and say how many were skipped.
 - Astra writes made-up logs with numbers counted by hand, without seeing our code.
 
@@ -196,26 +196,14 @@ One agent run ($0.0025) and a number of free start-ups showed:
 5. It runs on the user's real logs in under 30 seconds, with the network switched off, and leaves no new or changed file behind.
 6. A fake key planted in a made-up log never shows up in any output, with any option.
 
-### Phase 2: publish scan, then ask people
-**Built:** the name and the license, automatic tests that also cover macOS, a README for `scan` with its limits, and everything in `docs/SECURITY.md` section 6 that does not need an account. `tests/try_install.py` installs the package like a stranger does. With Smart App Control on, Windows blocks the `tollproof` launcher. `python -m tollproof` works with a Python from python.org. With one that uv downloaded it depends on the version: 3.14.7 worked, 3.11.16 was blocked. The README says what to do then. On 30 December 2026, gitleaks 8.30.1 found no secrets in the full git history, merges included. It only knows common kinds of keys. CI looks again on every push and every week.
+### Phase 2: get `scan` ready to publish (done)
+**Built:** the name and the license, automatic tests that also cover macOS, a README for `scan` with its limits, and everything in `docs/SECURITY.md` section 6 that does not need an account. `tests/try_install.py` installs the package like a stranger does. With Smart App Control on, Windows blocks the `tollproof` launcher. `python -m tollproof` works with a Python from python.org. With one that uv downloaded it depends on the version: 3.14.7 worked, 3.11.16 was blocked. The README says what to do then. On 30 December 2026, gitleaks 8.30.1 found no secrets in the full git history, merges included. It only knows common kinds of keys. CI looks again on every push and every week. `main` is in the private repository `tollproof` on GitHub.
 
-**To publish, the user does this once:**
-1. **Done on 30 December 2026:** `main` is in the private repository `tollproof` on GitHub, and all tests pass there on Windows, macOS and Linux.
-2. Turn on two-factor login on GitHub and PyPI.
-3. **Done on 30 December 2026:** that repository has its final name, which all links in the README and the steps below use. It was called `tollgate` before. Its short description on GitHub still tells about an older idea, so replace it before the next step.
-4. Make the repository public. That cannot really be undone. The email address in the commits becomes public with it. It already is in other repositories of the author, so we keep it. **Right after that, turn on private vulnerability reporting** in the settings. GitHub does not offer it for a private repository. Check it with `gh api repos/24pwai0032-gif/tollproof/private-vulnerability-reporting`, which must say `true`. Tell nobody about the project before that.
-5. In the same settings, turn on Dependabot alerts, and secret scanning with push protection. Make an environment called `pypi` that needs your approval.
-6. On PyPI, under "Publishing", add a pending publisher: project `tollproof`, your GitHub name, repository `tollproof`, workflow `release.yml`, environment `pypi`.
-7. Push the tag `v0.1.0` and approve the release.
+**Done when:** all tests pass on Windows, macOS and Linux, and a freshly built package installs and works there like it would for a stranger.
 
-**Then ask people:**
-- Send at least 5 people the message at the end of section 7. They can choose to send back the `--json` output. The message says what is in it.
-- Save what each person sent as one file in `.tollproof/findings/`, which git ignores. Keep only the newest one of each person. It has to be plain `--json`, without `--days` and `--show`. `uv run python tests/findings.py .tollproof/findings` works out the answers. Its rules were fixed before the first numbers came in.
-- With their permission, write the results in `docs/findings.md`.
+**Moved to Phase 8:** the first release, and asking other people for their numbers. On 30 December 2026 the user decided to publish when the product is complete. Nothing before Phase 9 needs those numbers.
 
-**Done when:** a stranger has run it without help, and `docs/findings.md` answers three questions: how high are the ceilings, which leak costs most, and does the guard have a reason to exist? Mark error streaks and re-runs together, so that nothing counts twice. If they are under 3% of spend for more than half of the people who sent results, drop the guard. Exactly 3% is not under 3%. If a missing price could change someone's answer, that person does not count as under 3% either.
-
-**Then decide: build our own trial engine, or join one?** We compared the newest versions of prove-it, agent-ab and `claude plugin eval` with Part B of `docs/METHOD.md`. The list of what each one misses is in `docs/RESEARCH.md` section 10. **Our choice is to build,** and to learn from agent-ab where it is ahead. The user can still change that before Phase 3 starts.
+**Decided: we build our own trial engine.** We compared the newest versions of prove-it, agent-ab and `claude plugin eval` with Part B of `docs/METHOD.md`. The list of what each one misses is in `docs/RESEARCH.md` section 10. We learn from agent-ab where it is ahead.
 
 ### Phase 3: trial engine, with a fake agent
 - First write `docs/trial-format.md`: the task folder, the tool file, the record of one run, the final result, and the export that is safe to share. Name every field. `docs/SECURITY.md` section 1 says what a record may hold. Astra can start when it exists.
@@ -269,15 +257,32 @@ Build `report.html`: verdict, dot chart, setup, limits and how to repeat it. One
 **Done when:** a developer who has never seen Tollproof can explain the verdict after 10 seconds. Ask a real person. Hostile names show up as plain text.
 
 ### Phase 8: launch
+**First test 3 popular tools:**
 - Test 3 popular token savers with exact versions, on 20 tasks each. Pick at least one that may well win, such as TokenEconomizer.
 - Run plain and all three tools on a task as one block, in random order. One plain run then serves three comparisons, so it takes 80 runs instead of 120. `docs/METHOD.md` section 7 has the stricter rule that this needs. On small tasks it finds a real saving of 30% about 9 times out of 10, but one of 20% only half the time.
 - Use protected mode only, and compare every key with the provider's usage page.
 - Send each author the results and all data two weeks before publishing. Publish their answer too.
-- Write the README, a 60 second demo and the launch post. Post on Hacker News and in Claude Code communities.
+- Write the README, a 60 second demo and the launch post.
 
-**Done when:** 10 developers have run a scan and 3 have completed a trial without help.
+**To publish, the user does this once:**
+1. Turn on two-factor login on GitHub and PyPI.
+2. Replace the short description of the repository on GitHub. It still tells about an older idea.
+3. Make the repository public. That cannot really be undone. The email address in the commits becomes public with it. It already is in other repositories of the author, so we keep it. **Right after that, turn on private vulnerability reporting** in the settings. GitHub does not offer it for a private repository. Check it with `gh api repos/24pwai0032-gif/tollproof/private-vulnerability-reporting`, which must say `true`. Tell nobody about the project before that.
+4. In the same settings, turn on Dependabot alerts, and secret scanning with push protection. Make an environment called `pypi` that needs your approval.
+5. On PyPI, under "Publishing", add a pending publisher: project `tollproof`, your GitHub name, repository `tollproof`, workflow `release.yml`, environment `pypi`.
+6. Push the tag `v0.1.0` and approve the release.
 
-### Phase 9: guard, only if Phase 2 says so
+**Then ask people:**
+- Send at least 5 people the message at the end of section 7. They can choose to send back the `--json` output. The message says what is in it.
+- Save what each person sent as one file in `.tollproof/findings/`, which git ignores. Keep only the newest one of each person. It has to be plain `--json`, without `--days` and `--show`. `uv run python tests/findings.py .tollproof/findings` works out the answers. Its rules were fixed before the first numbers came in.
+- With their permission, write the results in `docs/findings.md`.
+- `docs/findings.md` answers three questions: how high are the ceilings, which leak costs most, and does the guard have a reason to exist? Mark error streaks and re-runs together, so that nothing counts twice. If they are under 3% of spend for more than half of the people who sent results, drop the guard. Exactly 3% is not under 3%. If a missing price could change someone's answer, that person does not count as under 3% either.
+
+Then post on Hacker News and in Claude Code communities.
+
+**Done when:** 10 developers have run a scan and 3 have completed a trial, all without help, and `docs/findings.md` has its three answers.
+
+### Phase 9: guard, only if the findings of Phase 8 say so
 Three modes: `watch` (default, only records), `nudge` (adds one short, fixed sentence) and `off`. It never blocks.
 
 | Rule | Action |
@@ -302,13 +307,13 @@ Claude Code builds the core. Astra builds separate parts and, more important, ch
 |---|---|---|
 | 0 | The agent run and the test fix | Reviews the setup and this plan |
 | 1 Scan | Reader, prices, split, ceiling, leaks, command | Made-up logs with hand counts. Review |
-| 2 Publish | Packaging, release security, findings | Installs it like a stranger. Review |
+| 2 Ready to publish | Packaging, release security | Installs it like a stranger. Review |
 | 3 Engine | File formats, runner, resume, statistics, verdicts, fake agent | 10 starter tasks. A second calculation of every verdict. Review |
 | 4 Real trials | Claude Code connection, both controls | Works out the results again from the raw run records |
 | 5 Other tools | Container, relay, all kinds of tools | Tries to break out |
 | 6 Your code | Task finder, checks, prompt drafts | Tries to find the real fix from the agent's folder |
 | 7 Report | Report data | Report page |
-| 8 Launch | Runs the trials, packaging, fixes | README and demo |
+| 8 Launch | Runs the trials, the release, findings, fixes | README and demo |
 | 9 Guard | All of it | Tries to break it |
 
 **How one phase goes**
@@ -328,7 +333,7 @@ Every phase must also pass its parts of `docs/SECURITY.md`, and the tests listed
 ## 5. Biggest risks
 | Risk | What we do |
 |---|---|
-| prove-it, agent-ab or Anthropic gets there first | Publish `scan` early, because nobody else has it. Look at all three again before each phase, and join instead of building if that is better |
+| prove-it, agent-ab or Anthropic gets there first | We publish everything at once, in Phase 8, so this can happen. Look at all three again before each phase, and join instead of building if that is better |
 | Trials cost too much | Show the free ceiling first, then the run count. Set a cap, use small tasks, allow resume |
 | Results are noisy | Honest ranges, the claim check, both controls, and the number of pairs needed before anyone pays |
 | Small tasks do not behave like long sessions | Show both lengths side by side. Add larger tasks from git history |
@@ -336,18 +341,19 @@ Every phase must also pass its parts of `docs/SECURITY.md`, and the tests listed
 | Log format changes | Skip unknown fields, keep test samples per version |
 | A tested tool is harmful | A container without the key and without the internet. See `docs/SECURITY.md` |
 | A tool's author disagrees | Open method, open data, results sent first, their answer published |
-| Too few volunteers in Phase 2 | Publish with the ones we have, and say how many that was |
+| Too few people send their numbers | Publish the ones we have, and say how many that was |
 
 ## 6. What only the user can decide
 | Decision | Needed before | Suggestion |
 |---|---|---|
 | Name | Phase 2 | **Decided: `tollproof`.** Claude Code picked the name and the license, because the user asked it to. It was called Tollgate before. PyPI would refuse `tollgate-ai`, because it looks the same as the existing `tollgateai`, and other AI agent tools use plain `tollgate`. `tollproof` was free on PyPI and npm on 30 December 2026. We did not check trademarks. The name can still change until the first release |
 | License | Phase 2 | **Decided: Apache 2.0** |
-| GitHub and PyPI accounts, with two-factor login | Phase 2 | Open. The steps are in section 4, Phase 2 |
-| Build our own trial engine, or join prove-it or agent-ab | Phase 3 | Build. None of them has caught up, see `docs/RESEARCH.md` section 10 |
+| When to publish | Phase 2 | **Decided: when the product is complete,** in Phase 8 |
+| Build our own trial engine, or join prove-it or agent-ab | Phase 3 | **Decided: build.** None of them has caught up, see `docs/RESEARCH.md` section 10 |
 | How Phase 4 signs in | Phase 4 | Sign in once in a separate Claude Code folder. It uses plan usage, not money |
 | Separate API keys, one per side, each in its own workspace with a low monthly limit | Phase 5 | Needed. Limits exist per workspace, not per key. Never use the main key |
 | The 3 tools and the model for the launch | Phase 8 | One hook, one plugin, one proxy |
+| GitHub and PyPI accounts, with two-factor login | Phase 8 | The steps are in section 4, Phase 8 |
 
 ## 7. Prompts to paste
 "Astra" is Codex running `gpt-6.3-astra` on extra high. It reads `AGENTS.md` by itself, so its prompts stay short.
@@ -357,8 +363,8 @@ Every phase must also pass its parts of `docs/SECURITY.md`, and the tests listed
 | Step | Claude Code | Astra |
 |---|---|---|
 | Phase 1, done | Next phase, N = 1 | B. Made-up logs, at the same time |
-| Phase 2, now | Next phase, N = 2 | C. Review a phase, N = 2 |
-| Phase 3 | Next phase, N = 3 | D. Starter tasks and E. Second calculation, once `docs/trial-format.md` exists |
+| Phase 2, done | Next phase, N = 2 | C. Review a phase, N = 2 |
+| Phase 3, now | Next phase, N = 3 | D. Starter tasks and E. Second calculation, once `docs/trial-format.md` exists |
 | Phase 4 | Next phase, N = 4 | C. Review a phase, N = 4 |
 | Phase 5 | Next phase, N = 5 | F. Break the container, once it is built |
 | Phase 6 | Next phase, N = 6 | C. Review a phase, N = 6 |
@@ -420,7 +426,7 @@ For the next job, use the same folder with a new branch: `git -C ../tollgate-ast
 > Work out every number in `expected.json` by hand or with your own small script, and keep that script out of the commit. If a rule is unclear, leave that case out and list it as a question. Do not guess. Check that every line is valid JSON except the broken one. Commit on your branch, do not merge or push. Then list your cases and questions, and stop.
 
 **C. Review a phase:**
-> Phase [N] is built on `main`. Review it as a strict reviewer. Do not change any files and do not push. Read the "Done when" list for Phase [N] in `docs/PLAN.md`, the rules it uses in `docs/METHOD.md` and the parts of `docs/SECURITY.md` it must pass, then run the tests. Look for wrong numbers, private data leaks, Windows problems and any claim we cannot prove. In Phase 2, install it from scratch like a stranger. In Phase 4, work out every result again from the raw run records. In Phase 6, try to find the real fix from inside the agent's folder. Prove each problem with a small failing example in a temporary folder outside the repo. List problems most serious first, with the file, line, proof and a suggested fix. Then stop.
+> Phase [N] is built on `main`. Review it as a strict reviewer. Do not change any files and do not push. Read the "Done when" list for Phase [N] in `docs/PLAN.md`, the rules it uses in `docs/METHOD.md` and the parts of `docs/SECURITY.md` it must pass, then run the tests. Look for wrong numbers, private data leaks, Windows problems and any claim we cannot prove. In Phases 2 and 8, install it from scratch like a stranger. In Phase 4, work out every result again from the raw run records. In Phase 6, try to find the real fix from inside the agent's folder. Prove each problem with a small failing example in a temporary folder outside the repo. List problems most serious first, with the file, line, proof and a suggested fix. Then stop.
 
 **D. Starter tasks:**
 > Write 10 starter tasks in `starter_tasks/`, using the task format in `docs/trial-format.md`. Work only in this folder, on the branch `astra/phase-3-tasks`, and edit nothing else. Each task is a small Python project with one bug or missing feature, a clear prompt, hidden tests that fail before the fix and pass after it, and the lists that grading needs: the grader's own files and every test that must run. Mix easy and medium, but keep them similar in size, because one huge task can decide a whole trial. An agent should need about 5 to 20 steps, including running commands and reading files, so that a token saver has something to save. No network, nothing to install except pytest, and it must work on Windows and Linux. Prove each task by running its hidden tests before and after your own fix, and show the output. Never leave the fix where the agent being tested could see it. Commit, do not merge or push, and stop.

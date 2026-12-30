@@ -145,6 +145,14 @@ def test_results_belong_to_the_next_reply(log: MadeUpLog) -> None:
     assert new_parts(log, 400) == pytest.approx({"command_output": 100, "file_reads": 300})
 
 
+def test_more_thinking_than_output_is_only_the_output(log: MadeUpLog) -> None:
+    """We never saw this. The parts must add up anyway."""
+    log.reply(1, text("Hello"), write=10_000, output=100, thinking=150)
+    (bill,) = split(read_log(log.path).events)
+    assert bill.parts["thinking"] == pytest.approx(100 * 20e-6)
+    assert bill.parts["replies"] == 0
+
+
 def test_thinking_comes_first_then_text_and_calls_by_characters(log: MadeUpLog) -> None:
     """The call has 16 characters of input: {"command":"ls"}"""
     log.reply(1, text("x" * 4), call(1, command="ls"), write=10_000, output=130, thinking=30)

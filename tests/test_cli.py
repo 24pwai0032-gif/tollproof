@@ -5,6 +5,7 @@ import tomllib
 from datetime import UTC, datetime, timedelta
 from importlib.metadata import entry_points
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from conftest import Run
@@ -65,6 +66,18 @@ def test_scan_shows_the_last_30_days(config: Path, run: Run) -> None:
     assert (result.returncode, result.stderr) == (0, "")
     assert result.stdout.startswith("Tollgate scan   last 30 days   2 sessions   ")
     assert "Repeat reads of unchanged files" in result.stdout
+
+
+def test_it_says_that_it_is_reading_only_in_a_terminal(
+    config: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Reading a gigabyte takes about ten seconds. Output sent to a file stays clean."""
+    assert scan(config, "--json").stderr == ""
+    terminal = SimpleNamespace(stderr=SimpleNamespace(isatty=lambda: True))
+    monkeypatch.setattr("tollgate_ai.cli.sys", terminal)
+    result = scan(config, "--json")
+    assert result.stderr == "Reading your Claude Code logs...\n"
+    assert json.loads(result.stdout)["replies"] == 6
 
 
 def test_days(config: Path) -> None:

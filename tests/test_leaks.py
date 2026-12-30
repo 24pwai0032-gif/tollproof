@@ -327,6 +327,8 @@ def test_no_repeat_read_with_another_result(session: Session) -> None:
     session.read("app.py", "lines 1 to 100")
     session.read("app.py", "lines 101 to 200")
     session.read("other.py", "lines 1 to 100")
+    for data in ("AAAA", "BBBB"):
+        session.read("plan.png", [{"type": "image", "source": {"type": "base64", "data": data}}])
     session.end()
     assert found(session.log, "repeat_read") == []
 
@@ -360,6 +362,21 @@ def test_an_avoidable_reply_paid_for_itself(session: Session) -> None:
     assert event.cost == pytest.approx((11_000 * 0.2 + 100 * 20) / 1e6)
 
 
+@pytest.mark.parametrize("compaction", [True, False], ids=["compaction", "cut"])
+def test_a_repeat_is_gone_after_a_compaction_or_a_cut(session: Session, compaction: bool) -> None:
+    session.read("app.py")
+    session.read("app.py")
+    session.bash("npm install")
+    if compaction:
+        session.log.compaction()
+    session.prompt = 11_500  # the new prompt reaches past the place where the repeat was
+    session.bash("npm test")
+    session.end()
+    (event,) = scanned(session.log).leaks["repeat_read"]
+    # Its own reply, and the 1,000 tokens it added, which only the next reply still had to read.
+    assert event.cost == pytest.approx((11_000 * 0.2 + 100 * 20 + 1_000 * 0.2) / 1e6)
+
+
 def test_one_result_can_be_two_leaks_but_is_paid_once(session: Session) -> None:
     for _ in range(3):
         session.bash("pytest -q", "1 failed in 0.31s", failed=True)
@@ -370,6 +387,25 @@ def test_one_result_can_be_two_leaks_but_is_paid_once(session: Session) -> None:
     rerun = sum(event.cost for event in result.leaks["rerun"])
     assert result.all_repeats_cost == pytest.approx(rerun)
     assert result.reruns_and_streaks_cost == pytest.approx(rerun)
+
+
+def test_reruns_and_streaks_are_marked_together(session: Session) -> None:
+    """Phase 2 asks for this number. Repeat reads are not in it."""
+    for _ in range(2):
+        session.bash("git status")
+    for _ in range(3):
+        session.bash("python app.py", "KeyError: 'total'", failed=True)
+    for _ in range(2):
+        session.read("app.py")
+    session.end()
+    result = scanned(session.log)
+    # The prompts grow from 10,000 to 17,000 tokens. Each repeat adds 1,000 to the ones after it.
+    rerun, streak = 11_000 * 0.2 + 100 * 20, 14_000 * 0.2 + 100 * 20
+    carried = (1 + 1 + 2 + 2 + 2) * 1_000 * 0.2
+    assert result.reruns_and_streaks_cost == pytest.approx((rerun + streak + carried) / 1e6)
+    read = 16_000 * 0.2 + 100 * 20
+    carried = (1 + 1 + 2 + 3) * 1_000 * 0.2
+    assert result.all_repeats_cost == pytest.approx((rerun + streak + read + carried) / 1e6)
 
 
 def test_only_repeats_of_the_same_kind_make_a_reply_avoidable(session: Session) -> None:

@@ -250,6 +250,19 @@ def test_older_lines_build_the_context_and_the_history(tmp_path: Path) -> None:
     assert second.cost > 0
 
 
+def test_both_ends_of_the_period_count(tmp_path: Path) -> None:
+    """Four replies: a second too old, just inside at both ends, and written during the scan."""
+    log = MadeUpLog(tmp_path / "demo" / "s1.jsonl")
+    log.reply(1, output=1)
+    log.reply(2, output=10)
+    log.wait(24 * 60 - 1 / 60)
+    log.reply(3, output=100)
+    now = log.time
+    log.reply(4, output=1_000)
+    found = scan(log.path.parents[1], 1, now)
+    assert (found.replies, found.tokens["output"]) == (2, 110)
+
+
 def test_nothing_that_is_too_old_counts(tmp_path: Path) -> None:
     log = MadeUpLog(tmp_path / "demo" / "s1.jsonl")
     log.raw("broken")

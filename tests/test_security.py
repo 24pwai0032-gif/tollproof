@@ -196,8 +196,8 @@ def test_hostile_text_cannot_control_the_terminal(tmp_path: Path, word: str) -> 
     config = write_logs(tmp_path, word, HOSTILE_NAME)
     plain = set(string.ascii_letters + string.digits + string.punctuation + " \n")
     for options in OPTIONS[:-2]:  # the last two only show Typer's own frame
-        _, output = scan(config, *options)
-        assert output
+        code, output = scan(config, *options)
+        assert code == (1 if "6" in options else 0)
         assert set(output) <= plain
         for piece in ("VERDICT", "gnihtemos", "loud", "calc", "PATH", "script"):
             assert piece not in output

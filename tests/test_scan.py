@@ -2,8 +2,9 @@
 
 import json
 import re
+import time
 from collections.abc import Iterator
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -261,6 +262,23 @@ def test_both_ends_of_the_period_count(tmp_path: Path) -> None:
     log.reply(4, output=1_000)
     found = scan(log.path.parents[1], 1, now)
     assert (found.replies, found.tokens["output"]) == (2, 110)
+
+
+def test_the_period_ends_when_the_scan_starts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Reading takes seconds, and Claude Code can write another reply in that time."""
+    log = MadeUpLog(tmp_path / "demo" / "s1.jsonl")
+
+    def write_a_reply_first(projects: Path) -> list[Path]:
+        time.sleep(0.05)
+        log.time = datetime.now(UTC) - timedelta(seconds=1)  # the next line comes a second later
+        log.reply(1, text("Hello"), write=10_000)
+        return [log.path]
+
+    monkeypatch.setattr("tollgate_ai.scan.log_files", write_a_reply_first)
+    assert scan(tmp_path, 1).replies == 0
+    assert scan(tmp_path).replies == 1
 
 
 def test_nothing_that_is_too_old_counts(tmp_path: Path) -> None:

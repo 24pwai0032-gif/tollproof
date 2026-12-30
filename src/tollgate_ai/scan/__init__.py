@@ -66,6 +66,7 @@ def scan(projects: Path, days: int | None = None, now: datetime | None = None) -
     With `days`, only the last days before `now` count.
     """
     found = Scan(days)
+    now = now or datetime.now(UTC)  # before reading, because that takes a while
     logs: dict[str, Log] = {}
     for path in log_files(projects):
         try:
@@ -84,7 +85,6 @@ def scan(projects: Path, days: int | None = None, now: datetime | None = None) -
                 here = (event.time, name)
                 home[event.id] = min(home.get(event.id, here), here)
 
-    now = now or datetime.now(UTC)
     sessions = set()
     repeats: dict[tuple[str, str], LeakEvent] = {}
     for name, log in logs.items():

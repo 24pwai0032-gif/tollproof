@@ -2,16 +2,30 @@
 
 Tells you if a token saver really saves you money, tested on your own code.
 
-- **Could it?** `tollgate scan` will read your own Claude Code logs and show the most each kind of tool could save you. Free.
+- **Could it?** `tollgate scan` reads your own Claude Code logs. It shows where the money goes, the most each kind of tool could save you, and leaks you can fix today. Free.
 - **Does it?** `tollgate trial` will run the same tasks with and without a tool, then give a verdict with an honest range.
 
-**Status:** early. The project setup exists, and `tollgate scan` comes next. There is nothing to use yet.
+**Status:** early. `scan` works, but its numbers are still being checked against logs that were counted by hand. It is not published yet, and `trial` does not exist.
 
 Tollgate itself sends nothing anywhere. It has no telemetry and makes no network calls.
 
-## Work on it
+## Try the scan
 
-You need [uv](https://docs.astral.sh/uv/).
+You need [uv](https://docs.astral.sh/uv/). In this folder, run:
+
+```
+uv run python -m tollgate_ai scan
+```
+
+It only reads your logs. It saves nothing, and never shows prompts, code, commands or paths. These options help you look closer:
+
+- `--days 7` looks at another period than the last 30 days.
+- `--show 1` lists every time the first leak happened, with sizes and costs.
+- `--json` prints the numbers for other programs.
+
+All dollars are estimates at list prices. If you have a subscription, you do not pay them directly.
+
+## Work on it
 
 ```
 uv sync

@@ -1,6 +1,6 @@
 # How the parts fit together
 
-These diagrams follow `docs/PLAN.md`. So far only the `tollgate` command itself exists.
+These diagrams follow `docs/PLAN.md`. So far only `tollgate scan` exists, the first box below.
 
 ## The whole tool
 

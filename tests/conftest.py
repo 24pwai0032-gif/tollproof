@@ -20,7 +20,9 @@ def run(request: pytest.FixtureRequest) -> Run:
     These use `python -m tollproof` because Windows Smart App Control blocks the unsigned
     `tollproof.exe` launcher. CI runs the plain `tollproof` command as its own step.
     """
-    env = {name: value for name, value in os.environ.items() if name != "PYTHONIOENCODING"}
+    # typer adds color codes when one of the last three is set, as it is on GitHub.
+    not_ours = ("PYTHONIOENCODING", "GITHUB_ACTIONS", "FORCE_COLOR", "PY_COLORS")
+    env = {name: value for name, value in os.environ.items() if name not in not_ours}
     env["PYTHONDONTWRITEBYTECODE"] = "1"  # these files are from Python itself, not from Tollproof
     if request.param:
         env["PYTHONIOENCODING"] = request.param

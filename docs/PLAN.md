@@ -200,12 +200,13 @@ One agent run ($0.0025) and a number of free start-ups showed:
 **Built:** the name and the license, automatic tests that also cover macOS, a README for `scan` with its limits, and everything in `docs/SECURITY.md` section 6 that does not need an account. `tests/try_install.py` installs the package like a stranger does. With Smart App Control on, Windows blocks the `tollproof` launcher. `python -m tollproof` works with a Python from python.org. With one that uv downloaded it depends on the version: 3.14.7 worked, 3.11.16 was blocked. The README says what to do then. The full git history holds no secrets.
 
 **To publish, the user does this once:**
-1. Every commit holds the author's email address. Before the first push, decide to keep it, or replace it with GitHub's no-reply address.
+1. Every commit holds the author's email address. Before the first push, decide to keep it, or replace it with GitHub's no-reply address. On a copy, replacing it took 21 seconds and changed nothing else.
 2. Turn on two-factor login on GitHub and PyPI.
-3. Make a public repository called `tollproof` and push `main`. Then look at the tests there, because they have never run on Linux or macOS before.
-4. In its settings, turn on private vulnerability reporting, Dependabot alerts, and secret scanning with push protection. Make an environment called `pypi` that needs your approval.
-5. On PyPI, under "Publishing", add a pending publisher: project `tollproof`, your GitHub name, repository `tollproof`, workflow `release.yml`, environment `pypi`.
-6. Push the tag `v0.1.0` and approve the release.
+3. Make a private repository called `tollproof` and push `main`. Look at the tests there, because they have never run on Linux or macOS before, and fix what fails.
+4. When Astra's review is settled too, make the repository public. That cannot really be undone.
+5. In its settings, turn on private vulnerability reporting, Dependabot alerts, and secret scanning with push protection. Make an environment called `pypi` that needs your approval.
+6. On PyPI, under "Publishing", add a pending publisher: project `tollproof`, your GitHub name, repository `tollproof`, workflow `release.yml`, environment `pypi`.
+7. Push the tag `v0.1.0` and approve the release.
 
 **Then ask people:**
 - Send at least 5 people the message at the end of section 7. They can choose to send back the `--json` output. The message says what is in it.

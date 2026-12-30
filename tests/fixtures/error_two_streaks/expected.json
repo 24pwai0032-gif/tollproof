@@ -1,0 +1,59 @@
+{
+  "why": "The last nonempty line identifies the first three failures and a new error earns its own streak.",
+  "sessions": 1,
+  "replies": 7,
+  "replies_without_price": 0,
+  "tokens": {
+    "input": 0,
+    "output": 700,
+    "cache_read": 67500,
+    "cache_write_5m": 0,
+    "cache_write_1h": 13000
+  },
+  "skipped_lines": 0,
+  "cuts": 0,
+  "spend": {
+    "start": 0.092,
+    "messages": 0,
+    "notes": 0,
+    "command_output": 0.0204,
+    "file_reads": 0,
+    "other_tools": 0,
+    "thinking": 0,
+    "replies": 0.002,
+    "tool_calls": 0.0171
+  },
+  "ceilings": {
+    "command_output": 0.0204,
+    "all_tool_output": 0.0204,
+    "replies": 0.002,
+    "thinking": 0
+  },
+  "ceiling_can_be_too_low": false,
+  "leaks": {
+    "cold_restart": {
+      "cost": 0,
+      "where": {}
+    },
+    "rerun": {
+      "cost": 0,
+      "where": []
+    },
+    "error_streak": {
+      "cost": 0.0169,
+      "where": [
+        [
+          "toolu_3"
+        ],
+        [
+          "toolu_6"
+        ]
+      ]
+    },
+    "repeat_read": {
+      "cost": 0,
+      "where": []
+    }
+  },
+  "all_repeats_cost": 0.0169
+}

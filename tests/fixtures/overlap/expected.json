@@ -1,0 +1,59 @@
+{
+  "why": "The third failure also repeats a command and the combined cost counts each of the two avoidable replies once.",
+  "sessions": 1,
+  "replies": 4,
+  "replies_without_price": 0,
+  "tokens": {
+    "input": 0,
+    "output": 700,
+    "cache_read": 39200,
+    "cache_write_5m": 0,
+    "cache_write_1h": 19100
+  },
+  "skipped_lines": 0,
+  "cuts": 0,
+  "spend": {
+    "start": 0.086,
+    "messages": 0,
+    "notes": 0,
+    "command_output": 0.07134,
+    "file_reads": 0,
+    "other_tools": 0,
+    "thinking": 0,
+    "replies": 0.006,
+    "tool_calls": 0.0113
+  },
+  "ceilings": {
+    "command_output": 0.07134,
+    "all_tool_output": 0.07134,
+    "replies": 0.006,
+    "thinking": 0
+  },
+  "ceiling_can_be_too_low": false,
+  "leaks": {
+    "cold_restart": {
+      "cost": 0,
+      "where": {}
+    },
+    "rerun": {
+      "cost": 0.05784,
+      "where": [
+        "toolu_2",
+        "toolu_3"
+      ]
+    },
+    "error_streak": {
+      "cost": 0.02922,
+      "where": [
+        [
+          "toolu_3"
+        ]
+      ]
+    },
+    "repeat_read": {
+      "cost": 0,
+      "where": []
+    }
+  },
+  "all_repeats_cost": 0.05784
+}

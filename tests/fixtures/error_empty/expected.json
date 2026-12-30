@@ -1,0 +1,52 @@
+{
+  "why": "Failures with no content start fresh streaks and empty results leave unexplained growth in messages.",
+  "sessions": 1,
+  "replies": 4,
+  "replies_without_price": 0,
+  "tokens": {
+    "input": 0,
+    "output": 400,
+    "cache_read": 31500,
+    "cache_write_5m": 0,
+    "cache_write_1h": 11500
+  },
+  "skipped_lines": 0,
+  "cuts": 0,
+  "spend": {
+    "start": 0.086,
+    "messages": 0.00984,
+    "notes": 0,
+    "command_output": 0,
+    "file_reads": 0,
+    "other_tools": 0,
+    "thinking": 0,
+    "replies": 0.002,
+    "tool_calls": 0.00846
+  },
+  "ceilings": {
+    "command_output": 0,
+    "all_tool_output": 0,
+    "replies": 0.002,
+    "thinking": 0
+  },
+  "ceiling_can_be_too_low": false,
+  "leaks": {
+    "cold_restart": {
+      "cost": 0,
+      "where": {}
+    },
+    "rerun": {
+      "cost": 0,
+      "where": []
+    },
+    "error_streak": {
+      "cost": 0,
+      "where": []
+    },
+    "repeat_read": {
+      "cost": 0,
+      "where": []
+    }
+  },
+  "all_repeats_cost": 0
+}

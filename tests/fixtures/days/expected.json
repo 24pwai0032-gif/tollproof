@@ -1,0 +1,58 @@
+{
+  "why": "Both ends of the seven-day window count and the read one millisecond before it establishes the repeat at the lower bound.",
+  "sessions": 1,
+  "replies": 3,
+  "replies_without_price": 0,
+  "tokens": {
+    "input": 0,
+    "output": 300,
+    "cache_read": 20500,
+    "cache_write_5m": 0,
+    "cache_write_1h": 12500
+  },
+  "skipped_lines": 0,
+  "cuts": 0,
+  "spend": {
+    "start": 0.084,
+    "messages": 0,
+    "notes": 0,
+    "command_output": 0.0032,
+    "file_reads": 0.01288,
+    "other_tools": 0,
+    "thinking": 0,
+    "replies": 0.002,
+    "tool_calls": 0.00802
+  },
+  "ceilings": {
+    "command_output": 0.0032,
+    "all_tool_output": 0.01608,
+    "replies": 0.002,
+    "thinking": 0
+  },
+  "ceiling_can_be_too_low": false,
+  "leaks": {
+    "cold_restart": {
+      "cost": 0.0858,
+      "where": {
+        "msg_4": "after a break"
+      }
+    },
+    "rerun": {
+      "cost": 0,
+      "where": []
+    },
+    "error_streak": {
+      "cost": 0,
+      "where": []
+    },
+    "repeat_read": {
+      "cost": 0.0121,
+      "where": [
+        "toolu_2"
+      ]
+    }
+  },
+  "all_repeats_cost": 0.0121,
+  "days": 7,
+  "now": "2026-01-31T12:00:00.000Z"
+}

@@ -1,0 +1,55 @@
+{
+  "why": "Two repeated reads share one avoidable reply and their results divide the new tokens in a ratio of 29 to 10.",
+  "sessions": 1,
+  "replies": 3,
+  "replies_without_price": 0,
+  "tokens": {
+    "input": 0,
+    "output": 650,
+    "cache_read": 24100,
+    "cache_write_5m": 0,
+    "cache_write_1h": 18150
+  },
+  "skipped_lines": 0,
+  "cuts": 0,
+  "spend": {
+    "start": 0.084,
+    "messages": 0,
+    "notes": 0,
+    "command_output": 0,
+    "file_reads": 0.06318,
+    "other_tools": 0,
+    "thinking": 0,
+    "replies": 0.006,
+    "tool_calls": 0.00984
+  },
+  "ceilings": {
+    "command_output": 0,
+    "all_tool_output": 0.06318,
+    "replies": 0.006,
+    "thinking": 0
+  },
+  "ceiling_can_be_too_low": false,
+  "leaks": {
+    "cold_restart": {
+      "cost": 0,
+      "where": {}
+    },
+    "rerun": {
+      "cost": 0,
+      "where": []
+    },
+    "error_streak": {
+      "cost": 0,
+      "where": []
+    },
+    "repeat_read": {
+      "cost": 0.03822,
+      "where": [
+        "toolu_3",
+        "toolu_4"
+      ]
+    }
+  },
+  "all_repeats_cost": 0.03822
+}

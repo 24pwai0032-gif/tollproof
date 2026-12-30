@@ -1,0 +1,52 @@
+{
+  "why": "A result without a recorded call goes to other tools and its reference block weighs as much as its compact JSON.",
+  "sessions": 1,
+  "replies": 3,
+  "replies_without_price": 0,
+  "tokens": {
+    "input": 0,
+    "output": 300,
+    "cache_read": 20500,
+    "cache_write_5m": 0,
+    "cache_write_1h": 11000
+  },
+  "skipped_lines": 0,
+  "cuts": 0,
+  "spend": {
+    "start": 0.084,
+    "messages": 0.000780952380952381,
+    "notes": 0,
+    "command_output": 0.0032,
+    "file_reads": 0,
+    "other_tools": 0.002499047619047619,
+    "thinking": 0,
+    "replies": 0.00482,
+    "tool_calls": 0.0028
+  },
+  "ceilings": {
+    "command_output": 0.0032,
+    "all_tool_output": 0.005699047619047619,
+    "replies": 0.00482,
+    "thinking": 0
+  },
+  "ceiling_can_be_too_low": false,
+  "leaks": {
+    "cold_restart": {
+      "cost": 0,
+      "where": {}
+    },
+    "rerun": {
+      "cost": 0,
+      "where": []
+    },
+    "error_streak": {
+      "cost": 0,
+      "where": []
+    },
+    "repeat_read": {
+      "cost": 0,
+      "where": []
+    }
+  },
+  "all_repeats_cost": 0
+}

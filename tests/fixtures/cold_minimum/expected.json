@@ -1,0 +1,54 @@
+{
+  "why": "The second reply misses 999 tokens and the third misses exactly 1,000 of 5,000.",
+  "sessions": 1,
+  "replies": 3,
+  "replies_without_price": 0,
+  "tokens": {
+    "input": 0,
+    "output": 300,
+    "cache_read": 7501,
+    "cache_write_5m": 0,
+    "cache_write_1h": 7499
+  },
+  "skipped_lines": 0,
+  "cuts": 0,
+  "spend": {
+    "start": 0.0494922,
+    "messages": 0,
+    "notes": 0,
+    "command_output": 0.0064,
+    "file_reads": 0.0032,
+    "other_tools": 0,
+    "thinking": 0,
+    "replies": 0.002,
+    "tool_calls": 0.0064
+  },
+  "ceilings": {
+    "command_output": 0.0064,
+    "all_tool_output": 0.0096,
+    "replies": 0.002,
+    "thinking": 0
+  },
+  "ceiling_can_be_too_low": false,
+  "leaks": {
+    "cold_restart": {
+      "cost": 0.0078,
+      "where": {
+        "msg_3": "other reason"
+      }
+    },
+    "rerun": {
+      "cost": 0,
+      "where": []
+    },
+    "error_streak": {
+      "cost": 0,
+      "where": []
+    },
+    "repeat_read": {
+      "cost": 0,
+      "where": []
+    }
+  },
+  "all_repeats_cost": 0
+}

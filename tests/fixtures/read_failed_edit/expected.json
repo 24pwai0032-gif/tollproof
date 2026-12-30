@@ -1,0 +1,54 @@
+{
+  "why": "Even a failed edit clears the previous read while two identical failures to read a missing file do repeat.",
+  "sessions": 1,
+  "replies": 6,
+  "replies_without_price": 0,
+  "tokens": {
+    "input": 0,
+    "output": 600,
+    "cache_read": 55000,
+    "cache_write_5m": 0,
+    "cache_write_1h": 12500
+  },
+  "skipped_lines": 0,
+  "cuts": 0,
+  "spend": {
+    "start": 0.09,
+    "messages": 0,
+    "notes": 0,
+    "command_output": 0,
+    "file_reads": 0.01336,
+    "other_tools": 0.00344,
+    "thinking": 0,
+    "replies": 0.002,
+    "tool_calls": 0.0142
+  },
+  "ceilings": {
+    "command_output": 0,
+    "all_tool_output": 0.0168,
+    "replies": 0.002,
+    "thinking": 0
+  },
+  "ceiling_can_be_too_low": false,
+  "leaks": {
+    "cold_restart": {
+      "cost": 0,
+      "where": {}
+    },
+    "rerun": {
+      "cost": 0,
+      "where": []
+    },
+    "error_streak": {
+      "cost": 0,
+      "where": []
+    },
+    "repeat_read": {
+      "cost": 0.0084,
+      "where": [
+        "toolu_5"
+      ]
+    }
+  },
+  "all_repeats_cost": 0.0084
+}

@@ -1,4 +1,4 @@
-"""What `tollgate scan` prints.
+"""What `tollproof scan` prints.
 
 Logs are private, and they can be hostile too. So nothing here shows a text, path, command or ID
 from a log. The only words that can come from one are the names of Claude Code's own tools, and
@@ -13,8 +13,8 @@ from datetime import datetime
 from importlib.metadata import version
 from typing import Any
 
-from tollgate_ai.scan import LeakEvent, Scan
-from tollgate_ai.scan.leaks import AFTER_A_BREAK
+from tollproof.scan import LeakEvent, Scan
+from tollproof.scan.leaks import AFTER_A_BREAK
 
 USUAL_DAYS = 30
 MOST_ROWS = 20
@@ -82,7 +82,7 @@ def report(found: Scan) -> str:
     spend, total = found.spend, found.total
     whole = _money(total, found.replies_without_price > 0)
     lines = [
-        f"Tollgate scan   {_period(found)}   {_count(found.sessions, 'session')}   "
+        f"Tollproof scan   {_period(found)}   {_count(found.sessions, 'session')}   "
         "nothing saved or sent",
         "All numbers are estimated, at list prices. Some model calls never reach the",
         "logs, so the real total is probably higher.",
@@ -143,7 +143,7 @@ def report(found: Scan) -> str:
         days = "" if found.days == USUAL_DAYS else f" --days {found.days}"
         lines += [
             "",
-            f"Details:  tollgate scan{days} --show 1   times and costs, never any text",
+            f"Details:  tollproof scan{days} --show 1   times and costs, never any text",
         ]
     if missing := notes(found):
         lines += [""]
@@ -167,7 +167,7 @@ def notes(found: Scan) -> list[str]:
         missing.append(f"Not in the dollars: earlier attempts of {replies}.")
     if found.skipped_lines:
         lines = _count(found.skipped_lines, "line")
-        missing.append(f"Skipped: {lines}, broken or of a kind that Tollgate does not know.")
+        missing.append(f"Skipped: {lines}, broken or of a kind that Tollproof does not know.")
     if found.unreadable_files:
         files = _count(found.unreadable_files, "log file")
         missing.append(f"Skipped: {files} that would not open.")
@@ -204,7 +204,7 @@ def leak_details(found: Scan, number: int) -> str:
 def as_json(found: Scan, number: int | None = None) -> str:
     """The same numbers for programs, and for people who want to share them."""
     result: dict[str, Any] = {
-        "tollgate": version("tollgate-ai"),
+        "tollproof": version("tollproof"),
         "label": "estimated",
         "days": found.days,
         "since": _utc(found.since),

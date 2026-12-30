@@ -4,11 +4,11 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from tollgate_ai.logs.prices import has_long_prompt
-from tollgate_ai.logs.reader import Log, Reply, Result, log_files, read_log
-from tollgate_ai.scan.ceiling import ceilings
-from tollgate_ai.scan.leaks import Cost, cost_of_repeats, find_repeats, find_restarts
-from tollgate_ai.scan.split import PARTS, Bill, split
+from tollproof.logs.prices import has_long_prompt
+from tollproof.logs.reader import Log, Reply, Result, log_files, read_log
+from tollproof.scan.ceiling import ceilings
+from tollproof.scan.leaks import Cost, cost_of_repeats, find_repeats, find_restarts
+from tollproof.scan.split import PARTS, Bill, split
 
 LEAKS = ("cold_restart", "rerun", "error_streak", "repeat_read")
 

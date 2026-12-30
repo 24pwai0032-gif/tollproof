@@ -1,14 +1,14 @@
 [project]
-name = "tollgate-ai"
+name = "tollproof"
 version = "0.0.1"
 description = "Tells you if a token saver really saves you money, tested on your own code."
 readme = "README.md"
 requires-python = ">=3.11"
-# Typer 0.29 and later install pydantic, a compiled package Tollgate does not need.
+# Typer 0.29 and later install pydantic, a compiled package Tollproof does not need.
 dependencies = ["typer>=0.15,<0.29"]
 
 [project.scripts]
-tollgate = "tollgate_ai.cli:app"
+tollproof = "tollproof.cli:app"
 
 [dependency-groups]
 dev = ["pytest>=8.3", "ruff>=0.9"]
@@ -18,7 +18,7 @@ requires = ["hatchling>=1.26"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/tollgate_ai"]
+packages = ["src/tollproof"]
 
 [tool.uv]
 # Ignore packages released after this date. Windows Smart App Control blocks
@@ -42,22 +42,22 @@ select = ["E", "F", "W", "I", "UP", "B", "PTH", "S", "TID251"]
 "tests/**" = ["S101", "S311", "S603"]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
-"aiohttp".msg = "Tollgate makes no network calls."
-"asyncio.open_connection".msg = "Tollgate makes no network calls."
-"asyncio.start_server".msg = "Tollgate makes no network calls."
-"ftplib".msg = "Tollgate makes no network calls."
-"http.client".msg = "Tollgate makes no network calls."
-"http.server".msg = "Tollgate makes no network calls."
-"httpx".msg = "Tollgate makes no network calls."
-"imaplib".msg = "Tollgate makes no network calls."
-"poplib".msg = "Tollgate makes no network calls."
-"requests".msg = "Tollgate makes no network calls."
-"smtplib".msg = "Tollgate makes no network calls."
-"socket".msg = "Tollgate makes no network calls."
-"socketserver".msg = "Tollgate makes no network calls."
-"urllib.request".msg = "Tollgate makes no network calls."
-"urllib3".msg = "Tollgate makes no network calls."
-"webbrowser".msg = "Tollgate makes no network calls."
-"xmlrpc".msg = "Tollgate makes no network calls."
+"aiohttp".msg = "Tollproof makes no network calls."
+"asyncio.open_connection".msg = "Tollproof makes no network calls."
+"asyncio.start_server".msg = "Tollproof makes no network calls."
+"ftplib".msg = "Tollproof makes no network calls."
+"http.client".msg = "Tollproof makes no network calls."
+"http.server".msg = "Tollproof makes no network calls."
+"httpx".msg = "Tollproof makes no network calls."
+"imaplib".msg = "Tollproof makes no network calls."
+"poplib".msg = "Tollproof makes no network calls."
+"requests".msg = "Tollproof makes no network calls."
+"smtplib".msg = "Tollproof makes no network calls."
+"socket".msg = "Tollproof makes no network calls."
+"socketserver".msg = "Tollproof makes no network calls."
+"urllib.request".msg = "Tollproof makes no network calls."
+"urllib3".msg = "Tollproof makes no network calls."
+"webbrowser".msg = "Tollproof makes no network calls."
+"xmlrpc".msg = "Tollproof makes no network calls."
 "pickle".msg = "Unsafe to load. Use JSON, or TOML for config files."
 "yaml".msg = "Unsafe to load. Use JSON, or TOML for config files."

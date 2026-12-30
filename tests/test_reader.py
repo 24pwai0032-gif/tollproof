@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 from logs import MadeUpLog, call, text
 
-from tollgate_ai.logs.reader import Compaction, Message, Note, OutsideEdit, Reply, Result, read_log
+from tollproof.logs.reader import Compaction, Message, Note, OutsideEdit, Reply, Result, read_log
 
 
 @pytest.fixture

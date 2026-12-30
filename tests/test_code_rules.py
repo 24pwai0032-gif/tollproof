@@ -16,7 +16,7 @@ ROOT = Path(__file__).parents[1]
 def lint(code: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [sys.executable, "-m", "ruff", "check", "--output-format=concise"]
-        + ["--stdin-filename", "src/tollgate_ai/example.py", "-"],
+        + ["--stdin-filename", "src/tollproof/example.py", "-"],
         input=code,
         cwd=ROOT,
         capture_output=True,

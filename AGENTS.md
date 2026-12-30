@@ -9,5 +9,5 @@ Committing may need the user's approval, because the sandbox protects `.git`. As
 Your numbers are an independent check. Work them out from the documents, never from Claude Code's code or output.
 So do not open `tests/reference.py`, `tests/power.py`, `tests/test_examples.py` or `tests/test_power.py`. You may run them. `docs/examples.toml` and `docs/log-shapes.jsonl` are for you too.
 Never run `claude`. It spends the user's model usage.
-Windows blocks `tollgate.exe` and `pytest.exe` on the main laptop. Use `uv run python -m tollgate_ai` and `uv run python -m pytest`.
+Windows blocks `tollproof.exe` and `pytest.exe` on the main laptop. Use `uv run python -m tollproof` and `uv run python -m pytest`.
 Stop when your task is done.

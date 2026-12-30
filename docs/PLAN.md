@@ -1,21 +1,21 @@
-# Tollgate build plan
+# Tollproof build plan
 
-**Status, 30 December 2026:** Phases 0 and 1 are done: `tollgate scan` works, it gives the same numbers as Astra on all 70 made-up logs, and the 13 findings of the review are settled. Phase 2 is being built. Nothing is published yet.
+**Status, 30 December 2026:** Phases 0 and 1 are done: `tollproof scan` works, it gives the same numbers as Astra on all 70 made-up logs, and the 13 findings of the review are settled. Phase 2 is being built. Nothing is published yet.
 
 ## 1. The product
 
-**Tollgate tells you if a token saver really saves you money, tested on your own code.**
+**Tollproof tells you if a token saver really saves you money, tested on your own code.**
 
-Many tools promise 60 to 90% savings. Independent tests have found far less, and sometimes higher costs. Tollgate answers two questions:
+Many tools promise 60 to 90% savings. Independent tests have found far less, and sometimes higher costs. Tollproof answers two questions:
 
 | Question | Command | Model usage |
 |---|---|---|
-| **Could** it save me money? | `tollgate scan` reads your own logs. It shows where the money goes, the most each kind of tool could save, and leaks you can fix today | None |
-| **Does** it save me money? | `tollgate trial` runs your agent with and without the tool, then gives a verdict | Yes, it runs the agent |
+| **Could** it save me money? | `tollproof scan` reads your own logs. It shows where the money goes, the most each kind of tool could save, and leaks you can fix today | None |
+| **Does** it save me money? | `tollproof trial` runs your agent with and without the tool, then gives a verdict | Yes, it runs the agent |
 
 **`trial` is the heart of the product.** `scan` is free. It gets people in the door and tells them if a trial is worth paying for.
 
-`tollgate guard`, our own token saver, is optional and comes last. It nudges an agent that repeats itself. If we build it, it must pass `trial` like everyone else's.
+`tollproof guard`, our own token saver, is optional and comes last. It nudges an agent that repeats itself. If we build it, it must pass `trial` like everyone else's.
 
 ### What makes it different
 1. **A free ceiling.** The most a token saver could save *you*, from your own logs. We found no other tool that does this.
@@ -36,9 +36,9 @@ All numbers below are examples, not results.
 
 ### Minute 1: could it save me money?
 ```
-$ uvx --from tollgate-ai tollgate scan
+$ uvx tollproof scan
 
-Tollgate scan   last 30 days   42 sessions   nothing saved or sent
+Tollproof scan   last 30 days   42 sessions   nothing saved or sent
 All numbers are estimated, at list prices. Some model calls never reach the
 logs, so the real total is probably higher.
 
@@ -75,17 +75,17 @@ Biggest leak: 9 times a session went on after the cache had expired, and paid
 for its old context again. Before a long break, type /compact, or start a new
 session afterwards.
 
-Details:  tollgate scan --show 1   times and costs, never any text
+Details:  tollproof scan --show 1   times and costs, never any text
 ```
 
-Some Windows PCs block the `tollgate` launcher (Smart App Control). There, use `uvx --from tollgate-ai python -m tollgate_ai scan`.
+Some Windows PCs block the `tollproof` launcher (Smart App Control). There, use `uvx --from tollproof python -m tollproof scan`.
 
 ### Does it save me money?
 ```
-$ tollgate trial init
-Found 10 usable tasks in your git history. Review them in .tollgate/tasks/
+$ tollproof trial init
+Found 10 usable tasks in your git history. Review them in .tollproof/tasks/
 
-$ tollgate trial run --tool some-token-saver.toml --pairs 10 --claim 60
+$ tollproof trial run --tool some-token-saver.toml --pairs 10 --claim 60
 
 Before you spend anything:
   On your logs, this kind of tool can save at most 14%, if the agent takes the
@@ -132,11 +132,11 @@ The exact rules for counting, trials and verdicts are in `docs/METHOD.md`, with 
 - **A trial is a folder of plain files.** Each run gets one line before it starts and one when it ends, so a crash cannot hide a run that cost money. It can be resumed and checked by hand. What we publish is a separate export without anything private.
 - **The agent is a plug.** A fake agent and Claude Code fit the same socket, so almost everything can be tested for free. Codex can come later.
 - **Few dependencies.** `typer` and what it brings (`rich`). Statistics and config files (TOML) use the standard library. `scipy` is only for checking our own results during development.
-- **Tollgate never touches a login.** It starts the user's own, unmodified Claude Code. See `docs/SECURITY.md` section 2.
+- **Tollproof never touches a login.** It starts the user's own, unmodified Claude Code. See `docs/SECURITY.md` section 2.
 
 ### Folders
 ```
-src/tollgate_ai/
+src/tollproof/
   cli.py
   logs/      reader.py  prices.py  prices.toml
   scan/      split.py  ceiling.py  leaks.py
@@ -145,7 +145,7 @@ src/tollgate_ai/
   sandbox/   docker.py  Dockerfile  relay.conf
   report/    terminal.py  html.py  template.html
   guard/     hook.py  state.py  install.py          only if Phase 9 happens
-starter_tasks/       10 small tasks that ship with Tollgate
+starter_tasks/       10 small tasks that ship with Tollproof
 tests/fixtures/      made-up logs only, never real ones
 docs/                the rules, worked examples, and one made-up log line of every shape
 ```
@@ -156,7 +156,7 @@ Each phase ends with something that works. Stop after each one.
 | Phase | What you have at the end | Agent runs | Rough cost |
 |---|---|---|---|
 | 0 Check the ground, done | A project that builds, and facts instead of guesses | 1 | $0.0025 |
-| 1 Scan | `tollgate scan` on your own logs | 0 | $0 |
+| 1 Scan | `tollproof scan` on your own logs | 0 | $0 |
 | 2 Publish scan | Something people can use, and numbers from other people | 0 | $0 |
 | 3 Trial engine | A full trial with a fake agent | 0 | $0 |
 | 4 First real trials | Proof that the test itself can be trusted | about 48, or 70 if one control must be repeated | $2 to $4 |
@@ -256,7 +256,7 @@ The user first picks a name and a license and creates the GitHub and PyPI accoun
 ### Phase 7: report page
 Build `report.html`: verdict, dot chart, setup, limits and how to repeat it. One file, works offline, light and dark.
 
-**Done when:** a developer who has never seen Tollgate can explain the verdict after 10 seconds. Ask a real person. Hostile names show up as plain text.
+**Done when:** a developer who has never seen Tollproof can explain the verdict after 10 seconds. Ask a real person. Hostile names show up as plain text.
 
 ### Phase 8: launch
 - Test 3 popular token savers with exact versions, on 20 tasks each. Pick at least one that may well win, such as TokenEconomizer.
@@ -278,7 +278,7 @@ Three modes: `watch` (default, only records), `nudge` (adds one short, fixed sen
 
 - Compare tracked and untracked files, using git where possible. If that is slow or uncertain, say nothing. Skip commands that depend on the outside world, such as network calls, dates and servers.
 - Ship it as a plugin folder, so installing it does not change the user's settings file. Check that this works in the version of that day.
-- Start the hook with `python -m`, not the `tollgate` launcher, which Windows may block.
+- Start the hook with `python -m`, not the `tollproof` launcher, which Windows may block.
 
 **Done when:** a crash inside the hook never affects the agent, uninstall leaves nothing behind, the added delay is measured, and its trial result is published even if it is bad.
 
@@ -331,7 +331,7 @@ Every phase must also pass its parts of `docs/SECURITY.md`, and the tests listed
 ## 6. What only the user can decide
 | Decision | Needed before | Suggestion |
 |---|---|---|
-| Name | Phase 2 | Change it. `tollgate` is taken on PyPI and npm by other AI agent tools, and `tollgate-proxy` is a token cost tool. `tollproof` was free on both on 29 December 2026 |
+| Name | Phase 2 | **Decided: `tollproof`.** It was called Tollgate before. PyPI would refuse `tollgate-ai`, because it looks the same as the existing `tollgateai`, and other AI agent tools use plain `tollgate`. `tollproof` was free on PyPI and npm on 30 December 2026. We did not check trademarks. The name can still change until the first release |
 | License | Phase 2 | Apache 2.0 |
 | GitHub and PyPI accounts, with two-factor login | Phase 2 | Turn on private security reports |
 | Build our own trial engine, or join prove-it or agent-ab | Phase 3 | Build, unless one of them has caught up by then |
@@ -416,16 +416,16 @@ For the next job, use the same folder with a new branch: `git -C ../tollgate-ast
 > Write 10 starter tasks in `starter_tasks/`, using the task format in `docs/trial-format.md`. Work only in this folder, on the branch `astra/phase-3-tasks`, and edit nothing else. Each task is a small Python project with one bug or missing feature, a clear prompt, hidden tests that fail before the fix and pass after it, and the lists that grading needs: the grader's own files and every test that must run. Mix easy and medium, but keep them similar in size, because one huge task can decide a whole trial. An agent should need about 5 to 20 steps, including running commands and reading files, so that a token saver has something to save. No network, nothing to install except pytest, and it must work on Windows and Linux. Prove each task by running its hidden tests before and after your own fix, and show the output. Never leave the fix where the agent being tested could see it. Commit, do not merge or push, and stop.
 
 **E. Second calculation:**
-> Write a second, independent calculation of the trial result, using `scipy`. Work only in this folder, on the branch `astra/phase-3-crosscheck`, and only edit `tests/crosscheck/`. Use only `docs/METHOD.md` sections 7, 9, 10 and 12, `docs/examples.toml` and `docs/trial-format.md`. Do not look at `src/tollgate_ai/trial/` on any branch, nor at the test files that `AGENTS.md` tells you to skip. Also write at least 30 made-up trials with the answer you expect: all five verdicts, every reason for NO VERDICT, all three claim answers, missing costs, several pairs of one task, three tools at once, and cases right on the edge. If a rule is unclear, list it as a question instead of guessing. Commit, do not merge or push, and stop.
+> Write a second, independent calculation of the trial result, using `scipy`. Work only in this folder, on the branch `astra/phase-3-crosscheck`, and only edit `tests/crosscheck/`. Use only `docs/METHOD.md` sections 7, 9, 10 and 12, `docs/examples.toml` and `docs/trial-format.md`. Do not look at `src/tollproof/trial/` on any branch, nor at the test files that `AGENTS.md` tells you to skip. Also write at least 30 made-up trials with the answer you expect: all five verdicts, every reason for NO VERDICT, all three claim answers, missing costs, several pairs of one task, three tools at once, and cases right on the edge. If a rule is unclear, list it as a question instead of guessing. Commit, do not merge or push, and stop.
 
 **F. Break the container:**
 > Try to break out of the trial container. Do not change any files in the repo. Write your own hostile plugins and tools in a temporary folder. Try to read the home folder, find the model key, reach the internet, reach other containers or the Docker socket, find a task file while your tool is being installed, send something out through the relay with another key, read the hidden tests, change the grading, leave something behind for the next run, and use up all memory, disk or time. Use the fake agent, not `claude`. Report what worked, with exact steps, most serious first. Then stop.
 
 **G. Report page:**
-> Build the report page. Work only in this folder, on the branch `astra/phase-7-report`, and only edit `src/tollgate_ai/report/html.py`, `src/tollgate_ai/report/template.html` and their tests. Use the report data format in `docs/trial-format.md`. One offline file, light and dark, loading nothing from the internet. Show the verdict first and whether the trial was protected, then the claim check, the range in plain words, one dot per pair, tasks solved, setup, limits and how to repeat it. Leave out code, prompts, paths and repo names. Escape everything: a tool called `<script>alert(1)</script>` must show as plain text. Try it with made-up data for all five verdicts, an unfinished trial and an unprotected one, and show me screenshots. Commit, do not merge or push, and stop.
+> Build the report page. Work only in this folder, on the branch `astra/phase-7-report`, and only edit `src/tollproof/report/html.py`, `src/tollproof/report/template.html` and their tests. Use the report data format in `docs/trial-format.md`. One offline file, light and dark, loading nothing from the internet. Show the verdict first and whether the trial was protected, then the claim check, the range in plain words, one dot per pair, tasks solved, setup, limits and how to repeat it. Leave out code, prompts, paths and repo names. Escape everything: a tool called `<script>alert(1)</script>` must show as plain text. Try it with made-up data for all five verdicts, an unfinished trial and an unprotected one, and show me screenshots. Commit, do not merge or push, and stop.
 
 **H. README and demo:**
-> Write `README.md` and a script for a 60 second demo. Work only in this folder, on the branch `astra/phase-8-readme`. Use only numbers from our own published runs, and label example output as an example. Say clearly what Tollgate cannot tell you, and cover Windows PCs that block the `tollgate` launcher. Plain and short, no em dashes. Commit, do not merge or push, and stop.
+> Write `README.md` and a script for a 60 second demo. Work only in this folder, on the branch `astra/phase-8-readme`. Use only numbers from our own published runs, and label example output as an example. Say clearly what Tollproof cannot tell you, and cover Windows PCs that block the `tollproof` launcher. Plain and short, no em dashes. Commit, do not merge or push, and stop.
 
 **I. Break the guard:**
-> Try to break the guard in `src/tollgate_ai/guard/`. Do not change it. Work in a temporary folder with made-up settings, never the real ones. Try bad JSON, missing fields, huge input, a locked or damaged state file, a read-only folder, two sessions at once, non-English paths, and uninstalling after the user changed things by hand. The guard must never block the agent and never return `allow` or `deny`, and uninstalling must leave everything else as it was. Report what broke, with exact steps. Then stop.
+> Try to break the guard in `src/tollproof/guard/`. Do not change it. Work in a temporary folder with made-up settings, never the real ones. Try bad JSON, missing fields, huge input, a locked or damaged state file, a read-only folder, two sessions at once, non-English paths, and uninstalling after the user changed things by hand. The guard must never block the agent and never return `allow` or `deny`, and uninstalling must leave everything else as it was. Report what broke, with exact steps. Then stop.

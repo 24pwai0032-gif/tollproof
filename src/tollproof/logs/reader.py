@@ -20,7 +20,7 @@ FILE_FIELDS = {
     "NotebookEdit": "notebook_path",
 }
 
-# Lines that Tollgate knows and does not need. Any other type counts as skipped.
+# Lines that Tollproof knows and does not need. Any other type counts as skipped.
 IGNORED = frozenset(
     "agent-name ai-title api-request api-request-blob api-request-route api-request-shape "
     "atis-latch call-started cost-state custom-title data-flow-records derived-from "

@@ -1,4 +1,4 @@
-# Tollgate research notes
+# Tollproof research notes
 
 Last checked 29 and 30 December 2026. These are the reasons behind `docs/PLAN.md` and `docs/METHOD.md`.
 
@@ -103,7 +103,7 @@ A cost verdict on your own code is no longer unique, because prove-it has one. S
 
 Claude Code used to answer repeat reads with a short "file unchanged" note. Version 2.1.317 [removed it](https://dev.to/gabrielanhaia/claude-code-told-the-model-file-unchanged-to-save-tokens-21317-removed-the-stub-ikm). No official reason was given, but users had reported wrong notes after outside edits, branch switches, rewinds and compaction.
 
-A safe check must prove that the file has not changed and that the model can still see the earlier result. The second is hard to know from outside. So Tollgate only counts repeat reads and never blocks them.
+A safe check must prove that the file has not changed and that the model can still see the earlier result. The second is hard to know from outside. So Tollproof only counts repeat reads and never blocks them.
 
 ## 7. Why repeated errors are not proof of failure
 
@@ -139,7 +139,7 @@ From the [hooks](https://code.claude.com/docs/en/hooks), [headless](https://code
 - [Spending limits](https://platform.claude.com/docs/en/manage-claude/workspaces) are monthly and belong to a workspace, not to a key. On the default workspace they might miss some usage. A [key](https://platform.claude.com/docs/en/manage-claude/api-keys) can belong to one workspace and can expire.
 
 **Logins**
-- [Anthropic's rules](https://code.claude.com/docs/en/legal-and-compliance) do not let other tools offer a Claude login, or collect, store or pass on login tokens. Tollgate only starts the user's own, unmodified Claude Code.
+- [Anthropic's rules](https://code.claude.com/docs/en/legal-and-compliance) do not let other tools offer a Claude login, or collect, store or pass on login tokens. Tollproof only starts the user's own, unmodified Claude Code.
 
 ## 9. Public data for checking our rules
 

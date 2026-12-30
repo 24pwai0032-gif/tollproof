@@ -1,10 +1,10 @@
-# Tollgate security rules
+# Tollproof security rules
 
-Tollgate reads private logs and runs other people's code. No tool is 100% safe, so we say clearly what is protected and what is not.
+Tollproof reads private logs and runs other people's code. No tool is 100% safe, so we say clearly what is protected and what is not.
 
 ## 1. Private data
 Risk: logs can hold code, prompts, passwords and keys.
-- Read-only access to the logs. No network calls and no telemetry from Tollgate itself.
+- Read-only access to the logs. No network calls and no telemetry from Tollproof itself.
 - `scan` saves nothing. It reads the logs again each time. Python itself can keep compiled copies of our code (`.pyc` files) next to that code. Nothing from a log is in them, and `python -B` turns them off.
 - **No option shows or saves text from a log:** no prompts, commands, file contents, paths or repo names. That includes `scan --show`, `--json` and error messages. They show times, counts, sizes, tool names, model names and costs. A tool can have a private name, so only the tools that come with Claude Code are named. No switch turns this off.
 - If anything worked out from a command or an error must be stored, as the guard needs, use a keyed hash with a random key made on the user's machine. Plain hashes of short commands can be guessed. Limit those files to the current user where the system allows it.
@@ -39,9 +39,9 @@ If a tool cannot work under these rules, we cannot test it in this mode, and we 
 - Bring the two together only when the internet is gone.
 
 **Logins and keys**
-- Tollgate never reads, copies, stores or passes on a Claude login. It starts the user's own, unmodified Claude Code. If a separate login is needed, the user signs in through Claude Code itself.
+- Tollproof never reads, copies, stores or passes on a Claude login. It starts the user's own, unmodified Claude Code. If a separate login is needed, the user signs in through Claude Code itself.
 - Other people's tools are tested with separate API keys. Never the main key, and never a subscription login. Each side has its own key, in its own workspace, with a low monthly limit and an expiry date. Limits exist per workspace, not per key. Do not use the default workspace, because a limit there may miss some usage.
-- The key never enters the container. A small relay outside it adds the key. The relay is a standard proxy with a config file, not Tollgate code.
+- The key never enters the container. A small relay outside it adds the key. The relay is a standard proxy with a config file, not Tollproof code.
 - **The relay only passes on the calls Claude Code needs to talk to the model.** It removes any key or login that a request already has, and puts in ours. Otherwise a tool could send your code to its own account at the same provider.
 - Tell Docker the name of the variable that holds the key, for the relay only. Never put the key itself in a command line, a file or a log.
 
@@ -64,7 +64,7 @@ If a tool cannot work under these rules, we cannot test it in this mode, and we 
 ## 3. Hostile text
 Risk: logs, commit messages, file names, tool files and plugin names can contain tricks.
 - Treat them all as data, never as instructions.
-- Tollgate never sends logs to a model.
+- Tollproof never sends logs to a model.
 - The user reviews every task prompt made from a commit message.
 - Show every install command from a tool file and ask before running it.
 - Guard notes use fixed sentences. Never put log or error text in them.
@@ -81,7 +81,7 @@ Risk: it runs on the agent's tool calls.
 - No `shell=True`. Pass commands as lists.
 - Never `pickle` or YAML. Config files are TOML, read with `tomllib`. The linter refuses both, and every network module we know of. It only sees names in the code, so a test must also run `scan` with the network switched off.
 - Block path escapes, symlinks and Windows junctions that lead outside the work folder, or for `scan` outside the log folder.
-- Turn off git hooks when Tollgate runs git on a user's repo.
+- Turn off git hooks when Tollproof runs git on a user's repo.
 
 ## 6. Shipping it
 - Few dependencies, a lock file, and dependency and secret scanning in CI.

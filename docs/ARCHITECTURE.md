@@ -1,12 +1,12 @@
 # How the parts fit together
 
-These diagrams follow `docs/PLAN.md`. So far only `tollgate scan` exists, the first box below.
+These diagrams follow `docs/PLAN.md`. So far only `tollproof scan` exists, the first box below.
 
 ## The whole tool
 
 ```mermaid
 flowchart LR
-    subgraph scan["tollgate scan: could it save me money?"]
+    subgraph scan["tollproof scan: could it save me money?"]
         logs[("Claude Code logs<br/>read only")] --> reader["logs/<br/>reader and prices"]
         reader --> split["scan/<br/>split the spend"]
         split --> ceiling["scan/<br/>the most a tool could save"]
@@ -14,7 +14,7 @@ flowchart LR
         ceiling --> terminal["report/<br/>terminal, nothing saved"]
         leaks --> terminal
     end
-    subgraph trial["tollgate trial: does it save me money?"]
+    subgraph trial["tollproof trial: does it save me money?"]
         starter[("starter_tasks/")] --> tasks["trial/<br/>tasks with hidden tests"]
         repo[("Your git history")] --> tasks
         tasks --> plain["Plain agent"]
@@ -24,7 +24,7 @@ flowchart LR
         stats --> report["report/<br/>verdict and report.html"]
     end
     ceiling -. "is a trial worth paying for?" .-> trial
-    guard["tollgate guard, optional"] -. "is tested like any other tool" .-> tested
+    guard["tollproof guard, optional"] -. "is tested like any other tool" .-> tested
 ```
 
 The agent is a plug. A fake agent and Claude Code fit the same place, so tests cost nothing.
@@ -34,7 +34,7 @@ The agent is a plug. A fake agent and Claude Code fit the same place, so tests c
 ```mermaid
 sequenceDiagram
     actor User
-    participant T as Tollgate
+    participant T as Tollproof
     participant W as Work folder
     participant A as Agent
     participant G as Fresh copy for grading

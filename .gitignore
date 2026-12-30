@@ -5,7 +5,7 @@ __pycache__/
 dist/
 
 # Trial workspaces and local results
-.tollgate/
+.tollproof/
 *.db
 
 # Real agent logs hold private data. Only made-up ones may be committed.

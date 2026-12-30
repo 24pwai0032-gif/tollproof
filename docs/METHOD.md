@@ -1,4 +1,4 @@
-# How Tollgate counts and judges
+# How Tollproof counts and judges
 
 These are the exact rules. Two people should be able to build them separately and get the same numbers. The reasons behind them are in `docs/RESEARCH.md`. `docs/examples.toml` has a small example for each rule that could be read in two ways.
 
@@ -8,7 +8,7 @@ Part A is `scan`: what your own logs say. Part B is `trial`: what a fair test sa
 
 | Label | Meaning |
 |---|---|
-| `measured` | Tokens counted by the model provider, in a run Tollgate controlled, at list prices |
+| `measured` | Tokens counted by the model provider, in a run Tollproof controlled, at list prices |
 | `estimated` | Anything that rests on a guess of ours. Everything worked out from old logs is `estimated` |
 
 - Never add the two together.
@@ -210,7 +210,7 @@ source = "https://example.com"
 | Kind | Proof that it was on | Proof that it was used |
 |---|---|---|
 | plugin, mcp | Listed at the start of the run, without an error | One of its tools, skills or hooks ran |
-| hook | It ran, or a harmless start hook that Tollgate puts in the same settings file did | It ran |
+| hook | It ran, or a harmless start hook that Tollproof puts in the same settings file did | It ran |
 | proxy | Requests reached the provider through an address that only the proxy was given. A free start-up cannot show this | The same |
 | instructions | Its file is in the list of loaded files | Cannot be shown |
 | setting | The run itself reports the new value, such as the model or the effort | Cannot be shown |
@@ -263,7 +263,7 @@ source = "https://example.com"
 - Work it out again from the tokens per model and our own prices. If the two differ by more than 1%, say so. This only works if no Haiku 5.5 prompt was over 100,000 tokens, because the final result does not say how big each prompt was. The live lines do.
 - **A missing cost is not zero.** A run that was killed has no final cost. Work out the verdict twice: once with the missing costs in favour of the tool, once against it. The lowest possible cost is what the live lines add up to, the highest is the run's limit. If the two verdicts differ, there is none.
 
-**The provider's own numbers.** The tested tool runs next to Claude Code, and a proxy can even change the token counts in every answer. So with an API key, each side gets its own key in its own workspace. After the trial, the user reads the tokens of both keys from the provider's usage page. Tollgate prices them and compares each side with all its runs, warm-ups and repeats included.
+**The provider's own numbers.** The tested tool runs next to Claude Code, and a proxy can even change the token counts in every answer. So with an API key, each side gets its own key in its own workspace. After the trial, the user reads the tokens of both keys from the provider's usage page. Tollproof prices them and compares each side with all its runs, warm-ups and repeats included.
 - More than 2% apart: no verdict.
 - A tool that requests pass through gets no verdict without this check. For every other tool, the report says if it was done.
 

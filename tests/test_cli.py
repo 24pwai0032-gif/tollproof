@@ -1,4 +1,4 @@
-"""The `tollgate` command: its options, its exit codes and what it says when something is wrong."""
+"""The `tollproof` command: its options, its exit codes and what it says when something is wrong."""
 
 import json
 import tomllib
@@ -13,8 +13,8 @@ from logs import MadeUpLog, call, text
 from typer.main import get_command
 from typer.testing import CliRunner, Result
 
-from tollgate_ai.cli import app
-from tollgate_ai.report.terminal import MOST_ROWS
+from tollproof.cli import app
+from tollproof.report.terminal import MOST_ROWS
 
 PYPROJECT = Path(__file__).parents[1] / "pyproject.toml"
 
@@ -23,23 +23,23 @@ def test_version_matches_pyproject(run: Run) -> None:
     expected = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))["project"]["version"]
     result = run("--version")
     assert result.returncode == 0, result.stderr
-    assert result.stdout.strip() == f"tollgate {expected}"
+    assert result.stdout.strip() == f"tollproof {expected}"
 
 
 def test_help_says_what_it_is_for(run: Run) -> None:
     result = run("--help")
     assert result.returncode == 0, result.stderr
-    assert "Usage: tollgate" in result.stdout
+    assert "Usage: tollproof" in result.stdout
     assert "token saver" in result.stdout
     assert "scan" in result.stdout
 
 
-def test_tollgate_command_starts_the_same_app() -> None:
-    (command,) = entry_points(group="console_scripts", name="tollgate")
+def test_tollproof_command_starts_the_same_app() -> None:
+    (command,) = entry_points(group="console_scripts", name="tollproof")
     assert command.load() is app
 
 
-# --- tollgate scan
+# --- tollproof scan
 
 
 @pytest.fixture
@@ -66,7 +66,7 @@ def scan(config: Path, *options: str) -> Result:
 def test_scan_shows_the_last_30_days(config: Path, run: Run) -> None:
     result = run("scan", CLAUDE_CONFIG_DIR=str(config))
     assert (result.returncode, result.stderr) == (0, "")
-    assert result.stdout.startswith("Tollgate scan   last 30 days   2 sessions   ")
+    assert result.stdout.startswith("Tollproof scan   last 30 days   2 sessions   ")
     assert "Same file read again, same result" in result.stdout
 
 
@@ -76,7 +76,7 @@ def test_it_says_that_it_is_reading_only_in_a_terminal(
     """Reading a gigabyte takes about ten seconds. Output sent to a file stays clean."""
     assert scan(config, "--json").stderr == ""
     terminal = SimpleNamespace(stderr=SimpleNamespace(isatty=lambda: True))
-    monkeypatch.setattr("tollgate_ai.cli.sys", terminal)
+    monkeypatch.setattr("tollproof.cli.sys", terminal)
     result = scan(config, "--json")
     assert result.stderr == "Reading your Claude Code logs...\n"
     assert json.loads(result.stdout)["replies"] == 6
@@ -146,7 +146,7 @@ def test_no_replies_says_what_was_skipped(tmp_path: Path) -> None:
         assert result.exit_code == 1
         assert result.stderr.splitlines() == [
             "No replies from the last 30 days in the Claude Code logs of CLAUDE_CONFIG_DIR.",
-            "Skipped: 2 lines, broken or of a kind that Tollgate does not know.",
+            "Skipped: 2 lines, broken or of a kind that Tollproof does not know.",
             "Skipped: 1 log file that would not open.",
         ]
 

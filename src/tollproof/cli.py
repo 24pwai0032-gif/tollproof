@@ -1,4 +1,4 @@
-"""The `tollgate` command. Each build phase adds its own subcommand."""
+"""The `tollproof` command. Each build phase adds its own subcommand."""
 
 import gc
 import os
@@ -10,8 +10,8 @@ from typing import Annotated
 
 import typer
 
-from tollgate_ai.report import terminal
-from tollgate_ai.scan import scan
+from tollproof.report import terminal
+from tollproof.scan import scan
 
 # Typer's own error screen prints the values of variables, and those can hold text from a log.
 app = typer.Typer(no_args_is_help=True, add_completion=False, pretty_exceptions_enable=False)
@@ -19,7 +19,7 @@ app = typer.Typer(no_args_is_help=True, add_completion=False, pretty_exceptions_
 
 def _print_version(wanted: bool) -> None:
     if wanted:
-        typer.echo(f"tollgate {version('tollgate-ai')}")
+        typer.echo(f"tollproof {version('tollproof')}")
         raise typer.Exit()
 
 
@@ -67,8 +67,8 @@ def scan_command(
         frames = [(Path(f.filename), f.lineno) for f in traceback.extract_tb(error.__traceback__)]
         path, line = [frame for frame in frames if frame[0].is_relative_to(ours)][-1]
         place = f"{path.relative_to(ours).as_posix()} line {line}"
-        typer.echo(f"Tollgate stopped: {type(error).__name__} in {place}.", err=True)
-        typer.echo("That is a bug in Tollgate. Nothing was saved or changed.", err=True)
+        typer.echo(f"Tollproof stopped: {type(error).__name__} in {place}.", err=True)
+        typer.echo("That is a bug in Tollproof. Nothing was saved or changed.", err=True)
         raise typer.Exit(3) from None
     if text:
         typer.echo(text)

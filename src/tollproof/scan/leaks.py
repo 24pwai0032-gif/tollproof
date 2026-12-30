@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from itertools import pairwise
 
-from tollgate_ai.logs.reader import (
+from tollproof.logs.reader import (
     SHELL_TOOLS,
     Compaction,
     Event,
@@ -18,7 +18,7 @@ from tollgate_ai.logs.reader import (
     Reply,
     Result,
 )
-from tollgate_ai.scan.split import Bill
+from tollproof.scan.split import Bill
 
 
 @dataclass(slots=True)

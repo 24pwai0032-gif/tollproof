@@ -1,4 +1,4 @@
-"""Shared by all tests: start Tollgate the way a user does, in its own process."""
+"""Shared by all tests: start Tollproof the way a user does, in its own process."""
 
 import os
 import subprocess
@@ -12,16 +12,16 @@ Run = Callable[..., subprocess.CompletedProcess[str]]
 
 @pytest.fixture(params=[None, "utf-8:surrogateescape"], ids=["normal terminal", "Claude Code chat"])
 def run(request: pytest.FixtureRequest) -> Run:
-    """Start Tollgate in both places where it is used, whichever one runs this test.
+    """Start Tollproof in both places where it is used, whichever one runs this test.
 
     The Claude Code chat sets PYTHONIOENCODING, a normal terminal does not. That changes how
-    Tollgate writes, so ask Python which encoding it will use there, and read with the same one.
+    Tollproof writes, so ask Python which encoding it will use there, and read with the same one.
 
-    These use `python -m tollgate_ai` because Windows Smart App Control blocks the unsigned
-    `tollgate.exe` launcher. CI runs the plain `tollgate` command as its own step.
+    These use `python -m tollproof` because Windows Smart App Control blocks the unsigned
+    `tollproof.exe` launcher. CI runs the plain `tollproof` command as its own step.
     """
     env = {name: value for name, value in os.environ.items() if name != "PYTHONIOENCODING"}
-    env["PYTHONDONTWRITEBYTECODE"] = "1"  # these files are from Python itself, not from Tollgate
+    env["PYTHONDONTWRITEBYTECODE"] = "1"  # these files are from Python itself, not from Tollproof
     if request.param:
         env["PYTHONIOENCODING"] = request.param
 
@@ -31,9 +31,9 @@ def run(request: pytest.FixtureRequest) -> Run:
 
     encoding = start("-c", "import sys; print(sys.stdout.encoding)").stdout.decode().strip()
 
-    def tollgate(*args: str, code: str = "", **more: str) -> subprocess.CompletedProcess[str]:
-        """`more` are environment variables. `code` replaces `python -m tollgate_ai`."""
-        result = start(*(("-c", code) if code else ("-m", "tollgate_ai")), *args, **more)
+    def tollproof(*args: str, code: str = "", **more: str) -> subprocess.CompletedProcess[str]:
+        """`more` are environment variables. `code` replaces `python -m tollproof`."""
+        result = start(*(("-c", code) if code else ("-m", "tollproof")), *args, **more)
         return subprocess.CompletedProcess(
             result.args,
             result.returncode,
@@ -41,4 +41,4 @@ def run(request: pytest.FixtureRequest) -> Run:
             result.stderr.decode(encoding),
         )
 
-    return tollgate
+    return tollproof

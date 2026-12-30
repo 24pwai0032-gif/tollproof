@@ -32,8 +32,8 @@ from reference import (
     verdict,
 )
 
-from tollgate_ai.logs.prices import MODELS, cost, prices_for
-from tollgate_ai.logs.reader import (
+from tollproof.logs.prices import MODELS, cost, prices_for
+from tollproof.logs.reader import (
     IGNORED,
     Block,
     Call,
@@ -47,10 +47,10 @@ from tollgate_ai.logs.reader import (
     full_path,
     read_log,
 )
-from tollgate_ai.report.terminal import SHOWN_TOOLS
-from tollgate_ai.scan import leaks, scan
-from tollgate_ai.scan.ceiling import TOUCHES
-from tollgate_ai.scan.split import PARTS, Bill, split
+from tollproof.report.terminal import SHOWN_TOOLS
+from tollproof.scan import leaks, scan
+from tollproof.scan.ceiling import TOUCHES
+from tollproof.scan.split import PARTS, Bill, split
 
 DOLLARS = 0.000001  # two amounts closer than this are the same
 NOON = datetime(2026, 1, 1, 12, tzinfo=UTC)

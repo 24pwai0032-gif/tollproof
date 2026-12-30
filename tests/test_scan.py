@@ -12,8 +12,8 @@ from typing import Any
 import pytest
 from logs import MadeUpLog, call, text
 
-from tollgate_ai.report.terminal import as_json, leak_details, leak_rows, report
-from tollgate_ai.scan import LEAKS, Scan, scan
+from tollproof.report.terminal import as_json, leak_details, leak_rows, report
+from tollproof.scan import LEAKS, Scan, scan
 
 ROOT = Path(__file__).parents[1]
 CASES = sorted(ROOT.glob("tests/fixtures/*/expected.json"))
@@ -348,7 +348,7 @@ def test_the_period_ends_when_the_scan_starts(
         log.reply(1, text("Hello"), write=10_000)
         return [log.path], 0
 
-    monkeypatch.setattr("tollgate_ai.scan.log_files", write_a_reply_first)
+    monkeypatch.setattr("tollproof.scan.log_files", write_a_reply_first)
     assert scan(tmp_path, 1).replies == 0
     assert scan(tmp_path).replies == 1
 

@@ -6,8 +6,8 @@ oldest first, and the position of a token decides what it cost.
 
 from dataclasses import dataclass, field
 
-from tollgate_ai.logs.prices import Prices, prices_for
-from tollgate_ai.logs.reader import Compaction, Event, Message, Note, Reply, Result, Usage
+from tollproof.logs.prices import Prices, prices_for
+from tollproof.logs.reader import Compaction, Event, Message, Note, Reply, Result, Usage
 
 PARTS = (
     "start",

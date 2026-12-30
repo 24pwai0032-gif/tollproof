@@ -10,8 +10,8 @@ from typing import Any
 import pytest
 from logs import MadeUpLog, call, text
 
-from tollgate_ai.scan import Scan, scan
-from tollgate_ai.scan.leaks import cleaned_error, without_times
+from tollproof.scan import Scan, scan
+from tollproof.scan.leaks import cleaned_error, without_times
 
 
 @pytest.fixture

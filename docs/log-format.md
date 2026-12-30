@@ -211,7 +211,7 @@ tests/fixtures/<case>/
   expected.json
 ```
 
-Copy the `line` you need from `docs/log-shapes.jsonl` and change the values. `expected.json` is worked out by hand, never copied from Tollgate's output. This one belongs to the worked example in `docs/METHOD.md` section 3:
+Copy the `line` you need from `docs/log-shapes.jsonl` and change the values. `expected.json` is worked out by hand, never copied from Tollproof's output. This one belongs to the worked example in `docs/METHOD.md` section 3:
 
 ```json
 {

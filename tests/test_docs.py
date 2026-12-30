@@ -1,4 +1,4 @@
-"""Keep the documents in step with each other. Nothing here tests Tollgate's own code.
+"""Keep the documents in step with each other. Nothing here tests Tollproof's own code.
 
 Astra builds from the documents alone, so a wrong number or a dead reference costs real work.
 """
@@ -175,7 +175,7 @@ def test_log_shapes_are_made_up() -> None:
 
 
 def test_the_scan_example_adds_up() -> None:
-    report = PLAN.split("tollgate scan\n", 1)[1].split("```")[0]
+    report = PLAN.split("tollproof scan\n", 1)[1].split("```")[0]
     spend = float(re.search(r"Spend .+ \$([\d.]+)", report)[1])
     where, ceilings = report.split("THE MOST A TOKEN SAVER COULD SAVE YOU")
     shares = {name: int(share) for name, share in re.findall(r"^  (\S.+?) +(\d+)%", where, re.M)}

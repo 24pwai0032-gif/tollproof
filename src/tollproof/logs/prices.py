@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from tollgate_ai.logs.reader import Usage
+from tollproof.logs.reader import Usage
 
 _LIST: dict[str, Any] = tomllib.loads(
     Path(__file__).with_name("prices.toml").read_text(encoding="utf-8")

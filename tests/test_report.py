@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from tollgate_ai.report.terminal import as_json, leak_details, leak_rows, report
-from tollgate_ai.scan import LeakEvent, Scan
+from tollproof.report.terminal import as_json, leak_details, leak_rows, report
+from tollproof.scan import LeakEvent, Scan
 
 NOON = datetime(2026, 1, 1, 12, tzinfo=UTC)
 
@@ -36,7 +36,7 @@ def found() -> Scan:
 def test_the_report_looks_like_the_example_in_the_plan(found: Scan) -> None:
     """The whole text, so that every change to it is a decision."""
     plan = (Path(__file__).parents[1] / "docs" / "PLAN.md").read_text(encoding="utf-8")
-    example = plan.split("$ uvx --from tollgate-ai tollgate scan\n\n")[1].split("```")[0]
+    example = plan.split("$ uvx tollproof scan\n\n")[1].split("```")[0]
     assert report(found) + "\n" == example
 
 
@@ -70,13 +70,13 @@ Not in the dollars: 3 replies without a known price (another model,
 claude-opus-9).
 Not in the dollars: 1 web search, at $10 per 1,000.
 Not in the dollars: earlier attempts of 1 reply.
-Skipped: 1,200 lines, broken or of a kind that Tollgate does not know.
+Skipped: 1,200 lines, broken or of a kind that Tollproof does not know.
 Skipped: 1 log file that would not open.
 Skipped: 2 log files behind a link that leads out of the log folder.""")
 
 
 def test_a_report_without_leaks_or_dollars() -> None:
-    """The day a new model comes out, Tollgate knows no price at all. That is not free."""
+    """The day a new model comes out, Tollproof knows no price at all. That is not free."""
     text = report(Scan(days=1, sessions=1, replies=1, replies_without_price=1))
     assert "last day   1 session " in text
     assert "$0" not in text and "0%" not in text
@@ -135,7 +135,7 @@ def test_the_tip_belongs_to_the_biggest_leak(found: Scan) -> None:
     found.leaks["cold_restart"] = []
     assert "Biggest leak" not in report(found)
     found.days = 7
-    assert "tollgate scan --days 7 --show 1" in report(found)
+    assert "tollproof scan --days 7 --show 1" in report(found)
 
 
 def test_every_event_is_in_one_row(found: Scan) -> None:

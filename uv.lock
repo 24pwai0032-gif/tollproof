@@ -144,7 +144,7 @@ wheels = [
 ]
 
 [[package]]
-name = "tollgate-ai"
+name = "tollproof"
 version = "0.0.1"
 source = { editable = "." }
 dependencies = [

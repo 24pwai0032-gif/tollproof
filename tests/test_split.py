@@ -6,9 +6,9 @@ from pathlib import Path
 import pytest
 from logs import MadeUpLog, call, text
 
-from tollgate_ai.logs.prices import cost, prices_for
-from tollgate_ai.logs.reader import read_log
-from tollgate_ai.scan.split import PARTS, Bill, split
+from tollproof.logs.prices import cost, prices_for
+from tollproof.logs.reader import read_log
+from tollproof.scan.split import PARTS, Bill, split
 
 SAME = 0.000001  # dollars
 

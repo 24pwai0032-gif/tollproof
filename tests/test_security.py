@@ -19,8 +19,8 @@ from conftest import Run
 from logs import MadeUpLog, call, text
 from typer.testing import CliRunner
 
-import tollgate_ai
-from tollgate_ai.cli import app
+import tollproof
+from tollproof.cli import app
 
 KEY = "sk-test-TOLLGATE-FAKE"
 SAME_LENGTH = "another-word-than-key"
@@ -141,13 +141,13 @@ def test_the_output_does_not_depend_on_the_text(both: list[Path], options: tuple
 
 
 CRASH = """
-import tollgate_ai.scan
-from tollgate_ai.cli import app
+import tollproof.scan
+from tollproof.cli import app
 
 def crash(events, cuts):
     raise KeyError([getattr(event, "text", "") for event in events])
 
-tollgate_ai.scan.find_repeats = crash
+tollproof.scan.find_repeats = crash
 app()
 """
 
@@ -156,7 +156,7 @@ app()
 def test_a_crash_says_where_and_not_what(with_key: Path, run: Run) -> None:
     result = run("scan", "--json", code=CRASH, CLAUDE_CONFIG_DIR=str(with_key))
     assert (result.returncode, result.stdout) == (3, "")
-    assert result.stderr.startswith("Tollgate stopped: KeyError in scan/__init__.py line ")
+    assert result.stderr.startswith("Tollproof stopped: KeyError in scan/__init__.py line ")
     assert KEY not in result.stderr
     assert "Traceback" not in result.stderr
 
@@ -166,7 +166,7 @@ def test_a_fake_key_is_not_in_output_sent_to_a_file(with_key: Path, tmp_path: Pa
     for options in ((), ("--json", "--show", "1")):
         path = tmp_path / "output.txt"
         with path.open("wb") as file:
-            command = [sys.executable, "-m", "tollgate_ai", "scan", *options]
+            command = [sys.executable, "-m", "tollproof", "scan", *options]
             subprocess.run(command, stdout=file, stderr=file, check=True, timeout=60, env=env)
         saved = path.read_text(encoding="ascii")
         assert "estimated" in saved
@@ -338,7 +338,7 @@ def test_scan_needs_no_network_and_leaves_no_file(
     tmp_path: Path, run: Run, own_home: dict[str, str], options: tuple[str, ...]
 ) -> None:
     before = tree(tmp_path)
-    start = "runpy.run_module('tollgate_ai', run_name='__main__', alter_sys=True)"
+    start = "runpy.run_module('tollproof', run_name='__main__', alter_sys=True)"
     result = run("scan", *options, code=GUARD + start, **own_home)
     assert "REFUSED" not in result.stderr
     assert result.returncode == (1 if "9" in options else 0), result.stderr
@@ -350,7 +350,7 @@ def test_python_itself_only_adds_compiled_copies_of_our_code(
     tmp_path: Path, run: Run, own_home: dict[str, str]
 ) -> None:
     """The other tests turn that off. Here it is on, with a new copy of the code."""
-    ours, copy = Path(tollgate_ai.__file__).parent, tmp_path / "code" / "tollgate_ai"
+    ours, copy = Path(tollproof.__file__).parent, tmp_path / "code" / "tollproof"
     shutil.copytree(ours, copy, ignore=shutil.ignore_patterns("__pycache__"))
     before, logs = tree(tmp_path), tree(tmp_path / ".claude")
     places = [str(copy.parent), *filter(None, [os.environ.get("PYTHONPATH")])]

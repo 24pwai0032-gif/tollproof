@@ -1,6 +1,6 @@
 # Tollgate build plan
 
-**Status, 30 December 2026:** Phase 0 is done. Phase 1 is built and reviewed: `tollgate scan` works, it gives the same numbers as Astra on all 70 made-up logs, and the 13 findings of the review are settled. Phase 2 waits for the user.
+**Status, 30 December 2026:** Phases 0 and 1 are done: `tollgate scan` works, it gives the same numbers as Astra on all 70 made-up logs, and the 13 findings of the review are settled. Phase 2 is being built. Nothing is published yet.
 
 ## 1. The product
 
@@ -346,8 +346,8 @@ Every phase must also pass its parts of `docs/SECURITY.md`, and the tests listed
 
 | Step | Claude Code | Astra |
 |---|---|---|
-| Phase 1, now | Next phase, N = 1 | B. Made-up logs, at the same time |
-| Phase 2 | Next phase, N = 2 | C. Review a phase, N = 2 |
+| Phase 1, done | Next phase, N = 1 | B. Made-up logs, at the same time |
+| Phase 2, now | Next phase, N = 2 | C. Review a phase, N = 2 |
 | Phase 3 | Next phase, N = 3 | D. Starter tasks and E. Second calculation, once `docs/trial-format.md` exists |
 | Phase 4 | Next phase, N = 4 | C. Review a phase, N = 4 |
 | Phase 5 | Next phase, N = 5 | F. Break the container, once it is built |

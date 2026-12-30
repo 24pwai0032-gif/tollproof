@@ -71,7 +71,7 @@ Add --show 1 to the command for the times and costs of the first leak.
 
 These options help you look closer:
 
-- `--show 1` lists the 20 most expensive times that the first leak happened.
+- `--show 1` lists the 20 most expensive times that the first leak happened. Add `--json` to see all of them.
 - `--days 7` looks at another period than the last 30 days.
 - `--json` prints all numbers for other programs.
 

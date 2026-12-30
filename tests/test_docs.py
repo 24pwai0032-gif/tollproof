@@ -28,7 +28,9 @@ DOCUMENTS = sorted([*ROOT.glob("*.md"), *ROOT.glob(".github/*.md"), *DOCS.iterdi
 FORMS = sorted(ROOT.glob(".github/ISSUE_TEMPLATE/*"))
 CODE = sorted([*ROOT.glob("src/**/*.py"), *ROOT.glob("tests/*.py"), ROOT / "pyproject.toml"])
 # The plan names these files, and a later phase writes them.
-LATER = {"docs/findings.md": 8, "docs/trial-format.md": 3}
+LATER = {"docs/findings.md": 8}
+# The example of a task in docs/trial-format.md has these.
+MADE_UP = {"tests/test_basket.py", "tests/test_empty.py"}
 
 
 def names(paths: list[Path]) -> list[str]:
@@ -50,7 +52,7 @@ def test_every_reference_leads_somewhere(path: Path) -> None:
     text = path.read_text(encoding="utf-8")
     folders = "docs|tests" if path.suffix == ".md" else "docs"  # elsewhere tests/ can be made up
     for name in re.findall(rf"(?<![\w/.])(?:{folders})/[\w-]+\.\w+", text):
-        assert (ROOT / name).exists() or name in LATER, name
+        assert (ROOT / name).exists() or name in {*LATER, *MADE_UP}, name
 
     pattern = r"(?:([\w-]+\.md)`? )?\bsections? (\d+(?:(?:, | and | to )\d+)*)"
     for name, numbers in re.findall(pattern, text):

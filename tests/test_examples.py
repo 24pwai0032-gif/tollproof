@@ -7,6 +7,7 @@ import json
 import re
 import statistics
 from datetime import UTC, datetime, timedelta
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
@@ -24,7 +25,9 @@ from reference import (
     is_test_file,
     luck,
     pairs_for,
+    provider_differs,
     rows,
+    run_that_counts,
     section,
     shares,
     t_point,
@@ -312,7 +315,7 @@ def test_a_repeat_costs_what_the_session_would_have_saved(case: dict[str, Any]) 
 @examples("trial")
 def test_verdicts(case: dict[str, Any]) -> None:
     assert verdict(case) == (case["verdict"], case.get("reasons", []))
-    plain, tool = (cost_per_task(case[side], "from") for side in ("plain", "tool"))
+    plain, tool = cost_per_task(case["plain"], "from"), cost_per_task(case["tool"], "to")
     found = total_range(plain, tool)
     if "change" in case:
         assert round(100 * (sum(tool) / sum(plain) - 1), 1) == case["change"]
@@ -324,15 +327,40 @@ def test_verdicts(case: dict[str, Any]) -> None:
     elif "range" in case:
         assert found is not None
         assert [round(100 * end, 1) for end in found] == case["range"]
+    if "at_best" in case:
+        plain_best, tool_best = (
+            cost_per_task(case["plain"], "to"),
+            cost_per_task(case["tool"], "from"),
+        )
+        best = total_range(plain_best, tool_best)
+        change = round(100 * (sum(tool_best) / sum(plain_best) - 1), 1)
+        assert (change, [round(100 * end, 1) for end in best]) == tuple(case["at_best"].values())
     if "pairs_for_10_percent" in case:
         assert found is not None
-        assert pairs_for(0.10, found, len(plain)) == case["pairs_for_10_percent"]
+        pairs = sum(len(task) if isinstance(task, list) else 1 for task in case["plain"])
+        assert pairs_for(0.10, found, len(plain), pairs) == case["pairs_for_10_percent"]
+    if "claim" in case:
+        ranges = [found, best] if "at_best" in case else [found]
+        answers = {claim_answer((100 * low, 100 * high), case["claim"]) for low, high in ranges}
+        assert (answers.pop() if len(answers) == 1 else "CANNOT TELL") == case["answer"]
 
 
 @examples("claim")
 def test_claims(case: dict[str, Any]) -> None:
     found = None if case["range"] == "none" else tuple(case["range"])
     assert claim_answer(found, case["claim"]) == case["answer"]
+
+
+@examples("attempts")
+def test_which_run_counts(case: dict[str, Any]) -> None:
+    assert run_that_counts(case["ended"]) == case["counts"]
+
+
+@examples("provider")
+def test_the_numbers_of_the_provider(case: dict[str, Any]) -> None:
+    differs = provider_differs(case["ours"], case["provider"])
+    assert round(differs, 1) == case["differs"]
+    assert (abs(differs) < 2.0001) is case["matches"]
 
 
 @examples("solved")
@@ -351,8 +379,9 @@ def test_which_files_are_tests() -> None:
 
 @examples("budget")
 def test_may_the_next_run_start(case: dict[str, Any]) -> None:
-    set_aside = (case["started_without_a_result"] + 1) * case["limit_per_run"]
-    assert (case["spent"] + set_aside <= case["cap"]) is case["may_start"]
+    spent, limit, cap = (Fraction(str(case[key])) for key in ("spent", "limit_per_run", "cap"))
+    set_aside = (case["started_without_a_result"] + 1) * limit
+    assert (spent + set_aside <= cap) is case["may_start"]
 
 
 @pytest.mark.parametrize("case", EXAMPLES["t_point"])
@@ -374,5 +403,5 @@ def test_every_example_is_checked() -> None:
     """A new kind of example needs a test here."""
     checked = "reply days cut characters share price_step cold_restart restart_reason commands"
     checked += " same_result same_error same_file same_input history repeat"
-    checked += " trial claim solved test_files budget t_point dead_weight"
+    checked += " trial claim attempts solved test_files budget provider t_point dead_weight"
     assert set(EXAMPLES) == set(checked.split())

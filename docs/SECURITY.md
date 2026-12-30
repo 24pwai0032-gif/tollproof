@@ -13,11 +13,11 @@ Risk: logs can hold code, prompts, passwords and keys.
 
 | Files | Where | What they may hold |
 |---|---|---|
-| Tasks | On this computer, in a folder that git ignores | The code, the prompts, the hidden tests and the commit IDs |
-| Run records | The same | IDs of the trial, task, pair and run. Side, order and random seed. Versions, model, effort, limits and times. Tokens, costs and turns. How the run ended, if the tool was on and used, and how many tests were expected and passed. Tool names |
+| Tasks and tool files | On this computer, in a folder that git ignores | The code, the prompts, the hidden tests, the commit IDs and the install commands |
+| Run records | The same | IDs of the trial, task, pair and run. Side, order and random seed. Versions, model, effort, limits and times. Tokens, costs and turns. How the run ended, if the tool was on and used, and how many tests were expected and passed. How often the agent called each of its tools, without private names. What the tool file says about the tool. A hash of each task and tool file |
 | Report, `--json` and export | Made to be shared | A shorter list of the same fields. Names can be private too, so tasks from the user's own repo are called "task 1", "task 2" and so on, and tools from MCP servers only "MCP tool" |
 
-`docs/trial-format.md` will name every allowed field. Refuse to write any other.
+`docs/trial-format.md` names every allowed field. Refuse to read or write any other.
 
 ## 2. Running tools being tested
 Risk: a plugin can run code, and so can the agent and the repo's own tests. This is the biggest danger.

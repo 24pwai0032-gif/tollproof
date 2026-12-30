@@ -224,7 +224,7 @@ source = "https://example.com"
 
 ## 7. Fair runs
 
-**Fixed before the first run, and saved:** the tasks, the number of pairs, the order with its random seed, the versions, the limits and the claim. Adding pairs until a tool wins makes false wins likely.
+**Fixed before the first run, and saved:** the tasks, the number of pairs, the order with its random seed, the versions, the limits and the claim. Adding pairs until a tool wins makes false wins likely. Every task gets the same number of pairs, or one more than another. If there are more tasks than pairs, chance picks the tasks.
 
 **Same on both sides**
 - Task, exact model ID, effort, Claude Code version, list of tools, permissions, time limit and spending limit per run. Only what the tool file lists under `changes` may differ, plus the tools that the tool itself adds. Compare both sides at the start of every run and stop at any other difference.
@@ -242,7 +242,7 @@ source = "https://example.com"
 - Check it before paying. Start each side once with `/context` as the prompt, which is free. Stop if anything shows up that does not come with Claude Code, or if the two sides differ in anything but the tool. Which built-in skills load depends on the login, so compare the sides with each other, not with a fixed list. Do this again for every way of signing in and every new version of Claude Code. `docs/log-format.md` section 7 has the flags and the evidence.
 
 **Both sides start warm**
-- A large part of the first prompt is the same in every session. It can come from the cache even in a new folder, and costs far more when it does not. So do one tiny run with a side's full setup before its first run, and again whenever its last run ended longer ago than the cache lasts. It counts toward the budget cap, not toward the result.
+- A large part of the first prompt is the same in every session. It can come from the cache even in a new folder, and costs far more when it does not. So do one tiny run with a side's full setup before its first run, and again whenever its last answer from the model is older than the cache lasts. It counts toward the budget cap, not toward the result. If it fails for technical reasons, try again, at most twice, and then go on without it.
 - Compare how much of the first prompt came from the cache, on average per side. If the two sides differ by more than 10 percentage points, say so in the report.
 
 **Order.** Choose at random which side goes first in each pair. Run both sides of a pair one after the other. Mix the tasks.
@@ -251,22 +251,26 @@ source = "https://example.com"
 
 **What counts**
 - **Every planned pair counts.** Nothing is left out after the first run has started.
-- A failed task counts. So does hitting the turn, time or spending limit.
-- Only infrastructure failures are run again: rate limits, provider errors, a container that did not start, or a run that was lost in a crash. At most twice. After that the run counts as not solved, with the cost it had. The tool may be the cause, so list every repeat and its side.
+- A failed task counts. So does hitting the turn, time or spending limit, and an agent that crashes by itself. A user would get that result too. All of these are graded, because the work can still be right.
+- Only infrastructure failures are run again: rate limits, provider errors, an agent or container that did not start, or a run that was lost because Tollproof itself was stopped. Run it again right away, at most twice. After that the last one counts, as not solved and with the cost it had. The tool may be the cause, so list every repeat and its side.
+- After two such failures in a row, stop and tell the user, who can look for the cause and go on later. Otherwise one bad hour at the provider would ruin every pair that is left.
 - If the user or the budget cap stops the trial early, show progress but no verdict.
 
 **Money**
 - Before a run starts, write down its ID and set aside its whole spending limit. It may only start if everything spent, everything set aside and its own limit fit under the cap. Warm-ups and repeats count too.
-- Save the result before setting the money free again. A run that started and has no result is charged at its full limit, and run again under a new ID.
+- Save the result before setting the money free again. A run that started and has no result is charged at its full limit, and run again under a new ID. A run that ended without a final cost is charged at the most that it can have cost.
+- Add up dollars exactly as they are written. $0.10 and $0.20 fit under a cap of $0.30, but a computer that rounds can get a little more.
 - Claude Code stops after the reply that crosses a limit. So the total can pass the cap by one reply, and the question before the trial says so.
 
 **Cost**
 - Use `total_cost_usd` from Claude Code's final result, which includes subagents. It is also there when a run hit a limit.
 - Work it out again from the tokens per model and our own prices. If the two differ by more than 1%, say so. This only works if no Haiku 5.5 prompt was over 100,000 tokens, because the final result does not say how big each prompt was. The live lines do.
-- **A missing cost is not zero.** A run that was killed has no final cost. Work out the verdict twice: once with the missing costs in favour of the tool, once against it. The lowest possible cost is what the live lines add up to, the highest is the run's limit. If the two verdicts differ, there is none.
+- **A missing cost is not zero.** A run that was killed has no final cost, and a reported cost of zero counts as missing too. Work out the verdict twice: once with the missing costs in favour of the tool, once against it. The lowest possible cost is what the live lines add up to. The highest is the run's limit, or the lowest cost if that is more. If the two verdicts differ, there is none. Check this even if there is another reason for no verdict.
 
-**The provider's own numbers.** The tested tool runs next to Claude Code, and a proxy can even change the token counts in every answer. So with an API key, each side gets its own key in its own workspace. After the trial, the user reads the tokens of both keys from the provider's usage page. Tollproof prices them and compares each side with all its runs, warm-ups and repeats included.
-- More than 2% apart: no verdict.
+**The provider's own numbers.** The tested tool runs next to Claude Code, and a proxy can even change the token counts in every answer. So with an API key, each side gets its own key in its own workspace. After the trial, the user reads the tokens of both keys from the provider's usage page. Tollproof prices them and compares each side with all its runs, warm-ups and repeats included. Both use the normal price of Haiku 5.5, because neither says how large each prompt was.
+- The difference is `provider / ours - 1`. A run without final tokens makes ours a range, from the least to the most that it can have cost. Inside that range the difference is 0. Outside, it counts from the nearer end.
+- More than 2% apart on one of the two sides: no verdict. Exactly 2% is not more.
+- If we do not know the price of a model, the numbers cannot be compared. That counts as missing.
 - A tool that requests pass through gets no verdict without this check. For every other tool, the report says if it was done.
 
 **Grading**
@@ -294,7 +298,7 @@ If a repo has too few usable commits, use the starter tasks. Never mix the two i
 
 The verdict is about **total spend**, because that is what the user pays.
 
-1. For each task, `a` = the average cost of its runs without the tool, and `b` = the average cost with it. Runs of the same task are not independent, so each task gives one number per side.
+1. For each task, `a` = the average cost of its runs without the tool, and `b` = the average cost with it. Runs of the same task are not independent, so each task gives one number per side. Only pairs in which both sides are done go in, here and in everything below.
 2. The change is `sum of b / sum of a - 1`.
 3. The likely range (95%) holds every change `c` for which the average of `b - (1 + c) x a` could be zero in a paired t test. With `n` = number of tasks, `t` = the 97.5% point of the t distribution with `n - 1` degrees of freedom, and variance and covariance divided by `n - 1`:
 
@@ -307,7 +311,9 @@ from (B - sqrt(B x B - A x C)) / A - 1     but never below 100% lower
 to   (B + sqrt(B x B - A x C)) / A - 1
 ```
 
-If `A` is zero or less, one or two tasks make up most of the spend, and there is no range.
+If `A` is zero or less, one or two tasks make up most of the spend, and there is no range. With one task there is none either.
+
+Computers round. So two percentages that differ by less than 0.0001 points count as equal, in every rule about percent. If both sides cost the same on every task, that is no change, not a tiny saving.
 
 | Verdict, first match wins | Rule |
 |---|---|
@@ -327,11 +333,11 @@ If `A` is zero or less, one or two tasks make up most of the spend, and there is
 Do not use a bootstrap here. With few pairs it finds false savings two to four times too often. Do not judge the average change per task either: a tool that halves nine small tasks and doubles one big one looks good that way, while the user pays 53% more.
 
 **Always show with it**
-- The typical task: the median of `b / a - 1`, and how many tasks got cheaper. For information only.
+- The typical task: the median of `b / a - 1`, and how many tasks got cheaper. For information only. Tasks with a missing cost are left out.
 - Tasks solved. For each task, take the share of its runs that were solved. A side's result is the average of these shares, compared as exact fractions. Also show how many tasks went better with the tool and how many went worse, because equal totals can hide that.
 - If that gap could be luck: the exact two-sided sign test over tasks where the shares differ. If they never differ, say "no difference seen".
 - Cost per solved task: the cost of all runs of a side that count, divided by its solved runs. "None solved" if there are none.
-- Turns, and tokens by type.
+- Turns, and tokens by type, on average per run.
 
 Solving as many tasks in a small trial does not prove equal quality, and the report must say that.
 
@@ -346,6 +352,7 @@ Solving as many tasks in a small trial does not prove equal quality, and the rep
 | CANNOT TELL | Anything else, and always when there is no range |
 
 - No verdict means no answer either. If the tool solved fewer tasks, say so next to the answer.
+- With a missing cost, answer twice, like the verdict. If the two answers differ, it is CANNOT TELL. A claim about output tokens needs the final tokens of every run that counts. If one is missing, it is CANNOT TELL as well.
 - Compare like with like. Check a claim about cost against cost, and one about output tokens against output tokens, with the same steps as section 9. Any other claim, such as "90% less command output", is not checked. Show it next to the ceiling instead.
 - "Up to 60%" is not an average, so a trial cannot disprove it. Answer the question that was asked, and do not say the author was wrong.
 
@@ -397,7 +404,7 @@ What 10 pairs can do:
 
 These numbers come from other people's data. Phase 4 replaces the size and noise of small tasks with ours, and Phase 6 those of larger tasks. The effect from task to task stays borrowed until Phase 8 has tested real tools.
 
-**After a trial**, use its own noise instead. With `w` = half the width of the range and `s` = the saving to confirm, it takes about `n x (2.8 x w / (t x s))^2` pairs, rounded up to the next 5.
+**After a trial**, use its own noise instead. With `w` = half the width of the range, `s` = the saving to confirm, `p` = the pairs of this trial and `t` from section 9, it takes about `p x (2.8 x w / (t x s))^2` pairs, rounded up to the next 5, and never fewer than 10. That is for the same number of pairs per task.
 
 More tasks beat more repeats. Use 10 different tasks once each before repeating any.
 

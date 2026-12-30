@@ -27,7 +27,7 @@ Issues = "https://github.com/24pwai0032-gif/tollproof/issues"
 tollproof = "tollproof.cli:app"
 
 [dependency-groups]
-dev = ["pytest>=8.3", "ruff>=0.9"]
+dev = ["pytest>=8.3", "ruff>=0.9", "scipy>=1.15"]
 
 [build-system]
 requires = ["hatchling>=1.27"]
@@ -50,6 +50,8 @@ testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 100
+# The code of these tasks has mistakes on purpose.
+extend-exclude = ["starter_tasks"]
 
 [tool.ruff.lint]
 # S: security rules (shell=True, unsafe loading). PTH: use pathlib.

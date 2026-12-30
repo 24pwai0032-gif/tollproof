@@ -11,4 +11,5 @@ dist/
 # Real agent logs hold private data. Only made-up ones may be committed.
 *.jsonl
 !tests/fixtures/**/*.jsonl
+!tests/crosscheck/**/*.jsonl
 !docs/log-shapes.jsonl

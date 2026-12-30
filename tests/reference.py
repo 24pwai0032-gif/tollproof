@@ -109,6 +109,9 @@ def cost_per_task(tasks: Sequence[Any], unknown: str) -> list[float]:
     return [sum(task) / len(task) for task in known]
 
 
+SAME = 1e-6  # two changes that differ by less than 0.0001 percentage points are equal
+
+
 def verdict(trial: dict[str, Any]) -> tuple[str, list[str]]:
     """The verdict, and for NO VERDICT every reason."""
     tasks = len(trial["plain"])
@@ -120,27 +123,26 @@ def verdict(trial: dict[str, Any]) -> tuple[str, list[str]]:
         "too few tasks or pairs": tasks < 5 or pairs < 10,
         "the tool was not on": trial.get("tool_on", pairs) * 10 < pairs * 9,
         "plain solved too few": solved_plain * 2 < tasks,
-        "the tool spends money elsewhere": trial.get("spends_elsewhere", False),
+        "a missing cost decides": False,
         "the provider's numbers are missing": trial.get("kind") == "proxy" and provider is None,
         "the provider's numbers do not match": any(abs(gap) > 2 for gap in provider or []),
+        "the tool spends money elsewhere": trial.get("spends_elsewhere", False),
     }
-    if reasons := [reason for reason, is_true in checks.items() if is_true]:
-        return "NO VERDICT", reasons
 
     def answer(plain_end: str, tool_end: str) -> str:
         found = total_range(
             cost_per_task(trial["plain"], plain_end), cost_per_task(trial["tool"], tool_end)
         )
-        if found is None or found[0] <= 0 <= found[1]:
+        if found is None or found[0] < SAME and found[1] > -SAME:
             return "NOT PROVEN"
-        if found[0] > 0:
+        if found[0] >= SAME:
             return "COSTS MORE"
         return "SAVES" if solved_tool >= solved_plain else "SAVES, BUT SOLVED FEWER"
 
     in_favour, against = answer("to", "from"), answer("from", "to")
-    if in_favour != against:
-        return "NO VERDICT", ["a missing cost decides"]
-    return in_favour, []
+    checks["a missing cost decides"] = in_favour != against
+    reasons = [reason for reason, is_true in checks.items() if is_true]
+    return ("NO VERDICT", reasons) if reasons else (against, [])
 
 
 def claim_answer(found: tuple[float, float] | None, claim: float) -> str:
@@ -148,7 +150,21 @@ def claim_answer(found: tuple[float, float] | None, claim: float) -> str:
     if found is None:
         return "CANNOT TELL"
     smallest, largest = -found[1], -found[0]
-    return "YES, HERE" if smallest >= claim else "NOT HERE" if largest < claim else "CANNOT TELL"
+    if smallest > claim - 100 * SAME:
+        return "YES, HERE"
+    return "NOT HERE" if largest <= claim - 100 * SAME else "CANNOT TELL"
+
+
+def run_that_counts(ended: list[str]) -> int | str:
+    """The number of the run that counts for one side of a pair, starting at 1."""
+    again = {"rate_limit", "provider_error", "not_started", "lost"}
+    return "run again" if ended[-1] in again and len(ended) < 3 else len(ended)
+
+
+def provider_differs(ours: Sequence[float], provider: float) -> float:
+    """In percent, from the nearer end of what our own numbers allow."""
+    least, most = ours
+    return 100 * (provider / min(max(provider, least), most) - 1)
 
 
 def shares(tasks: list[list[bool]]) -> list[Fraction]:
@@ -169,11 +185,11 @@ def luck(plain: list[Fraction], tool: list[Fraction]) -> float | str:
     return min(1.0, 2 * sum(math.comb(n, i) for i in range(min(better, worse) + 1)) / 2**n)
 
 
-def pairs_for(saving: float, found: tuple[float, float], n: int) -> int:
+def pairs_for(saving: float, found: tuple[float, float], tasks: int, pairs: int) -> int:
     """METHOD.md section 12, "After a trial"."""
     half = (found[1] - found[0]) / 2
-    needed = n * (2.8 * half / (t_point(0.975, n - 1) * saving)) ** 2
-    return math.ceil(needed / 5) * 5
+    needed = pairs * (2.8 * half / (t_point(0.975, tasks - 1) * saving)) ** 2
+    return max(10, math.ceil(needed / 5) * 5)
 
 
 def log_shapes() -> list[dict[str, Any]]:

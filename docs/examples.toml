@@ -624,6 +624,24 @@ range = [17.8, 71.3]
 verdict = "COSTS MORE"
 
 [[trial]]
+why = "Both sides cost exactly the same on every task. That is no change, not a very small one"
+plain = [0.11, 0.11, 0.07, 0.05, 0.10, 0.07, 0.15, 0.06, 0.10, 0.15]
+tool = [0.11, 0.11, 0.07, 0.05, 0.10, 0.07, 0.15, 0.06, 0.10, 0.15]
+change = 0.0
+range = [0.0, 0.0]
+verdict = "NOT PROVEN"
+
+[[trial]]
+why = "Every task costs exactly 30% less, so both ends of the range are 30%. Rounding must not change the answer"
+plain = [0.10, 0.20, 0.30, 0.10, 0.20, 0.30, 0.10, 0.20, 0.30, 0.40]
+tool = [0.07, 0.14, 0.21, 0.07, 0.14, 0.21, 0.07, 0.14, 0.21, 0.28]
+change = -30.0
+range = [-30.0, -30.0]
+verdict = "SAVES"
+claim = 30
+answer = "YES, HERE"
+
+[[trial]]
 why = "Nine small tasks cost half, one big one costs double. The user pays 53% more"
 plain = [0.10, 0.10, 0.10, 0.10, 0.10, 0.10, 0.10, 0.10, 0.10, 2.00]
 tool = [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 4.00]
@@ -639,6 +657,7 @@ tool = [[0.05, 0.05], [0.04, 0.04], [0.07, 0.09], [0.03, 0.03], [0.06, 0.04]]
 solved = [5, 5]
 change = -47.9
 range = [-56.6, -40.8]
+pairs_for_10_percent = 10           # 6.3, rounded up to the next 5. Also two pairs for each task
 verdict = "SAVES"
 
 [[trial]]
@@ -681,6 +700,16 @@ verdict = "NO VERDICT"
 reasons = ["not finished"]
 
 [[trial]]
+why = "Stopped after 9 of 10 pairs, and 9 are too few"
+plain = [0.11, 0.11, 0.07, 0.05, 0.10, 0.07, 0.15, 0.06, 0.10]
+tool = [0.07, 0.11, 0.06, 0.03, 0.05, 0.06, 0.09, 0.06, 0.06]
+planned_pairs = 10
+change = -28.0
+range = [-42.0, -11.0]
+verdict = "NO VERDICT"
+reasons = ["not finished", "too few tasks or pairs"]
+
+[[trial]]
 why = "One run with the tool was killed. It cost between $0.02 and its limit of $0.50, and that decides the answer"
 plain = [0.11, 0.11, 0.07, 0.05, 0.10, 0.07, 0.15, 0.06, 0.10, 0.15]
 tool = [0.07, 0.11, 0.06, 0.03, 0.05, 0.06, 0.09, 0.06, 0.06, { from = 0.02, to = 0.50 }]
@@ -689,11 +718,25 @@ verdict = "NO VERDICT"
 reasons = ["a missing cost decides"]
 
 [[trial]]
+why = "The same, and the trial was stopped one pair before the end. Both reasons are shown"
+plain = [0.11, 0.11, 0.07, 0.05, 0.10, 0.07, 0.15, 0.06, 0.10, 0.15]
+tool = [0.07, 0.11, 0.06, 0.03, 0.05, 0.06, 0.09, 0.06, 0.06, { from = 0.02, to = 0.50 }]
+solved = [10, 9]
+planned_pairs = 11
+verdict = "NO VERDICT"
+reasons = ["not finished", "a missing cost decides"]
+
+[[trial]]
 why = "The same, with a low limit. Both ends give the same verdict, so it stands"
 plain = [0.11, 0.11, 0.07, 0.05, 0.10, 0.07, 0.15, 0.06, 0.10, 0.15]
 tool = [0.07, 0.11, 0.06, 0.03, 0.05, 0.06, 0.09, 0.06, 0.06, { from = 0.05, to = 0.10 }]
 solved = [10, 9]
+change = -28.9                      # with the missing cost against the tool
+range = [-40.4, -14.8]
+at_best = { change = -34.0, range = [-49.6, -13.3] }
 verdict = "SAVES, BUT SOLVED FEWER"
+claim = 45                          # against the tool: ruled out. In its favour: not ruled out
+answer = "CANNOT TELL"
 
 [[trial]]
 why = "Requests pass through the tool, and nobody looked at the provider's own numbers"
@@ -776,6 +819,36 @@ claim = 60
 answer = "CANNOT TELL"
 
 # ---------------------------------------------------------------------------------------
+# Which run counts: METHOD.md section 7 and trial-format.md section 5. Each list is how the runs
+# of one side of one pair ended. `counts` is the number of the run that counts, starting at 1.
+# ---------------------------------------------------------------------------------------
+
+[[attempts]]
+why = "The normal case"
+ended = ["finished"]
+counts = 1
+
+[[attempts]]
+why = "Hitting a limit is a result, and so is a crash of the agent"
+ended = ["crashed"]
+counts = 1
+
+[[attempts]]
+why = "A lost run cost money, but the next one counts"
+ended = ["lost", "time_limit"]
+counts = 2
+
+[[attempts]]
+why = "It has to run a third time"
+ended = ["rate_limit", "provider_error"]
+counts = "run again"
+
+[[attempts]]
+why = "Three technical failures. The last one counts, as not solved"
+ended = ["rate_limit", "provider_error", "not_started"]
+counts = 3
+
+# ---------------------------------------------------------------------------------------
 # Tasks solved: METHOD.md section 9
 # ---------------------------------------------------------------------------------------
 
@@ -827,6 +900,54 @@ spent = 2.40
 started_without_a_result = 1
 limit_per_run = 0.50
 may_start = false
+
+[[budget]]
+why = "Exactly the cap still fits. A computer that rounds gets 0.30000000000000004"
+cap = 0.30
+spent = 0.10
+started_without_a_result = 0
+limit_per_run = 0.20
+may_start = true
+
+# ---------------------------------------------------------------------------------------
+# The provider's own numbers: METHOD.md section 7. `ours` is the least and the most that one
+# side can have cost, in dollars, and `differs` is in percent.
+# ---------------------------------------------------------------------------------------
+
+[[provider]]
+why = "Exactly 2% apart is not more than 2%"
+ours = [1.00, 1.00]
+provider = 1.02
+differs = 2.0
+matches = true
+
+[[provider]]
+why = "The provider counted 60% more"
+ours = [1.00, 1.00]
+provider = 1.60
+differs = 60.0
+matches = false
+
+[[provider]]
+why = "One run has no final tokens, so ours is a range, and the provider's number is inside it"
+ours = [1.00, 1.50]
+provider = 1.30
+differs = 0.0
+matches = true
+
+[[provider]]
+why = "Above the range, so it counts from the upper end"
+ours = [1.00, 1.50]
+provider = 1.60
+differs = 6.7
+matches = false
+
+[[provider]]
+why = "Below the range, so it counts from the lower end"
+ours = [1.00, 1.50]
+provider = 0.90
+differs = -10.0
+matches = false
 
 # ---------------------------------------------------------------------------------------
 # Several tools at once, and the dead weight control: METHOD.md sections 7, 9 and 11

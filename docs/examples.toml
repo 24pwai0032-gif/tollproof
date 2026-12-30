@@ -574,6 +574,16 @@ replies = [
 ]
 cost = 0.05784
 
+[[repeat]]
+why = "The repeated result was empty, and its reply also did other work. Nobody paid, so it does not count"
+first_prompt = 10000
+replies = [
+    { output = 200, results = [0] },
+    { output = 150, repeats = [0] },
+    { output = 300 },
+]
+cost = 0
+
 # ---------------------------------------------------------------------------------------
 # Verdicts: METHOD.md section 9. One cost per task, or a list with one cost per run.
 # Unless it says otherwise: every planned pair is finished, the tool was on in every run,

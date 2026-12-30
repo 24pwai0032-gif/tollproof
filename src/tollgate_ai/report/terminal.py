@@ -42,6 +42,10 @@ class LeakRow:
     def cost(self) -> float:
         return sum(event.cost for event in self.events)
 
+    @property
+    def times_without_price(self) -> int:
+        return sum(event.without_price for event in self.events)
+
 
 def leak_rows(found: Scan) -> list[LeakRow]:
     """Every leak that happened, the most expensive one first. `--show 1` means the first one."""
@@ -64,13 +68,14 @@ def _all_leaks(found: Scan) -> list[LeakRow]:
 
 def report(found: Scan) -> str:
     spend, total = found.spend, found.total
+    whole = _money(total, found.replies_without_price > 0)
     lines = [
         f"Tollgate scan   {_period(found)}   {_count(found.sessions, 'session')}   "
         "nothing saved or sent",
         "All numbers are estimated, at list prices. Some model calls never reach the",
         "logs, so the real total is probably a bit higher.",
         "",
-        f"{f'Spend since {_when(found.since)[:10]}':<40}{_money(total):>10}",
+        f"{f'Spend since {_when(found.since)[:10]}':<40}{whole:>10}",
         "",
         "WHERE IT GOES",
     ]
@@ -101,7 +106,8 @@ def report(found: Scan) -> str:
         ("Shorter replies", "replies"),
     ):
         most = found.ceilings[kind]
-        lines.append(f"  {label:<33}at most  {_share(most, total):>6}{_money(most):>12}")
+        dollars = _money(most, without_price=not total)
+        lines.append(f"  {label:<33}at most  {_share(most, total):>6}{dollars:>12}")
     lines.append("  Real tools remove only part of this. A trial shows how much.")
     if found.ceiling_can_be_too_low:
         lines += [
@@ -113,7 +119,7 @@ def report(found: Scan) -> str:
     rows = leak_rows(found)
     for number, row in enumerate(rows, 1):
         times = _count(len(row.events), "time")
-        lines.append(f"  {number}  {row.label:<35}{_money(row.cost):>10}{times:>12}")
+        lines.append(f"  {number}  {row.label:<35}{_cost(row.events):>10}{times:>12}")
     if not rows:
         lines.append("  None found.")
     else:
@@ -162,18 +168,19 @@ def leak_details(found: Scan, number: int) -> str:
     row = leak_rows(found)[number - 1]
     events = sorted(row.events, key=lambda event: -event.cost)
     lines = [
-        f"{row.label}   {_period(found)}   {_count(len(events), 'time')}   {_money(row.cost)}",
+        f"{row.label}   {_period(found)}   {_count(len(events), 'time')}   {_cost(events)}",
         "Estimated, at list prices. Times are local.",
         "",
         f"  {'When':<18}{'Paid again for':>18}{'Cost':>12}{'Tool' if events[0].tools else '':>7}",
     ]
     for event in events[:MOST_ROWS]:
         size, tools = f"{event.tokens:,.0f} tokens", ", ".join(_tool_names(event))
-        when, cost = _when(event.time), _money(event.cost)
+        when, cost = _when(event.time), _cost([event])
         lines.append(f"  {when:<18}{size:>18}{cost:>12}   {tools}".rstrip())
     if rest := events[MOST_ROWS:]:
-        cost = _money(sum(event.cost for event in rest))
-        lines += ["", f"  And {len(rest)} smaller ones, {cost} together."]
+        lines += ["", f"  And {len(rest)} smaller ones, {_cost(rest)} together."]
+    if row.times_without_price:
+        lines += ["", "Not in the dollars: what replies without a known price paid."]
     return "\n".join(lines)
 
 
@@ -200,7 +207,12 @@ def as_json(found: Scan, number: int | None = None) -> str:
         "ceilings": found.ceilings,
         "ceiling_can_be_too_low": found.ceiling_can_be_too_low,
         "leaks": {
-            row.key: {"cost": row.cost, "times": len(row.events)} for row in _all_leaks(found)
+            row.key: {
+                "cost": row.cost,
+                "times": len(row.events),
+                "times_without_price": row.times_without_price,
+            }
+            for row in _all_leaks(found)
         },
         "reruns_and_error_streaks_cost": found.reruns_and_streaks_cost,
         "all_repeats_cost": found.all_repeats_cost,
@@ -215,6 +227,7 @@ def as_json(found: Scan, number: int | None = None) -> str:
                 "reason": event.reason,
                 "tokens": event.tokens,
                 "cost": event.cost,
+                "without_price": event.without_price,
             }
             for event in sorted(row.events, key=lambda event: -event.cost)
         ]
@@ -247,12 +260,23 @@ def _count(number: int, one: str, more: str = "") -> str:
     return f"{number:,} {one if number == 1 else more or one + 's'}"
 
 
-def _money(dollars: float) -> str:
+def _money(dollars: float, without_price: bool = False) -> str:
+    """An unknown price must never look like $0.00. `>$0.40` means that we only know a part."""
+    if without_price:
+        cents = int(100 * dollars)  # rounded down, because more than that was paid for sure
+        return f">${cents / 100:,.2f}" if cents > 0 else "unknown"
     return "<$0.01" if 0 < dollars < 0.005 else f"${max(dollars, 0.0):,.2f}"
 
 
+def _cost(events: list[LeakEvent]) -> str:
+    dollars = sum(event.cost for event in events)
+    return _money(dollars, any(event.without_price for event in events))
+
+
 def _share(dollars: float, total: float) -> str:
-    percent = 100 * dollars / total if total else 0.0
+    if not total:
+        return "?"
+    percent = 100 * dollars / total
     return "<1%" if 0 < percent < 0.5 else f"{percent:.0f}%"
 
 

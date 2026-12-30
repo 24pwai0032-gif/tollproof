@@ -4,7 +4,7 @@ The lists and patterns are the ones in that document. A test compares them.
 """
 
 import re
-from collections.abc import Iterable
+from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import timedelta
 from itertools import pairwise
@@ -20,6 +20,15 @@ from tollgate_ai.logs.reader import (
 )
 from tollgate_ai.scan.split import Bill
 
+
+@dataclass(slots=True)
+class Cost:
+    """What a leak cost, as far as we know."""
+
+    dollars: float = 0.0
+    without_price: bool = False  # a reply without a known price paid for some of it
+
+
 # --- Cold restarts
 
 AFTER_A_BREAK, OTHER_REASON, UNKNOWN = "after a break", "other reason", "unknown"
@@ -32,7 +41,7 @@ class Restart:
     reply: Reply
     reason: str
     missed: int  # tokens
-    cost: float
+    cost: Cost
 
 
 def find_restarts(bills: list[Bill]) -> list[Restart]:
@@ -54,7 +63,8 @@ def find_restarts(bills: list[Bill]) -> list[Restart]:
             waited = bill.reply.time - last.reply.time
             reason = AFTER_A_BREAK if waited > lasts else OTHER_REASON
         from_cache = missed * bill.prices.cache_read if bill.prices else 0.0
-        found.append(Restart(bill.reply, reason, missed, bill.paid(cached, old) - from_cache))
+        cost = Cost(bill.paid(cached, old) - from_cache, bill.prices is None)
+        found.append(Restart(bill.reply, reason, missed, cost))
     return found
 
 
@@ -213,18 +223,18 @@ def cleaned_error(text: str) -> str:
     return "\n".join(chosen)
 
 
-def cost_of_repeats(bills: list[Bill], repeats: set[str]) -> dict[str, float]:
+def cost_of_repeats(bills: list[Bill], repeats: set[str]) -> dict[str, Cost]:
     """What each repeat cost, by the ID of its call. Leaves out repeats that nobody paid for.
 
     A reply that did nothing but repeats was avoidable as a whole. Its own cost is shared equally
     between its repeats.
     """
-    costs: dict[str, float] = {}
+    costs: dict[str, Cost] = defaultdict(Cost)
 
-    def charge(calls: Iterable[str], dollars: float) -> None:
-        owners = list(calls)
-        for call in owners:
-            costs[call] = costs.get(call, 0.0) + dollars / len(owners)
+    def charge(bill: Bill, calls: list[str], dollars: float) -> None:
+        for call in calls:
+            costs[call].dollars += dollars / len(calls)
+            costs[call].without_price |= bill.prices is None
 
     marked: list[tuple[float, float, list[str]]] = []  # pieces of the prompt, and whose they are
     for bill in bills:
@@ -237,12 +247,13 @@ def cost_of_repeats(bills: list[Bill], repeats: set[str]) -> dict[str, float]:
         avoidable = bool(calls) and repeats.issuperset(calls) and not bill.reply.wrote_text
         if bill.counts:
             for start, end, owners in marked:
-                charge(owners, bill.paid(start, end))
+                if end > start:  # nobody pays for an empty result
+                    charge(bill, owners, bill.paid(start, end))
             if avoidable:
                 rest = bill.usage.prompt - sum(end - start for start, end, _ in marked)
                 prices = bill.prices
                 own = bill.usage.output * prices.output if prices else 0.0
-                charge(calls, own + (rest * prices.cache_read if prices else 0.0))
+                charge(bill, calls, own + (rest * prices.cache_read if prices else 0.0))
         if avoidable:
             written = bill.usage.prompt + bill.usage.output
             marked.append((bill.usage.prompt, written, calls))

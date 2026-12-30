@@ -7,7 +7,7 @@ from pathlib import Path
 from tollgate_ai.logs.prices import has_long_prompt
 from tollgate_ai.logs.reader import Log, Reply, Result, log_files, read_log
 from tollgate_ai.scan.ceiling import ceilings
-from tollgate_ai.scan.leaks import cost_of_repeats, find_repeats, find_restarts
+from tollgate_ai.scan.leaks import Cost, cost_of_repeats, find_repeats, find_restarts
 from tollgate_ai.scan.split import PARTS, Bill, split
 
 LEAKS = ("cold_restart", "rerun", "error_streak", "repeat_read")
@@ -17,12 +17,22 @@ LEAKS = ("cold_restart", "rerun", "error_streak", "repeat_read")
 class LeakEvent:
     """One time that money leaked."""
 
-    ids: list[str]  # of the tool calls, or of the reply after a cold restart
+    # The tokens that were paid for again, by the ID of the tool call, or of the reply after a
+    # cold restart.
+    sizes: dict[str, float]
     time: datetime | None
-    tokens: float  # paid for again
     cost: float
     tools: list[str] = field(default_factory=list)
     reason: str = ""
+    without_price: bool = False  # some of it had no known price, so it is not in the cost
+
+    @property
+    def ids(self) -> list[str]:
+        return list(self.sizes)
+
+    @property
+    def tokens(self) -> float:
+        return sum(self.sizes.values())
 
 
 @dataclass(slots=True)
@@ -131,9 +141,15 @@ def _add_leaks(
 ) -> None:
     """Add the leaks of one file. `seen` holds the repeats of the files before it."""
     for restart in find_restarts(bills):
-        reply = restart.reply
+        reply, cost = restart.reply, restart.cost
         found.leaks["cold_restart"].append(
-            LeakEvent([reply.id], reply.time, restart.missed, restart.cost, reason=restart.reason)
+            LeakEvent(
+                {reply.id: restart.missed},
+                reply.time,
+                cost.dollars,
+                reason=restart.reason,
+                without_price=cost.without_price,
+            )
         )
 
     repeats = find_repeats(log.events, {bill.reply.id for bill in bills if bill.cut})
@@ -154,17 +170,22 @@ def _add_leaks(
             # A resumed session can copy a repeat, and pay for it again. It stays one repeat.
             key = (leak, group[0].call.id)
             if key not in seen:
-                seen[key] = LeakEvent([], paid[0].time, 0.0, 0.0)
+                seen[key] = LeakEvent({}, paid[0].time, 0.0)
                 found.leaks[leak].append(seen[key])
             event = seen[key]
             for result in paid:
-                call = result.call
-                event.cost += costs[call.id]
-                if call.id not in event.ids:
-                    event.ids.append(call.id)
-                    event.tokens += sizes.get(call.id, 0.0)
-                    event.tools = sorted({*event.tools, call.tool})
+                call, cost = result.call, costs[result.call.id]
+                event.cost += cost.dollars
+                event.without_price |= cost.without_price
+                # A file that ends right after a result does not show how large it was.
+                size = max(sizes.get(call.id, 0.0), event.sizes.get(call.id, 0.0))
+                event.sizes[call.id] = size
+                event.tools = sorted({*event.tools, call.tool})
     reruns_and_streaks = ids["rerun"] | ids["error_streak"]
-    found.reruns_and_streaks_cost += sum(cost_of_repeats(bills, reruns_and_streaks).values())
     everything = reruns_and_streaks | ids["repeat_read"]
-    found.all_repeats_cost += sum(cost_of_repeats(bills, everything).values())
+    found.reruns_and_streaks_cost += _dollars(cost_of_repeats(bills, reruns_and_streaks))
+    found.all_repeats_cost += _dollars(cost_of_repeats(bills, everything))
+
+
+def _dollars(costs: dict[str, Cost]) -> float:
+    return sum(cost.dollars for cost in costs.values())

@@ -227,6 +227,29 @@ def test_a_repeat_that_two_files_paid_for_is_one_repeat(tmp_path: Path) -> None:
     assert event.cost == pytest.approx((avoidable + carried) / 1e6)
 
 
+@pytest.mark.parametrize("names", [("s1", "s2"), ("s2", "s1")])
+@pytest.mark.parametrize("ended", [True, False])
+def test_the_size_of_a_repeat_does_not_depend_on_the_file_names(
+    tmp_path: Path, names: tuple[str, str], ended: bool
+) -> None:
+    """In one file the size is unknown, because it ends there, or it is shared with a message."""
+    for number, name in enumerate(names, 3):
+        log = MadeUpLog(tmp_path / "demo" / f"{name}.jsonl")
+        log.reply(1, call(1, "Read", file_path="a.py"), write=10_000, output=100)
+        log.result(1, "total = 0")
+        log.reply(2, call(2, "Read", file_path="a.py"), read=10_000, write=500, output=100)
+        log.result(2, "total = 0")
+        if number == 3 and not ended:
+            log.message("Go on now.")
+        if number == 4 or not ended:
+            log.reply(number, text("Done."), read=10_500, write=500, output=20)
+        folder = log.path.parents[1]
+    (event,) = scan(folder).leaks["repeat_read"]
+    assert (event.ids, event.tokens) == (["toolu_2"], 400)
+    if ended:
+        assert event.cost == pytest.approx(0.0081)
+
+
 def test_a_streak_that_went_on_in_the_second_file_is_one_streak(tmp_path: Path) -> None:
     logs = [MadeUpLog(tmp_path / "demo" / name) for name in ("s1.jsonl", "s2.jsonl")]
     for failures, log in zip((3, 4), logs, strict=True):
@@ -358,6 +381,31 @@ def test_replies_without_a_price(tmp_path: Path) -> None:
     # They lost the cache too, but we do not know what that cost.
     assert [event.ids for event in found.leaks["cold_restart"]] == [["msg_2"], ["msg_3"], ["msg_4"]]
     assert sum(event.cost for event in found.leaks["cold_restart"]) == 0
+    assert all(event.without_price for event in found.leaks["cold_restart"])
+
+
+@pytest.mark.parametrize(
+    ("models", "dollars", "without_price"),
+    [
+        (("claude-opus-5-6", "claude-opus-5-6"), 0.0081, False),
+        (("claude-opus-9", "claude-opus-9"), 0, True),
+        (("claude-opus-5-6", "claude-opus-9"), 0.0041, True),  # the last reply carried the result
+        (("claude-opus-9", "claude-opus-5-6"), 0.0040, True),
+    ],
+)
+def test_a_repeat_without_a_price_is_not_free(
+    tmp_path: Path, models: tuple[str, str], dollars: float, without_price: bool
+) -> None:
+    log = MadeUpLog(tmp_path / "demo" / "s1.jsonl")
+    log.reply(1, call(1, "Read", file_path="a.py"), write=10_000, output=100)
+    log.result(1, "total = 0")
+    again = call(2, "Read", file_path="a.py")
+    log.reply(2, again, read=10_000, write=500, output=100, model=models[0])
+    log.result(2, "total = 0")
+    log.reply(3, text("Done."), read=10_500, write=500, output=20, model=models[1])
+    (event,) = scan(log.path.parents[1]).leaks["repeat_read"]
+    assert event.cost == pytest.approx(dollars)
+    assert (event.tokens, event.without_price) == (400, without_price)
 
 
 def test_web_searches_and_second_attempts(tmp_path: Path) -> None:

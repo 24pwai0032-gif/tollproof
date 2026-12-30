@@ -12,8 +12,10 @@ from tollgate_ai.scan import LeakEvent, Scan
 NOON = datetime(2026, 1, 1, 12, tzinfo=UTC)
 
 
-def leak(cost: float, tokens: float = 1_000, reason: str = "", tool: str = "") -> LeakEvent:
-    return LeakEvent(["id"], NOON, tokens, cost, [tool] if tool else [], reason)
+def leak(
+    cost: float, tokens: float = 1_000, reason: str = "", tool: str = "", no_price: bool = False
+) -> LeakEvent:
+    return LeakEvent({"id": tokens}, NOON, cost, [tool] if tool else [], reason, no_price)
 
 
 @pytest.fixture
@@ -74,9 +76,13 @@ Skipped: 2 log files behind a link that leads out of the log folder.""")
 
 
 def test_a_report_without_leaks_or_dollars() -> None:
+    """The day a new model comes out, Tollgate knows no price at all. That is not free."""
     text = report(Scan(days=1, sessions=1, replies=1, replies_without_price=1))
     assert "last day   1 session " in text
-    assert "$0.00" in text and " 0%" in text
+    assert "$0" not in text and "0%" not in text
+    assert "Spend since unknown                        unknown\n" in text
+    assert "  Command output                                 ?\n" in text
+    assert "  Shrinking command output         at most       ?     unknown\n" in text
     assert "LEAKS\n  None found." in text
     assert "add them up" not in text and "--show" not in text
 
@@ -88,6 +94,31 @@ def test_small_numbers_do_not_become_zero(found: Scan) -> None:
     assert "  Messages to the agent                        <1%\n" in text
     assert "  Notes that Claude Code adds                   0%\n" in text
     assert "Re-run commands, nothing changed       <$0.01      1 time\n" in text
+
+
+def test_a_leak_without_a_price_is_not_free(found: Scan) -> None:
+    assert "unknown" not in report(found) + leak_details(found, 4)
+    found.replies_without_price = 1
+    found.leaks["rerun"] = [
+        leak(0.0999, tool="Bash"),
+        leak(0.0551, tool="Bash", no_price=True),
+        leak(0.0049, tool="Bash", no_price=True),
+        leak(0, tool="Bash", no_price=True),
+    ]
+    text = report(found)
+    assert "Spend since 2026-11-30                     >$61.20\n" in text
+    assert "     >$0.15     4 times\n" in text  # never more than what we know: that is $0.1599
+    found.leaks["rerun"][:2] = []
+    assert "     unknown     2 times\n" in report(found)
+
+    found.leaks["rerun"][:0] = [leak(0.0999, tool="Bash"), leak(0.0551, tool="Bash", no_price=True)]
+    lines = leak_details(found, 4).splitlines()
+    assert lines[0].endswith("4 times   >$0.15")
+    assert [line.split()[-2] for line in lines[4:8]] == ["$0.10", ">$0.05", "unknown", "unknown"]
+    assert lines[8:] == ["", "Not in the dollars: what replies without a known price paid."]
+    result = json.loads(as_json(found, 4))
+    assert result["leaks"]["rerun"]["times_without_price"] == 3
+    assert [event["without_price"] for event in result["events"]] == [False, True, True, True]
 
 
 def test_there_are_two_kinds_of_cold_restarts(found: Scan) -> None:
@@ -138,7 +169,7 @@ def test_show_without_tools_and_with_many_events(found: Scan) -> None:
 
 def test_a_date_that_cannot_be_shown(found: Scan) -> None:
     for time in (None, datetime.min.replace(tzinfo=UTC), datetime.max.replace(tzinfo=UTC)):
-        found.leaks["rerun"] = [LeakEvent(["id"], time, 1, 99.0, ["Bash"])]
+        found.leaks["rerun"] = [LeakEvent({"id": 1}, time, 99.0, ["Bash"])]
         assert "$99.00" in leak_details(found, 1)
 
 
@@ -149,11 +180,12 @@ def test_json_has_the_same_numbers(found: Scan) -> None:
     assert result["spend"] == found.spend
     assert result["ceilings"]["all_tool_output"] == pytest.approx(18.36)
     assert datetime.fromisoformat(result["since"]) == found.since
-    assert result["leaks"]["cold_restart_break"] == {"cost": pytest.approx(5.10), "times": 9}
-    assert result["leaks"]["cold_restart_other"] == {"cost": 0, "times": 0}
+    cost, none = pytest.approx(5.10), {"cost": 0, "times": 0, "times_without_price": 0}
+    assert result["leaks"]["cold_restart_break"] == none | {"cost": cost, "times": 9}
+    assert result["leaks"]["cold_restart_other"] == none
     assert "events" not in result
     found.leaks["rerun"] = []
-    assert json.loads(as_json(found))["leaks"]["rerun"] == {"cost": 0, "times": 0}
+    assert json.loads(as_json(found))["leaks"]["rerun"] == none
 
     shown = json.loads(as_json(found, 3))
     assert shown["shown_leak"] == "error_streak"
@@ -164,6 +196,7 @@ def test_json_has_the_same_numbers(found: Scan) -> None:
         "reason": "",
         "tokens": 1_000,
         "cost": 0.16,
+        "without_price": False,
     }
     assert json.loads(as_json(found, 1))["events"][0]["reason"] == "after a break"
 
@@ -182,7 +215,7 @@ def test_json_has_the_same_numbers(found: Scan) -> None:
     ],
 )
 def test_only_plain_tool_names_are_shown(found: Scan, tool: str, shown: str) -> None:
-    found.leaks["rerun"] = [LeakEvent(["id"], NOON, 1, 99.0, [tool])]
+    found.leaks["rerun"] = [LeakEvent({"id": 1}, NOON, 99.0, [tool])]
     assert leak_details(found, 1).splitlines()[-1].endswith(f"$99.00   {shown}")
     assert json.loads(as_json(found, 1))["events"][0]["tools"] == [shown]
 

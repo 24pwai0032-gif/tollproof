@@ -355,6 +355,21 @@ def test_a_repeat_that_nobody_paid_for_does_not_count(session: Session) -> None:
     assert found(session.log, "repeat_read") == []
 
 
+@pytest.mark.parametrize("model", ["claude-opus-5-6", "claude-opus-9"])
+def test_nobody_pays_for_an_empty_result(log: MadeUpLog, model: str) -> None:
+    """The second search found nothing again. The first time its reply did other work too."""
+    search = {"command": "grep total app.py"}
+    log.reply(1, call(1, **search), write=10_000, output=100, model=model)
+    log.result(1, "")
+    log.reply(2, text("Again."), call(2, **search), read=10_000, write=100, output=100, model=model)
+    log.result(2, "")
+    log.reply(3, text("Done."), read=10_100, write=100, output=100, model=model)
+    assert found(log, "rerun") == []
+    log.reply(4, call(4, **search), read=10_200, write=100, output=100, model=model)
+    log.result(4, "")
+    assert found(log, "rerun") == [["toolu_4"]]  # that whole reply was avoidable
+
+
 def test_an_avoidable_reply_paid_for_itself(session: Session) -> None:
     session.read("app.py")
     session.read("app.py")

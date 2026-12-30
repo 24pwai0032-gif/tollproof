@@ -132,7 +132,7 @@ def test_cold_restarts_compare_with_the_last_prompt(case: dict[str, Any]) -> Non
     assert case["last_prompt"] - case["cache_read"] == case["missed"]
     assert [restart.missed for restart in found] == [case["missed"]] * case["counts"]
     if "cost" in case:
-        assert found[0].cost == pytest.approx(case["cost"])
+        assert found[0].cost.dollars == pytest.approx(case["cost"])
 
 
 @examples("restart_reason")
@@ -286,8 +286,8 @@ def session(first_prompt: int, replies: list[dict[str, Any]]) -> tuple[list[Bill
 def test_a_repeat_costs_what_the_session_would_have_saved(case: dict[str, Any]) -> None:
     bills, repeats = session(case["first_prompt"], case["replies"])
     costs = leaks.cost_of_repeats(bills, repeats)
-    assert set(costs) == repeats
-    assert sum(costs.values()) == pytest.approx(case["cost"])
+    assert set(costs) == (repeats if case["cost"] else set())
+    assert sum(cost.dollars for cost in costs.values()) == pytest.approx(case["cost"])
 
     without = [
         {"output": wanted["output"], "results": wanted.get("results", [])}

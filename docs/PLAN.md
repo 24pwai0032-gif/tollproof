@@ -200,9 +200,9 @@ One agent run ($0.0025) and a number of free start-ups showed:
 **Built:** the name and the license, automatic tests that also cover macOS, a README for `scan` with its limits, and everything in `docs/SECURITY.md` section 6 that does not need an account. `tests/try_install.py` installs the package like a stranger does. With Smart App Control on, Windows blocks the `tollproof` launcher. `python -m tollproof` works with a Python from python.org. With one that uv downloaded it depends on the version: 3.14.7 worked, 3.11.16 was blocked. The README says what to do then. On 30 December 2026, gitleaks 8.30.1 found no secrets in the full git history, merges included. It only knows common kinds of keys. CI looks again on every push and every week.
 
 **To publish, the user does this once:**
-1. **Done on 30 December 2026:** `main` is in the private repository `tollgate` on GitHub, and all tests pass there on Windows, macOS and Linux.
+1. **Done on 30 December 2026:** `main` is in the private repository `tollproof` on GitHub, and all tests pass there on Windows, macOS and Linux.
 2. Turn on two-factor login on GitHub and PyPI.
-3. Rename that repository to `tollproof`, because all links in the README and the steps below use this name.
+3. **Done on 30 December 2026:** that repository has its final name, which all links in the README and the steps below use. It was called `tollgate` before. Its short description on GitHub still tells about an older idea, so replace it before the next step.
 4. Make the repository public. That cannot really be undone. The email address in the commits becomes public with it. It already is in other repositories of the author, so we keep it. **Right after that, turn on private vulnerability reporting** in the settings. GitHub does not offer it for a private repository. Check it with `gh api repos/24pwai0032-gif/tollproof/private-vulnerability-reporting`, which must say `true`. Tell nobody about the project before that.
 5. In the same settings, turn on Dependabot alerts, and secret scanning with push protection. Make an environment called `pypi` that needs your approval.
 6. On PyPI, under "Publishing", add a pending publisher: project `tollproof`, your GitHub name, repository `tollproof`, workflow `release.yml`, environment `pypi`.

@@ -134,8 +134,13 @@ def test_the_tip_belongs_to_the_biggest_leak(found: Scan) -> None:
     assert "/compact" not in text
     found.leaks["cold_restart"] = []
     assert "Biggest leak" not in report(found)
-    found.days = 7
-    assert "tollproof scan --days 7 --show 1" in report(found)
+
+
+def test_the_last_line_works_for_people_without_the_command(found: Scan) -> None:
+    """After `uvx tollproof scan` there is no `tollproof` command to copy from the report."""
+    last = report(found).splitlines()[-1]
+    assert last == "Add --show 1 to the command for the times and costs of the first leak."
+    assert "tollproof scan" not in report(found)
 
 
 def test_every_event_is_in_one_row(found: Scan) -> None:

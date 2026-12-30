@@ -16,7 +16,6 @@ from typing import Any
 from tollproof.scan import LeakEvent, Scan
 from tollproof.scan.leaks import AFTER_A_BREAK
 
-USUAL_DAYS = 30
 MOST_ROWS = 20
 WIDTH = 78
 # The tools that come with Claude Code: docs/log-format.md section 3. Others can have private names.
@@ -140,11 +139,8 @@ def report(found: Scan) -> str:
         if rows[0].tip:
             tip = f"Biggest leak: {_count(len(rows[0].events), 'time')} {rows[0].tip}"
             lines += ["", *textwrap.wrap(tip, WIDTH)]
-        days = "" if found.days == USUAL_DAYS else f" --days {found.days}"
-        lines += [
-            "",
-            f"Details:  tollproof scan{days} --show 1   times and costs, never any text",
-        ]
+        # Not a whole command to copy: after `uvx tollproof scan` there is no `tollproof` command.
+        lines += ["", "Add --show 1 to the command for the times and costs of the first leak."]
     if missing := notes(found):
         lines += [""]
         for note in missing:

@@ -32,14 +32,12 @@ def main(
         ),
     ] = False,
 ) -> None:
-    """Tells you if a token saver really saves you money, tested on your own code."""
+    """Could a token saver save you money? Find out from your own Claude Code logs."""
 
 
 @app.command("scan")
 def scan_command(
-    days: Annotated[
-        int, typer.Option(min=1, max=3650, help="How many days to look back.")
-    ] = terminal.USUAL_DAYS,
+    days: Annotated[int, typer.Option(min=1, max=3650, help="How many days to look back.")] = 30,
     show: Annotated[
         int | None,
         typer.Option(

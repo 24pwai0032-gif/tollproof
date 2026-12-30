@@ -75,7 +75,7 @@ Biggest leak: 9 times a session went on after the cache had expired, and paid
 for its old context again. Before a long break, type /compact, or start a new
 session afterwards.
 
-Details:  tollproof scan --show 1   times and costs, never any text
+Add --show 1 to the command for the times and costs of the first leak.
 ```
 
 Some Windows PCs block the `tollproof` launcher (Smart App Control). There, use `uvx --from tollproof python -m tollproof scan`.

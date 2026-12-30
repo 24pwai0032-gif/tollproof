@@ -47,6 +47,10 @@ def main() -> int:
             "pip": lambda here: with_pip(here, wheel),
             "the oldest packages we allow": lambda here: with_oldest(here, wheel),
         }
+        if os.name == "nt" and "CI" not in os.environ:  # GitHub has no Python of its own that fits
+            ways["uvx, with a Python that is not from uv"] = lambda here: (
+                ["tool", "run", "--no-managed-python", "--from", wheel, "python", "-m", "tollproof"]
+            )
         with ThreadPoolExecutor(max_workers=2) as pool:
             tries = {way: pool.submit(try_it, how, temp, logs) for way, how in ways.items()}
         said = {way: tried.result() for way, tried in tries.items()}

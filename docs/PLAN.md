@@ -197,7 +197,7 @@ One agent run ($0.0025) and a number of free start-ups showed:
 6. A fake key planted in a made-up log never shows up in any output, with any option.
 
 ### Phase 2: publish scan, then ask people
-**Built:** the name and the license, tests on macOS, a README for `scan` with its limits, and everything in `docs/SECURITY.md` section 6 that does not need an account. `tests/try_install.py` installs the package like a stranger does. With Smart App Control on, Windows blocks the `tollproof` launcher and `python -m tollproof` works. The full git history holds no secrets.
+**Built:** the name and the license, tests on macOS, a README for `scan` with its limits, and everything in `docs/SECURITY.md` section 6 that does not need an account. `tests/try_install.py` installs the package like a stranger does. With Smart App Control on, Windows blocks the `tollproof` launcher. `python -m tollproof` works with a Python from python.org. With one that uv downloaded it depends on the version: 3.14.7 worked, 3.11.16 was blocked. The README says what to do then. The full git history holds no secrets.
 
 **To publish, the user does this once:**
 1. Every commit holds the author's email address. Before the first push, decide to keep it, or replace it with GitHub's no-reply address.

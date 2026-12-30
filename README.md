@@ -20,6 +20,8 @@ This needs [uv](https://docs.astral.sh/uv/getting-started/installation/). Withou
 uvx --from tollproof python -m tollproof scan
 ```
 
+If Windows blocks that too, the reason is the Python that uv downloaded. Install one from [python.org](https://www.python.org/downloads/), and write `uvx --no-managed-python` instead of `uvx`.
+
 ## What you get
 
 An example, with made-up numbers:

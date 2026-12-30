@@ -142,9 +142,18 @@ def test_the_readme_only_names_commands_and_options_that_exist() -> None:
     assert set(re.findall(r"tollproof ([a-z]+)", README)) <= {*commands, "launcher", "python"}
     options = {name for option in commands["scan"].params for name in option.opts}
     named = set(re.findall(r"(?<![\w-])--[a-z-]+", README))
-    assert {"--show", "--days", "--json"} <= named <= options | {"--from"}
+    assert {"--show", "--days", "--json"} <= named <= options | {"--from", "--no-managed-python"}
     assert f"the {MOST_ROWS} most expensive times" in README
     assert f"Python {PROJECT['requires-python'].removeprefix('>=')} or newer" in README
+
+
+def test_people_with_smart_app_control_get_two_ways_around_it() -> None:
+    """Windows can also block the Python that uv downloads. tests/try_install.py tries both ways."""
+    help_for_them = README.split("An Application Control policy has blocked this file")[1]
+    help_for_them = help_for_them.split("\n## ")[0]
+    assert "\nuvx --from tollproof python -m tollproof scan\n" in help_for_them
+    assert "write `uvx --no-managed-python` instead of `uvx`" in help_for_them
+    assert "https://www.python.org/downloads/" in help_for_them
 
 
 def shape(value: Any) -> Any:

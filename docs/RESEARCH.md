@@ -41,7 +41,7 @@ How far to trust each number:
 
 | Tool | What it does | What it does not do |
 |---|---|---|
-| [`claude plugin eval`](https://code.claude.com/docs/en/plugin-evals) from Anthropic, early access | Runs a plugin's test cases with and without the plugin, 3 times each, with a spending limit and an HTML report | Judges quality, not cost. No ranges. The plugin's author writes the cases. Plugins only |
+| [`claude plugin eval`](https://code.claude.com/docs/en/plugin-evals) from Anthropic, early access | Runs a plugin's test cases with and without the plugin, 3 times each, with a spending limit and an HTML report | Judges quality. It shows the cost but gives no verdict on it. No ranges. The plugin's author writes the cases. Plugins only |
 | [prove-it](https://github.com/kim40404/prove-it), December 2026. **The closest one, and moving fast** | Tests skills, instruction files, MCP servers and other setup files on tasks from your git history, with hidden tests. Gives a verdict on cost, tokens and tasks solved, with ranges and an HTML report | Runs in git worktrees, where the real fix can be found. Runs on your own machine without permission checks. No proxies, no proof that the tool was on, no resume or budget cap yet. Its verdict is about the tasks tested, not about new ones |
 | [agent-ab](https://github.com/h-a-forster/agent-ab), October 2026 | Careful paired tests with resume, budget and clean grading | The verdict is about tasks solved, not cost. We found no tasks from git history |
 | `/usage` and `claude plugin details` in Claude Code | Show usage by skill, plugin and MCP server, and the fixed cost of a plugin | Do not say what a tool would save |
@@ -55,7 +55,7 @@ How far to trust each number:
 3. Proof that the tested tool was really on, for every kind of tool, including proxies and tools that must be installed.
 4. A published number for how often the test itself is wrong.
 
-A cost verdict on your own code is no longer unique, because prove-it has one. So `scan` comes out first, and before building the trial engine we check whether joining prove-it or agent-ab is better than building our own. Both are open source under the MIT license. Anthropic could also add a cost verdict to `claude plugin eval`. Look again before every phase.
+A cost verdict on your own code is no longer unique, because prove-it has one. So `scan` comes out first. Section 10 looks at whether joining prove-it or agent-ab is better than building our own engine. Both are open source under the MIT license. Anthropic could also add a cost verdict to `claude plugin eval`. Look again before every phase.
 
 ## 4. What we checked ourselves
 
@@ -74,6 +74,7 @@ A cost verdict on your own code is no longer unique, because prove-it has one. S
 | Can personal notes get into a trial by accident? | Yes, in three ways, even with `--setting-sources project`. See `docs/log-format.md` section 7 |
 | Where is the leak? | On the first laptop we checked, coming back to a session after its cache had expired cost far more than all exact repeats together. This is one laptop. Phase 2 asks more people |
 | Can an agent find the answer in a git worktree? | Yes. `git log --all` shows the real fix |
+| Does prove-it's newest rule find savings that are not there? | Not for a tool that changes nothing at all: PROVEN in 1 to 2% of 2,500 made-up trials with 5 tasks and 5 runs each. But when a tool helps some tasks, hurts others and changes nothing on average, it said PROVEN in 8 to 18%, depending on how much code size and time move apart from the cost. Our rule said SAVES in about 3% of the same trials. This is not a mistake in prove-it. It answers if the tool changed these tasks, and we want to know about the next one. We rebuilt its rule from its source (commit `5c08956`) and used the small tasks of `docs/METHOD.md` section 12 |
 | Do we need `numpy` and `scipy`? | No. A small function gives the same values as printed t tables. The two packages take about 150 MB |
 
 ## 5. Why the plan looks like this
@@ -145,3 +146,32 @@ From the [hooks](https://code.claude.com/docs/en/hooks), [headless](https://code
 
 - [Labelled agent runs](https://huggingface.co/datasets/huiminz3/How_Do_AI_Agents_Waste_Your_Money) from the first paper: 5,763 runs, 88,621 turns, CC BY 4.0. You need a free Hugging Face login and must accept its terms. The labels came from an AI judge, and we found no check against human judges in the paper. Treat them as a useful reference, not the truth.
 - [agent-ab](https://github.com/h-a-forster/agent-ab) publishes the cost of its own runs, which we used in section 4.
+
+## 10. Build our own trial engine, or join one?
+
+Compared on 30 December 2026 with Part B of `docs/METHOD.md`, by reading their code and documents. We did not run them. prove-it is at commit `5c08956`, agent-ab at `7d1bdb9`, and `claude plugin eval` is the one in Claude Code 2.1.358.
+
+| What our method asks for | prove-it | agent-ab | `claude plugin eval` |
+|---|---|---|---|
+| Every kind of tool | Skills, instruction files and anything that is a file in the repo, such as an MCP setup. No proxies or tools that must be installed | Files, model, effort and prompt. Plugins, MCP servers and proxies only with options you write yourself | One plugin |
+| Proof that the tool was on | No | Partly. It notes when the two sides loaded different things | Only if a test case checks for it |
+| Nothing personal gets in | Partly. It relies on `--setting-sources`, which lets some notes in (section 4) | **Yes,** and it checks every run | **Yes** |
+| Which side goes first is random | No. It keeps the order of the config file, where plain normally comes first and pays for the cold cache | **Yes** | Not documented |
+| Both sides start warm | No | No | No |
+| Every planned run counts | No. A run without a cost is left out of the cost | No. Technical failures are left out | They score 0 |
+| Spending cap | No, it is on the roadmap | Yes, but parallel runs can go over it | Yes, with the same gap |
+| Resume | No, it is on the roadmap | **Yes** | No |
+| Clean grading | No. Hidden tests run in the agent's own folder, so a changed `package.json` or `conftest.py` counts | **Yes,** in a clean copy | No hidden tests. It uses patterns, or a second model as the judge |
+| Tasks from your git history | Yes, but the agent can find the real fix, and nothing checks that the tests fail before the fix and pass after it | No | No |
+| A cost verdict that also holds for new tasks | No, see section 4. Less code or less time can also give PROVEN | No verdict on cost. It shows the ratio with a bootstrap range | No, it only shows the cost |
+| Claim check | No | No | No |
+| How often the test itself is wrong | Not published | Only the power for tasks solved | Not published |
+| The tool never sees your key or your home folder | No. It runs on your computer without permission checks, and its README says so | No. It suggests a container, but the key is inside it | No. The plugin's hooks run as you, and its page says so |
+| Checked against the provider's own numbers | No | No | No |
+
+**Our choice: build.** None of them has the four things that matter most to us: a cost verdict that holds for the next task, a tool that never sees the key, proof that it was on, and a claim check. Adding them to prove-it would change how it isolates, orders, grades and judges, so little of it would stay. Its author also sells a hosted version, which matters if we ever think about joining.
+
+**But learn from agent-ab.** It is careful work in the same language, with no dependencies and an MIT license. It is not on PyPI, so our package cannot depend on it. Read these parts before writing our own, and keep its license text next to anything we copy:
+- `proc.py`: stops everything that an agent left running, on Windows too.
+- `workspace.py` and `checkrun.py`: grade in a clean copy, and make sure that tests really ran.
+- `_instructions_hook.py`: a hook that lists every instruction file that was loaded. It can check during a run what our start-up check looks for before it.

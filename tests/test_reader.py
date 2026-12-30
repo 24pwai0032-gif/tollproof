@@ -329,6 +329,13 @@ def test_a_line_that_is_not_text_is_skipped(log: MadeUpLog) -> None:
     assert (found.skipped, len(found.events)) == (1, 2)
 
 
+def test_a_byte_order_mark_does_no_harm(log: MadeUpLog) -> None:
+    """Some Windows editors put one in front of the first line."""
+    log.raw(b"\xef\xbb\xbf" + json.dumps(GOOD).encode())
+    assert kinds(log) == [Reply]
+    assert read_log(log.path).skipped == 0
+
+
 def test_known_types_that_we_do_not_need_are_not_skipped(log: MadeUpLog) -> None:
     log.line("api-request-blob", message={"role": "assistant", "content": []})
     log.line("call-started", toolUseId="toolu_1", name="Bash", input={"command": "ls"})

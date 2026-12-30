@@ -10,8 +10,13 @@ import tomllib
 from pathlib import Path
 
 import pytest
+from typer.main import get_command
+
+from tollproof.cli import app
+from tollproof.report.terminal import MOST_ROWS
 
 ROOT = Path(__file__).parents[1]
+README = (ROOT / "README.md").read_text(encoding="utf-8")
 GITHUB = ROOT / ".github"
 PROJECT = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
 WORKFLOWS = {path.name: path.read_text(encoding="utf-8") for path in GITHUB.glob("workflows/*")}
@@ -117,6 +122,25 @@ def test_ci_looks_for_known_holes_and_for_secrets() -> None:
 
 
 # --- What strangers read
+
+
+def test_the_readme_shows_the_real_report() -> None:
+    """The plan's example is compared with the real report in tests/test_report.py."""
+    plan = (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")
+    example = plan.split("$ uvx tollproof scan\n\n")[1].split("```")[0]
+    before, after = README.split(f"```\n{example}```")
+    assert before.endswith("An example, with made-up numbers:\n\n")
+    assert "## What it cannot tell you" in after
+
+
+def test_the_readme_only_names_commands_and_options_that_exist() -> None:
+    commands = get_command(app).commands
+    assert set(re.findall(r"tollproof ([a-z]+)", README)) <= {*commands, "launcher", "python"}
+    options = {name for option in commands["scan"].params for name in option.opts}
+    named = set(re.findall(r"(?<![\w-])--[a-z-]+", README))
+    assert {"--show", "--days", "--json"} <= named <= options | {"--from"}
+    assert f"the {MOST_ROWS} most expensive times" in README
+    assert f"Python {PROJECT['requires-python'].removeprefix('>=')} or newer" in README
 
 
 def test_security_problems_can_be_reported_in_private() -> None:

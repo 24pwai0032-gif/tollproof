@@ -67,9 +67,11 @@ session afterwards.
 Add --show 1 to the command for the times and costs of the first leak.
 ```
 
-**"At most" is a ceiling, not a saving.** The 14% for command output means: if all command output cost nothing, this person would pay 14% less. Real tools remove only part of it. A tool that promises far more than your ceiling can only do that by making the agent take fewer steps, or by using a cheaper model.
+**"At most" is a ceiling, not a saving.** The 14% for command output means: if all command output cost nothing, and the agent took the same steps with the same model, prices and cache, this person would pay 14% less. Real tools remove only part of it.
 
-**Leaks** are things that you paid for more than once, such as the same unchanged file.
+A tool can only beat your ceiling by changing one of those things, for example with fewer steps or a cheaper model. The price can change too: Haiku 5.5 costs 5 times as much for prompts over 100,000 tokens, so a tool that keeps them shorter can save far more. If you had such prompts, the report says so.
+
+**Leaks** are things that you paid for more than once, such as a file that was read again with the same result.
 
 These options help you look closer:
 

@@ -209,6 +209,22 @@ def test_the_readme_shows_the_real_report() -> None:
     assert "## What it cannot tell you" in after
 
 
+def test_the_readme_says_when_a_ceiling_holds() -> None:
+    """It is not a strict limit: docs/METHOD.md section 4 says when a tool can save more."""
+    ceiling = README.split('**"At most" is a ceiling, not a saving.**')[1].split("**Leaks**")[0]
+    assert "the same steps with the same model, prices and cache" in ceiling
+    assert "Haiku 5.5 costs 5 times as much for prompts over 100,000 tokens" in ceiling
+
+
+def test_nobody_is_told_that_a_file_did_not_change() -> None:
+    """The logs cannot show that: docs/METHOD.md section 5. A file can change and change back."""
+    texts = [README, *(path.read_text("utf-8") for path in GITHUB.rglob("*.*") if path.is_file())]
+    texts += [path.read_text("utf-8") for path in (ROOT / "src" / "tollproof").rglob("*.py")]
+    assert not [text for text in texts if "unchanged" in text]
+    (leaks,) = [line for line in README.splitlines() if line.startswith("**Leaks**")]
+    assert "with the same result" in leaks
+
+
 def test_the_readme_only_names_commands_and_options_that_exist() -> None:
     commands = get_command(app).commands
     assert set(re.findall(r"tollproof ([a-z]+)", README)) <= {*commands, "launcher", "python"}
@@ -262,6 +278,26 @@ def test_security_problems_can_be_reported_in_private() -> None:
     policy = (GITHUB / "SECURITY.md").read_text(encoding="utf-8")
     assert f"({PROJECT['urls']['Source']}/security/advisories/new)" in policy
     assert "Never send real log lines" in policy
+    # GitHub has that form only for public repositories, and only once it is turned on.
+    assert "If that form does not open, open a normal issue" in policy
+
+
+def test_nobody_hears_of_the_project_before_they_can_report_in_private() -> None:
+    plan = (ROOT / "docs" / "PLAN.md").read_text(encoding="utf-8")
+    steps = plan.split("the user does this once:**\n")[1].split("\n\n")[0].splitlines()
+    (public,) = [n for n, step in enumerate(steps) if "ake the repository public" in step]
+    (release,) = [n for n, step in enumerate(steps) if "Push the tag" in step]
+    assert "Right after that, turn on private vulnerability reporting" in steps[public]
+    assert public < release
+    assert plan.index("Push the tag") < plan.index("Send at least 5 people the message")
+
+
+def test_nobody_is_asked_for_a_command_that_they_do_not_have() -> None:
+    """`uvx tollproof scan` does not install a `tollproof` command."""
+    for path in (GITHUB / "SECURITY.md", *GITHUB.glob("ISSUE_TEMPLATE/*.yml")):
+        text = path.read_text(encoding="utf-8")
+        assert "`uvx tollproof " in text, path.name
+        assert not re.search(r"`(python -m )?tollproof ", text), path.name
 
 
 def test_links_to_our_own_repository_lead_somewhere() -> None:
@@ -288,3 +324,4 @@ def test_nobody_is_asked_for_real_log_lines() -> None:
     numbers = forms["scan-numbers.yml"]
     assert "tollproof scan --json" in numbers
     assert "public" in numbers and "required: true" in numbers.split("id: permission")[1]
+    assert "Without `--days` and `--show`" in numbers and "only once" in numbers

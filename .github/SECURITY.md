@@ -1,8 +1,8 @@
 # Reporting a security problem
 
-Please do not open a public issue for it. Use the [private form](https://github.com/24pwai0032-gif/tollproof/security/advisories/new) instead.
+Please do not describe it in a public issue. Use the [private form](https://github.com/24pwai0032-gif/tollproof/security/advisories/new) instead. If that form does not open, open a normal issue that only says that you found a security problem, without any details. Then we agree on a private way.
 
-Say which version you used (`tollproof --version`), on which system, and which steps show the problem. **Never send real log lines.** They can hold your code, your prompts and your keys. Made-up ones are enough.
+Say which version you used, on which system, and which steps show the problem. For the version, run your command with `--version` instead of `scan`, for example `uvx tollproof --version`. **Never send real log lines.** They can hold your code, your prompts and your keys. Made-up ones are enough.
 
 These matter most:
 

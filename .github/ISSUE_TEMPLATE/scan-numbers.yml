@@ -4,13 +4,14 @@ body:
   - type: markdown
     attributes:
       value: |
-        `tollproof scan --json` prints counts, tokens, estimated dollars, the time of the oldest reply, and the names of Claude models that it could not price. Nothing else in it comes from your logs. Have a look before you send it.
+        `uvx tollproof scan --json` prints counts, tokens, estimated dollars, the time of the oldest reply, and the names of Claude models that it could not price. Nothing else in it comes from your logs. Have a look before you send it.
 
         **Issues are public, also for people you do not know.** They will see your GitHub name next to your estimated spend.
   - type: textarea
     id: numbers
     attributes:
-      label: Output of `tollproof scan --json`
+      label: Output of `uvx tollproof scan --json`
+      description: Without `--days` and `--show`, so that everyone's numbers cover 30 days. Please send it only once.
       render: json
     validations:
       required: true

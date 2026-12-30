@@ -16,7 +16,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: Output of `tollproof --version`, and your system
+      label: Which version, and which system?
+      description: For the version, run your command with `--version` instead of `scan`. For example `uvx tollproof --version`, or `uvx --from tollproof python -m tollproof --version`.
       placeholder: tollproof 0.1.0, Windows 11
     validations:
       required: true

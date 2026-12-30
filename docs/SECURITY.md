@@ -88,8 +88,9 @@ Risk: it runs on the agent's tool calls.
 - Pin GitHub Actions to exact commits. Two-factor login on GitHub and PyPI.
 - Publish with PyPI trusted publishing, so no long-lived token is stored. The job that can sign in to PyPI only uploads. It runs none of our code and nobody's packages.
 - A release starts only from a version tag, and only after every test has passed.
-- The package holds our code and the license. Nothing from `docs/`, `tests/` or a log gets in.
-- Before going public: add a private way to report security bugs and scan the full git history for secrets.
+- The package holds our code and the license. Nothing from `docs/`, `tests/` or a log gets in. So the check compares it with a list of files, never with the folder that it was built from.
+- Before going public: scan the full git history for secrets, merges included.
+- Before anyone hears of the project, and before the first release: a private way to report security bugs that works. GitHub has [its private form](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/configure-vulnerability-reporting/configure-for-a-repository) only for public repositories, so turn it on right after the switch. `.github/SECURITY.md` says what to do if the form does not open.
 
 ## Tests that must exist
 
@@ -100,7 +101,8 @@ Risk: it runs on the agent's tool calls.
 | 1 | A link in the log folder never makes `scan` read a file outside it |
 | 1, 7 | A hostile file name, tool name or plugin name cannot control the terminal or run a script in the report |
 | 2 | Every GitHub Action is pinned to an exact commit, no workflow has a stored login, and only the upload job can sign in to PyPI |
-| 2 | The package holds nothing but our code and the license, and works when a stranger installs it |
+| 2 | A file that is not on the list keeps the package from being accepted. The package works when a stranger installs it |
+| 2 | The search for secrets also sees what a merge changed |
 | 3 | The fake key never shows up in a run record, a report or an export. A field that is not on the list is refused. A task or MCP tool with a private name keeps it out of the export |
 | 3 | Killed at any moment, a trial loses no run and hides no cost. No run starts that does not fit under the cap |
 | 3, 5 | No attempt to fool the grader counts as solved. Nothing that one run leaves behind changes the grading or the next run |

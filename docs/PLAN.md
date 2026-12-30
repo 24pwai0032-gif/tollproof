@@ -1,6 +1,6 @@
 # Tollproof build plan
 
-**Status, 30 December 2026:** Phases 0 and 1 are done: `tollproof scan` works, it gives the same numbers as Astra on all 70 made-up logs, and the 13 findings of the review are settled. Phase 2 is ready to publish, but not done: the code is only in a private repository on GitHub, and nobody else has tried it. The next steps are in section 4, Phase 2.
+**Status, 30 December 2026:** Phases 0 and 1 are done: `tollproof scan` works, it gives the same numbers as Astra on all 70 made-up logs, and the 13 findings of the review are settled. Phase 2 is ready to publish, and the 12 findings of its review are settled too. It is not done: the code is only in a private repository on GitHub, and nobody else has tried it. The next steps are in section 4, Phase 2.
 
 ## 1. The product
 
@@ -197,23 +197,23 @@ One agent run ($0.0025) and a number of free start-ups showed:
 6. A fake key planted in a made-up log never shows up in any output, with any option.
 
 ### Phase 2: publish scan, then ask people
-**Built:** the name and the license, automatic tests that also cover macOS, a README for `scan` with its limits, and everything in `docs/SECURITY.md` section 6 that does not need an account. `tests/try_install.py` installs the package like a stranger does. With Smart App Control on, Windows blocks the `tollproof` launcher. `python -m tollproof` works with a Python from python.org. With one that uv downloaded it depends on the version: 3.14.7 worked, 3.11.16 was blocked. The README says what to do then. The full git history holds no secrets.
+**Built:** the name and the license, automatic tests that also cover macOS, a README for `scan` with its limits, and everything in `docs/SECURITY.md` section 6 that does not need an account. `tests/try_install.py` installs the package like a stranger does. With Smart App Control on, Windows blocks the `tollproof` launcher. `python -m tollproof` works with a Python from python.org. With one that uv downloaded it depends on the version: 3.14.7 worked, 3.11.16 was blocked. The README says what to do then. On 30 December 2026, gitleaks 8.30.1 found no secrets in the full git history, merges included. It only knows common kinds of keys. CI looks again on every push and every week.
 
 **To publish, the user does this once:**
 1. **Done on 30 December 2026:** `main` is in the private repository `tollgate` on GitHub, and all tests pass there on Windows, macOS and Linux.
 2. Turn on two-factor login on GitHub and PyPI.
 3. Rename that repository to `tollproof`, because all links in the README and the steps below use this name.
-4. When Astra's review is settled, make the repository public. That cannot really be undone. The email address in the commits becomes public with it. It already is in other repositories of the author, so we keep it.
-5. In its settings, turn on private vulnerability reporting, Dependabot alerts, and secret scanning with push protection. Make an environment called `pypi` that needs your approval.
+4. Make the repository public. That cannot really be undone. The email address in the commits becomes public with it. It already is in other repositories of the author, so we keep it. **Right after that, turn on private vulnerability reporting** in the settings. GitHub does not offer it for a private repository. Check it with `gh api repos/24pwai0032-gif/tollproof/private-vulnerability-reporting`, which must say `true`. Tell nobody about the project before that.
+5. In the same settings, turn on Dependabot alerts, and secret scanning with push protection. Make an environment called `pypi` that needs your approval.
 6. On PyPI, under "Publishing", add a pending publisher: project `tollproof`, your GitHub name, repository `tollproof`, workflow `release.yml`, environment `pypi`.
 7. Push the tag `v0.1.0` and approve the release.
 
 **Then ask people:**
 - Send at least 5 people the message at the end of section 7. They can choose to send back the `--json` output. The message says what is in it.
-- Save what each person sent as one file in `.tollproof/findings/`, which git ignores. `uv run python tests/findings.py .tollproof/findings` works out the answers. Its rules were fixed before the first numbers came in.
+- Save what each person sent as one file in `.tollproof/findings/`, which git ignores. Keep only the newest one of each person. It has to be plain `--json`, without `--days` and `--show`. `uv run python tests/findings.py .tollproof/findings` works out the answers. Its rules were fixed before the first numbers came in.
 - With their permission, write the results in `docs/findings.md`.
 
-**Done when:** a stranger has run it without help, and `docs/findings.md` answers three questions: how high are the ceilings, which leak costs most, and does the guard have a reason to exist? Mark error streaks and re-runs together, so that nothing counts twice. If they are under 3% of spend for more than half of the people who sent results, drop the guard.
+**Done when:** a stranger has run it without help, and `docs/findings.md` answers three questions: how high are the ceilings, which leak costs most, and does the guard have a reason to exist? Mark error streaks and re-runs together, so that nothing counts twice. If they are under 3% of spend for more than half of the people who sent results, drop the guard. Exactly 3% is not under 3%. If a missing price could change someone's answer, that person does not count as under 3% either.
 
 **Then decide: build our own trial engine, or join one?** We compared the newest versions of prove-it, agent-ab and `claude plugin eval` with Part B of `docs/METHOD.md`. The list of what each one misses is in `docs/RESEARCH.md` section 10. **Our choice is to build,** and to learn from agent-ab where it is ahead. The user can still change that before Phase 3 starts.
 

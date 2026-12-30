@@ -69,6 +69,10 @@ def _is_number(value: Any) -> bool:
     return type(value) in (int, float) and (value == 0 or TOO_SMALL <= value < TOO_LARGE)
 
 
+def _is_count(value: Any) -> bool:
+    return type(value) is int and _is_number(value)
+
+
 def or_null(check: Check) -> Check:
     return lambda value: None if value is None else check(value)
 
@@ -105,8 +109,8 @@ def _time(value: Any) -> datetime:
 
 NUMBER = rule("a number of 0 or more", _is_number)
 OVER_ZERO = rule("a number over 0", lambda value: _is_number(value) and value > 0)
-COUNT = rule("a whole number of 0 or more", lambda value: type(value) is int and _is_number(value))
-COUNT_FROM_1 = rule("a whole number over 0", lambda value: COUNT(value) > 0)
+COUNT = rule("a whole number of 0 or more", lambda value: _is_count(value))
+COUNT_FROM_1 = rule("a whole number over 0", lambda value: _is_count(value) and value > 0)
 YES_OR_NO = rule("true or false", lambda value: isinstance(value, bool))
 HASH = text("a SHA-256 hash", r"[0-9a-f]{64}")
 TASK_NAME = text("1 to 40 of a-z, 0-9 and -, without a - at the start", r"[a-z0-9][a-z0-9-]{0,39}")

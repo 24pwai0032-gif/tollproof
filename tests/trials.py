@@ -50,6 +50,18 @@ def tool(name: str = "saver", **changes: Any) -> dict[str, Any]:
     return made | changes
 
 
+def tool_text(about: dict[str, Any], install: Sequence[Sequence[str]] = ()) -> str:
+    """The same tool as a file that a user writes. JSON and TOML write these values alike."""
+
+    def lines(values: dict[str, Any]) -> list[str]:
+        return [f"{key} = {json.dumps(value)}" for key, value in values.items()]
+
+    given = {key: value for key, value in about.items() if key not in ("claim", "hash")}
+    said = {key: value for key, value in (about["claim"] or {}).items() if value is not None}
+    claimed = ["[claim]", *lines(said)] if said else []
+    return "\n".join([*lines(given | {"install": install}), *claimed, ""])
+
+
 def claim(percent: float | None, of: str | None = "cost") -> dict[str, Any]:
     return {"says": None, "source": None, "percent": percent, "of": of}
 

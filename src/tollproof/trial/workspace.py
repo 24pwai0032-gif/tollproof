@@ -9,6 +9,7 @@ import os
 import secrets
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 from dataclasses import dataclass
@@ -53,6 +54,8 @@ class Folders:
     @property
     def env(self) -> dict[str, str]:
         kept = {name: value for name, value in os.environ.items() if name.upper() in PASSED_ON}
+        if "PATH" in kept:
+            kept["PATH"] = _without_our_own(kept["PATH"])
         home = str(self.home)
         ours = {
             "HOME": home,
@@ -68,6 +71,14 @@ class Folders:
             "CLAUDE_CONFIG_DIR": str(self.config),
         }
         return kept | ours | dict.fromkeys(("TMPDIR", "TEMP", "TMP"), str(self.temp))
+
+
+def _without_our_own(path: str) -> str:
+    """Our own environment also holds the tasks that come with Tollproof, and their solutions."""
+    if sys.prefix == sys.base_prefix:
+        return path  # there is none, only the Python that everybody uses
+    folders = path.split(os.pathsep)
+    return os.pathsep.join(each for each in folders if not Path(each).is_relative_to(sys.prefix))
 
 
 class Workplace:

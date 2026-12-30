@@ -97,6 +97,11 @@ class Trial:
         return self._sides[len(self.done)] if len(self.done) < len(self._sides) else None
 
     @property
+    def attempt(self) -> int:
+        """Which try of the next one this is, from 1 to 3."""
+        return self._tries + 1
+
+    @property
     def least(self) -> Fraction:
         return sum((exact(run.least) for run in self.runs), Fraction())
 

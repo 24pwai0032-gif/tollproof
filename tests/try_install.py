@@ -28,6 +28,9 @@ BLOCKED = "Application Control policy has blocked this file"
 OUR_CODE = [
     "tollproof/__init__.py",
     "tollproof/__main__.py",
+    "tollproof/agents/__init__.py",
+    "tollproof/agents/fake.py",
+    "tollproof/agents/fake_process.py",
     "tollproof/cli.py",
     "tollproof/logs/__init__.py",
     "tollproof/logs/prices.py",
@@ -46,6 +49,7 @@ OUR_CODE = [
     "tollproof/trial/process.py",
     "tollproof/trial/records.py",
     "tollproof/trial/run_tests.py",
+    "tollproof/trial/runner.py",
     "tollproof/trial/stats.py",
     "tollproof/trial/store.py",
     "tollproof/trial/task.py",

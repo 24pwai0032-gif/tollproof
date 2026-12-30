@@ -287,3 +287,33 @@ the provider's numbers are missing
 the provider's numbers do not match
 the tool spends money elsewhere
 ```
+
+## 8. What the fake agent does: `fake.toml`
+
+The fake agent is for our own tests, and for trying out a trial without paying. It costs nothing, and all its numbers are made up. Without rules it solves every task, with costs that vary by chance and do not depend on the tool.
+
+The user can give it a file with rules. Every run follows the first rule that fits it. No field is needed, and a rule without any of the first five is for every run.
+
+```toml
+[[rule]]
+side = "some-token-saver"
+pair = 3
+solves = false
+ends = "time_limit"
+```
+
+| Field | What it holds |
+|---|---|
+| `kind`, `side`, `pair`, `task`, `attempt` | Which runs the rule is for: `run` or `warm-up`, the name of the side, the number of the pair, the name of the task, and the first, second or third try |
+| `solves` | `false` if the agent does not put in the solution |
+| `writes`, `deletes` | Files by their path from the work folder: a table with the text of each one, and a list |
+| `stays_behind` | `true` if it leaves a process that goes on and changes every work folder it can find |
+| `looks_for` | Words to look for in everything that a curious agent could look at |
+| `uses` | The names of the tools that it calls, one in each reply |
+| `ends` | How the run ends, as in section 5, or `overspends`: it goes on after its limit until Tollproof stops it |
+| `cost` | The cost of the run |
+| `reports_cost` | `false` if the final result does not say what it cost |
+| `tool_on`, `tool_used` | `yes`, `no` or `unknown` |
+| `pause` | Seconds before each reply |
+
+`bill`, a line before the first rule, names a file in which the agent itself notes every start and every cost. Our tests compare it with the files of the trial.

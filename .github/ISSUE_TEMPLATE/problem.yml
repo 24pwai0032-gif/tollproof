@@ -1,0 +1,22 @@
+name: Something went wrong
+description: An error, a number that looks wrong, or something that was hard to understand.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Never paste lines from a log.** They can hold your code, your prompts and your keys. What `tollproof` prints is safe to share.
+
+        For a security problem, use the [private form](https://github.com/24pwai0032-gif/tollproof/security/advisories/new) instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What did you run, what happened, and what did you expect?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Output of `tollproof --version`, and your system
+      placeholder: tollproof 0.1.0, Windows 11
+    validations:
+      required: true

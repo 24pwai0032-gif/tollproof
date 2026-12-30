@@ -1,0 +1,151 @@
+"""What docs/SECURITY.md section 6 asks for: the license, the package, the workflows, the reports.
+
+Workflows are read as plain text, because Python cannot read YAML without another package.
+`tests/try_install.py` is the other half. It builds the package and installs it.
+"""
+
+import hashlib
+import re
+import tomllib
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).parents[1]
+GITHUB = ROOT / ".github"
+PROJECT = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+WORKFLOWS = {path.name: path.read_text(encoding="utf-8") for path in GITHUB.glob("workflows/*")}
+
+
+def jobs(workflow: str) -> dict[str, str]:
+    """The text of every job."""
+    parts = re.split(r"^  ([\w-]+):\n", WORKFLOWS[workflow].split("\njobs:\n")[1], flags=re.M)
+    return dict(zip(parts[1::2], parts[2::2], strict=True))
+
+
+# --- The license and the package
+
+
+def test_the_license_is_the_official_text() -> None:
+    text = (ROOT / "LICENSE").read_bytes()
+    official = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    assert hashlib.sha256(text).hexdigest() == official
+    assert (PROJECT["license"], PROJECT["license-files"]) == ("Apache-2.0", ["LICENSE"])
+
+
+def test_only_typer_is_needed_to_run_it() -> None:
+    """CLAUDE.md allows no other. A new one needs a decision, not only a line in a file."""
+    assert [re.split(r"[<>=~! ]", name)[0] for name in PROJECT["dependencies"]] == ["typer"]
+
+
+# --- The workflows
+
+
+def test_workflows_are_the_ones_we_know() -> None:
+    assert set(WORKFLOWS) == {"ci.yml", "release.yml"}
+    assert set(jobs("release.yml")) == {"test", "build", "publish"}
+
+
+@pytest.mark.parametrize("name", WORKFLOWS)
+def test_every_action_is_pinned_to_an_exact_commit(name: str) -> None:
+    actions = re.findall(r"uses: (.+)", WORKFLOWS[name])
+    assert actions
+    for action in actions:
+        ours = action.startswith("./.github/workflows/")
+        assert ours or re.fullmatch(r"[\w-]+/[\w-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+", action)
+
+
+def test_all_workflows_use_the_same_version_of_an_action() -> None:
+    actions = re.findall(r"uses: ([\w-]+/[\w-]+)@(.+)", "\n".join(WORKFLOWS.values()))
+    assert len(dict(actions)) == len(set(actions))
+    assert len(set(re.findall(r'^ +version: (".+")', "\n".join(WORKFLOWS.values()), re.M))) == 1
+
+
+@pytest.mark.parametrize("name", WORKFLOWS)
+def test_no_workflow_has_a_login(name: str) -> None:
+    text = WORKFLOWS[name]
+    assert not re.search(r"\bsecrets[.:[]|password|api-token|GITHUB_TOKEN|github\.token", text)
+    checkouts = re.findall(r"uses: actions/checkout@.+\n((?: {8,}.+\n)*)", text)
+    assert checkouts and all("persist-credentials: false" in options for options in checkouts)
+
+
+def test_only_the_publish_job_can_sign_in_to_pypi() -> None:
+    for name in WORKFLOWS:
+        head = WORKFLOWS[name].split("\njobs:\n")[0]
+        assert re.search(r"^permissions:(?: \{\}|\n  contents: read)$", head, re.M)
+        assert ": write" not in head
+        for job, text in jobs(name).items():
+            rights = re.findall(r"^ +([\w-]+): write", text, re.M)
+            assert rights == (["id-token"] if job == "publish" else [])
+
+
+def test_no_code_of_a_package_runs_next_to_the_pypi_login() -> None:
+    publish = jobs("release.yml")["publish"]
+    actions = re.findall(r"uses: ([\w-]+/[\w-]+)@", publish)
+    assert actions == ["actions/download-artifact", "pypa/gh-action-pypi-publish"]
+    assert "run:" not in publish
+    assert "name: pypi\n" in publish  # an environment, so that the user can ask for a click first
+
+
+def test_a_release_needs_a_tag_and_every_check() -> None:
+    triggers = re.search(r"^on:\n((?:  .*\n)+)", WORKFLOWS["release.yml"], re.M)[1]
+    assert re.findall(r"^ +([\w-]+):", triggers, re.M) == ["push", "tags"]
+    needed = jobs("release.yml")
+    assert "uses: ./.github/workflows/ci.yml" in needed["test"]
+    assert "needs: test\n" in needed["build"]
+    assert "GITHUB_REF_NAME" in needed["build"]  # the tag must say the same version
+    assert "needs: build\n" in needed["publish"]
+
+
+def test_ci_covers_every_system_and_the_oldest_python() -> None:
+    test = jobs("ci.yml")["test"]
+    for system in ("ubuntu-latest", "windows-latest", "macos-latest"):
+        assert system in test
+    oldest = PROJECT["requires-python"].removeprefix(">=")
+    assert re.search(r'python: \["([\d.]+)"', test)[1] == oldest
+    for step in ("python -m pytest", "ruff check", "python tests/try_install.py"):
+        assert step in test
+
+
+def test_ci_looks_for_known_holes_and_for_secrets() -> None:
+    scans = jobs("ci.yml")["scans"]
+    assert "uv audit --locked" in scans
+    assert "gitleaks git --log-opts=--all --redact" in scans
+    assert "fetch-depth: 0" in scans  # without it there is no history to look at
+    assert re.search(r"SHA256: [0-9a-f]{64}\n", scans) and "sha256sum --check" in scans
+    assert "schedule:" in WORKFLOWS["ci.yml"]  # new holes are found in old versions too
+
+
+# --- What strangers read
+
+
+def test_security_problems_can_be_reported_in_private() -> None:
+    policy = (GITHUB / "SECURITY.md").read_text(encoding="utf-8")
+    assert f"({PROJECT['urls']['Source']}/security/advisories/new)" in policy
+    assert "Never send real log lines" in policy
+
+
+def test_links_to_our_own_repository_lead_somewhere() -> None:
+    home = PROJECT["urls"]["Source"]
+    files = [ROOT / "README.md", ROOT / "pyproject.toml", *GITHUB.rglob("*.*")]
+    links = [
+        link
+        for path in files
+        if path.is_file()
+        for link in re.findall(r"https://[\w./#-]*tollproof[\w./#-]*", path.read_text("utf-8"))
+    ]
+    assert len(links) > 5
+    known = {home, f"{home}/issues", f"{home}/issues/new/choose", f"{home}/security/advisories/new"}
+    known.add("https://pypi.org/p/tollproof")
+    for link in links:
+        path = link.removeprefix(f"{home}/blob/main/")
+        assert link in known or (path != link and (ROOT / path).is_file()), link
+
+
+def test_nobody_is_asked_for_real_log_lines() -> None:
+    forms = {path.name: path.read_text("utf-8") for path in GITHUB.glob("ISSUE_TEMPLATE/*.yml")}
+    assert set(forms) == {"problem.yml", "scan-numbers.yml"}
+    assert "Never paste lines from a log" in forms["problem.yml"]
+    numbers = forms["scan-numbers.yml"]
+    assert "tollproof scan --json" in numbers
+    assert "public" in numbers and "required: true" in numbers.split("id: permission")[1]

@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    # Every Monday, because new holes are found in old versions, and new versions of packages
+    # come out that a fresh install then gets.
+    - cron: "17 5 * * 1"
+  workflow_call: # release.yml runs all of this before it publishes
 
 permissions:
   contents: read
@@ -12,11 +17,11 @@ jobs:
   test:
     name: ${{ matrix.os }}, Python ${{ matrix.python }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
         # The oldest version we support and the newest one people have.
         python: ["3.11", "3.14"]
     steps:
@@ -33,3 +38,31 @@ jobs:
       - run: uv run --locked ruff format --check .
       - run: uv run --locked python -m pytest
       - run: uv run --locked tollproof --version
+      # Install it from scratch, with the packages that a stranger gets today.
+      - run: uv run --locked python tests/try_install.py
+
+  scans:
+    name: Known holes and secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the full history, not only the last commit
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.12.21"
+      - name: Known security holes in the packages of the lock file
+        run: uv audit --locked --preview-features audit-command
+      - name: Secrets in the full history
+        env:
+          # Pinned like the actions, by version and by the checksum on its release page.
+          VERSION: 8.30.1
+          SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          file="gitleaks_${VERSION}_linux_x64.tar.gz"
+          curl -fsSLO "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/${file}"
+          echo "${SHA256}  ${file}" | sha256sum --check
+          tar -xzf "${file}" -C "${RUNNER_TEMP}" gitleaks
+          PATH="${RUNNER_TEMP}:${PATH}" gitleaks git --log-opts=--all --redact --no-banner .

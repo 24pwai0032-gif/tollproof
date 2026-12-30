@@ -1,0 +1,27 @@
+name: Share your scan numbers
+description: Helps us find out where the money goes for other people.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        `tollproof scan --json` prints counts, tokens and estimated dollars. It holds no names, paths, prompts or code. Have a look before you send it.
+
+        **Issues are public, also for people you do not know.** They will see your GitHub name next to your estimated spend.
+  - type: textarea
+    id: numbers
+    attributes:
+      label: Output of `tollproof scan --json`
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: unclear
+    attributes:
+      label: Was anything hard to understand, or did something go wrong?
+  - type: checkboxes
+    id: permission
+    attributes:
+      label: Permission
+      options:
+        - label: You may publish the percentages from these numbers, without my name and without dollars.
+          required: true

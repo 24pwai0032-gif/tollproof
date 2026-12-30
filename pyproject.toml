@@ -1,11 +1,27 @@
 [project]
 name = "tollproof"
-version = "0.0.1"
-description = "Tells you if a token saver really saves you money, tested on your own code."
+version = "0.1.0"
+description = "Could a token saver save you money? Find out from your own Claude Code logs."
 readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
+keywords = ["claude-code", "ai-agents", "tokens", "cost"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development",
+]
 # Typer 0.29 and later install pydantic, a compiled package Tollproof does not need.
-dependencies = ["typer>=0.15,<0.29"]
+# Before 0.16 it crashes on --help with a new Click. tests/try_install.py tries the oldest one.
+dependencies = ["typer>=0.16,<0.29"]
+
+[project.urls]
+Source = "https://github.com/24pwai0032-gif/tollproof"
+Issues = "https://github.com/24pwai0032-gif/tollproof/issues"
 
 [project.scripts]
 tollproof = "tollproof.cli:app"
@@ -14,11 +30,14 @@ tollproof = "tollproof.cli:app"
 dev = ["pytest>=8.3", "ruff>=0.9"]
 
 [build-system]
-requires = ["hatchling>=1.26"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/tollproof"]
+
+[tool.hatch.build.targets.sdist]
+only-include = ["src"]
 
 [tool.uv]
 # Ignore packages released after this date. Windows Smart App Control blocks

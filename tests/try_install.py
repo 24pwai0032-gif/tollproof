@@ -1,0 +1,139 @@
+"""Installs Tollproof the way a stranger does, and checks that it works.
+
+It builds the package and installs it in new folders outside the repository, with the packages that
+people get today instead of the ones in our lock file. That needs the internet, so pytest does not
+run it. CI does, on every system.
+
+    uv run python tests/try_install.py
+"""
+
+import json
+import os
+import subprocess
+import sys
+import tarfile
+import tempfile
+import zipfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).parents[1]
+CASE = ROOT / "tests" / "fixtures" / "worked"
+UV = os.environ.get("UV", "uv")
+# Smart App Control on Windows stops launchers that are not signed. The README says what to do then.
+BLOCKED = "Application Control policy has blocked this file"
+
+
+def main() -> int:
+    with tempfile.TemporaryDirectory() as folder:
+        temp = Path(folder).resolve()
+        run("build", "--quiet", "--out-dir", temp / "dist", ROOT, cwd=ROOT)
+        (wheel,), (source,) = temp.glob("dist/*.whl"), temp.glob("dist/*.tar.gz")
+        check_what_is_shipped(wheel, source)
+        print(f"ok       {wheel.name} holds our code, the license and nothing else")
+        # From here on, nothing of our own setup may help: no settings and no earlier downloads.
+        os.environ |= {"UV_NO_CONFIG": "1", "UV_CACHE_DIR": str(temp / "cache")}
+
+        logs = temp / "claude"
+        (logs / "projects" / "demo").mkdir(parents=True)
+        log = (CASE / "demo" / "s1.jsonl").read_bytes()
+        (logs / "projects" / "demo" / "s1.jsonl").write_bytes(log)
+
+        ways = {
+            "uvx": lambda here: ["tool", "run", "--from", wheel, "tollproof"],
+            "uvx, without the launcher": lambda here: (
+                ["tool", "run", "--from", wheel, "python", "-m", "tollproof"]
+            ),
+            "pip": lambda here: with_pip(here, wheel),
+            "the oldest packages we allow": lambda here: with_oldest(here, wheel),
+        }
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            tries = {way: pool.submit(try_it, how, temp, logs) for way, how in ways.items()}
+        said = {way: tried.result() for way, tried in tries.items()}
+        for way, problem in said.items():
+            print(f"{'BLOCKED' if problem == BLOCKED else 'FAILED' if problem else 'ok':<8} {way}")
+            if problem and problem != BLOCKED:
+                print(problem)
+
+        left = [path for path in logs.rglob("*") if path.is_file()]
+        assert left == [logs / "projects" / "demo" / "s1.jsonl"] and left[0].read_bytes() == log
+        print("ok       no file was added to the logs or changed there")
+    # Only one way may be blocked, and only on a PC where Windows does that.
+    problems = {way: problem for way, problem in said.items() if problem}
+    return 0 if not problems or (problems == {"uvx": BLOCKED} and "CI" not in os.environ) else 1
+
+
+def check_what_is_shipped(wheel: Path, source: Path) -> None:
+    files = {path for path in (ROOT / "src").rglob("*") if path.is_file()}
+    code = {path.relative_to(ROOT / "src").as_posix() for path in files if path.suffix != ".pyc"}
+    info = wheel.name.removesuffix("-py3-none-any.whl") + ".dist-info"
+    more = ("METADATA", "WHEEL", "RECORD", "entry_points.txt", "licenses/LICENSE")
+    with zipfile.ZipFile(wheel) as package:
+        assert set(package.namelist()) == code | {f"{info}/{name}" for name in more}
+    with tarfile.open(source) as package:
+        names = {name.partition("/")[2] for name in package.getnames()}
+    more = ("LICENSE", "README.md", "pyproject.toml", "PKG-INFO", ".gitignore")
+    assert names == {f"src/{name}" for name in code} | set(more)
+
+
+def try_it(how, temp: Path, logs: Path) -> str:
+    """Scan the made-up log and compare the total with the one worked out by hand."""
+    here = Path(tempfile.mkdtemp(dir=temp))
+    try:
+        command, more = how(here), {"CLAUDE_CONFIG_DIR": str(logs)}
+        empty = here / "empty"
+        empty.mkdir()
+        run(*command, "scan", "--help", cwd=empty, **more)
+        report = run(*command, "scan", "--days", "3650", cwd=empty, **more)
+        numbers = json.loads(run(*command, "scan", "--days", "3650", "--json", cwd=empty, **more))
+        by_hand = sum(json.loads((CASE / "expected.json").read_text("utf-8"))["spend"].values())
+        assert "WHERE IT GOES" in report
+        assert abs(numbers["total_spend"] - by_hand) < 1e-9, numbers["total_spend"]
+        assert not list(empty.iterdir()), "it left a file behind"
+    except (AssertionError, RuntimeError) as problem:
+        return BLOCKED if BLOCKED in str(problem) else f"{type(problem).__name__}: {problem}"
+    return ""
+
+
+def with_pip(here: Path, wheel: Path) -> list:
+    # `python -m venv` gives the same, but it needs a minute on a slow PC.
+    run("venv", "--quiet", "--seed", here / "env", cwd=here)
+    python = python_in(here / "env")
+    run(python, "-m", "pip", "install", "--quiet", wheel, cwd=here)
+    return [python, "-m", "tollproof"]
+
+
+def with_oldest(here: Path, wheel: Path) -> list:
+    run("venv", "--quiet", here / "env", cwd=here)
+    python = python_in(here / "env")
+    run("pip", "install", "--quiet", "--resolution", "lowest-direct", "-p", python, wheel, cwd=here)
+    return [python, "-m", "tollproof"]
+
+
+def python_in(env: Path) -> Path:
+    return env / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+
+
+def run(first, *command, cwd: Path, **more: str) -> str:
+    """Run uv, or a Python if the first part is a path, without the environment of this project."""
+    ours = ("VIRTUAL_ENV", "PYTHONPATH", "PYTHONIOENCODING", "PIP_CONFIG_FILE")
+    env = {name: value for name, value in os.environ.items() if name not in ours} | more
+    path = env["PATH"].split(os.pathsep)
+    env["PATH"] = os.pathsep.join(part for part in path if not Path(part).is_relative_to(ROOT))
+    start = [first] if Path(first).is_absolute() else [UV, first]
+    result = subprocess.run(
+        [str(part) for part in [*start, *command]],
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        env=env,
+        cwd=cwd,
+        timeout=300,
+    )
+    if result.returncode:
+        raise RuntimeError(f"{first} {command[:2]}: {result.stderr[-1500:]}")
+    return result.stdout
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -5,7 +5,7 @@ Tells you if a token saver really saves you money, tested on your own code.
 - **Could it?** `tollgate scan` reads your own Claude Code logs. It shows where the money goes, the most each kind of tool could save you, and leaks you can fix today. Free.
 - **Does it?** `tollgate trial` will run the same tasks with and without a tool, then give a verdict with an honest range.
 
-**Status:** early. `scan` works, but its numbers are still being checked against logs that were counted by hand. It is not published yet, and `trial` does not exist.
+**Status:** early. `scan` works, and its numbers match 70 made-up logs that were worked out separately. It is not published yet, and `trial` does not exist.
 
 Tollgate itself sends nothing anywhere. It has no telemetry and makes no network calls.
 

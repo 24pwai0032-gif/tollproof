@@ -1,6 +1,6 @@
 # Tollgate build plan
 
-**Status, 30 December 2026:** Phase 0 is done. Phase 1 is built and `tollgate scan` works. Still open: Astra's made-up logs, the user's decision on every difference, and Astra's review.
+**Status, 30 December 2026:** Phase 0 is done. Phase 1 is built: `tollgate scan` works, and it gives the same numbers as Astra on all 70 made-up logs. Still open: Astra's review.
 
 ## 1. The product
 

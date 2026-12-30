@@ -4,7 +4,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        `tollproof scan --json` prints counts, tokens, estimated dollars and the time of the oldest reply. It holds no names, paths, prompts or code. Have a look before you send it.
+        `tollproof scan --json` prints counts, tokens, estimated dollars, the time of the oldest reply, and the names of Claude models that it could not price. Nothing else in it comes from your logs. Have a look before you send it.
 
         **Issues are public, also for people you do not know.** They will see your GitHub name next to your estimated spend.
   - type: textarea

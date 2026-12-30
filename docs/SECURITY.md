@@ -6,7 +6,7 @@ Tollproof reads private logs and runs other people's code. No tool is 100% safe,
 Risk: logs can hold code, prompts, passwords and keys.
 - Read-only access to the logs. No network calls and no telemetry from Tollproof itself.
 - `scan` saves nothing. It reads the logs again each time. Python itself can keep compiled copies of our code (`.pyc` files) next to that code. Nothing from a log is in them, and `python -B` turns them off.
-- **No option shows or saves text from a log:** no prompts, commands, file contents, paths or repo names. That includes `scan --show`, `--json` and error messages. They show times, counts, sizes, tool names, model names and costs. A tool can have a private name, so only the tools that come with Claude Code are named. No switch turns this off.
+- **No option shows or saves text from a log:** no prompts, commands, file contents, paths or repo names. That includes `scan --show`, `--json` and error messages. They show times, counts, sizes, tool names, model names and costs. A tool or a model can have a private name, so only the tools that come with Claude Code and the models of Anthropic are named. No switch turns this off.
 - If anything worked out from a command or an error must be stored, as the guard needs, use a keyed hash with a random key made on the user's machine. Plain hashes of short commands can be guessed. Limit those files to the current user where the system allows it.
 
 **A trial makes three kinds of files. Keep them apart:**
@@ -86,7 +86,9 @@ Risk: it runs on the agent's tool calls.
 ## 6. Shipping it
 - Few dependencies, a lock file, and dependency and secret scanning in CI.
 - Pin GitHub Actions to exact commits. Two-factor login on GitHub and PyPI.
-- Publish with PyPI trusted publishing, so no long-lived token is stored.
+- Publish with PyPI trusted publishing, so no long-lived token is stored. The job that can sign in to PyPI only uploads. It runs none of our code and nobody's packages.
+- A release starts only from a version tag, and only after every test has passed.
+- The package holds our code and the license. Nothing from `docs/`, `tests/` or a log gets in.
 - Before going public: add a private way to report security bugs and scan the full git history for secrets.
 
 ## Tests that must exist
@@ -97,6 +99,8 @@ Risk: it runs on the agent's tool calls.
 | 1 | `scan` works with the network switched off, and leaves no new or changed file behind |
 | 1 | A link in the log folder never makes `scan` read a file outside it |
 | 1, 7 | A hostile file name, tool name or plugin name cannot control the terminal or run a script in the report |
+| 2 | Every GitHub Action is pinned to an exact commit, no workflow has a stored login, and only the upload job can sign in to PyPI |
+| 2 | The package holds nothing but our code and the license, and works when a stranger installs it |
 | 3 | The fake key never shows up in a run record, a report or an export. A field that is not on the list is refused. A task or MCP tool with a private name keeps it out of the export |
 | 3 | Killed at any moment, a trial loses no run and hides no cost. No run starts that does not fit under the cap |
 | 3, 5 | No attempt to fool the grader counts as solved. Nothing that one run leaves behind changes the grading or the next run |

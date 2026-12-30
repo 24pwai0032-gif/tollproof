@@ -23,7 +23,7 @@ Many tools promise 60 to 90% savings. Independent tests have found far less, and
 3. **A test you can check.** It proves that the tool was really on, says "not proven" when it is not, and we publish how often the test itself is wrong.
 4. **Every kind of token saver**, including proxies and tools that must be installed.
 
-Testing on your own code is not unique. prove-it, a new open source tool, also gives a cost verdict on tasks from your git history, and it is moving fast. Anthropic's `claude plugin eval` and agent-ab are close too. They are compared in `docs/RESEARCH.md` section 3. That is why `scan` comes out first, and why Phase 2 ends with a decision.
+Testing on your own code is not unique. prove-it, a new open source tool, also gives a cost verdict on tasks from your git history, and it is moving fast. Anthropic's `claude plugin eval` and agent-ab are close too. They are compared in `docs/RESEARCH.md` sections 3 and 10. That is why `scan` comes out first, and why Phase 2 ends with a decision.
 
 ### First users
 Developers who use Claude Code often and have installed, or are thinking about installing, a token saver. Next: tool authors who want proof, then teams choosing a standard setup.
@@ -197,21 +197,30 @@ One agent run ($0.0025) and a number of free start-ups showed:
 6. A fake key planted in a made-up log never shows up in any output, with any option.
 
 ### Phase 2: publish scan, then ask people
-The user first picks a name and a license and creates the GitHub and PyPI accounts (section 6).
-- Add macOS to the automatic tests. Try a clean install on Windows with Smart App Control on.
-- Finish `docs/SECURITY.md` section 6 before the repository goes public.
-- Write a README for `scan` only, with its limits.
-- Ask at least 5 people to run it. They can choose to send back the `--json` output, which holds counts and shares but no names, paths or text.
+**Built:** the name and the license, tests on macOS, a README for `scan` with its limits, and everything in `docs/SECURITY.md` section 6 that does not need an account. `tests/try_install.py` installs the package like a stranger does. With Smart App Control on, Windows blocks the `tollproof` launcher and `python -m tollproof` works. The full git history holds no secrets.
+
+**To publish, the user does this once:**
+1. Every commit holds the author's email address. Before the first push, decide to keep it, or replace it with GitHub's no-reply address.
+2. Turn on two-factor login on GitHub and PyPI.
+3. Make a public repository called `tollproof` and push `main`. Then look at the tests there, because they have never run on Linux or macOS before.
+4. In its settings, turn on private vulnerability reporting, Dependabot alerts, and secret scanning with push protection. Make an environment called `pypi` that needs your approval.
+5. On PyPI, under "Publishing", add a pending publisher: project `tollproof`, your GitHub name, repository `tollproof`, workflow `release.yml`, environment `pypi`.
+6. Push the tag `v0.1.0` and approve the release.
+
+**Then ask people:**
+- Send at least 5 people the message at the end of section 7. They can choose to send back the `--json` output. The message says what is in it.
+- Save what each person sent as one file in `.tollproof/findings/`, which git ignores. `uv run python tests/findings.py .tollproof/findings` works out the answers. Its rules were fixed before the first numbers came in.
 - With their permission, write the results in `docs/findings.md`.
 
 **Done when:** a stranger has run it without help, and `docs/findings.md` answers three questions: how high are the ceilings, which leak costs most, and does the guard have a reason to exist? Mark error streaks and re-runs together, so that nothing counts twice. If they are under 3% of spend for more than half of the people who sent results, drop the guard.
 
-**Then decide: build our own trial engine, or join one?** Read the newest versions of prove-it, agent-ab and `claude plugin eval` against Part B of `docs/METHOD.md`, and list what each one still misses. Joining saves most of Phases 3 and 6. Building keeps the safe container, the proof that the tool was on, and our own rules. The user decides.
+**Then decide: build our own trial engine, or join one?** We compared the newest versions of prove-it, agent-ab and `claude plugin eval` with Part B of `docs/METHOD.md`. The list of what each one misses is in `docs/RESEARCH.md` section 10. **Our choice is to build,** and to learn from agent-ab where it is ahead. The user can still change that before Phase 3 starts.
 
 ### Phase 3: trial engine, with a fake agent
 - First write `docs/trial-format.md`: the task folder, the tool file, the record of one run, the final result, and the export that is safe to share. Name every field. `docs/SECURITY.md` section 1 says what a record may hold. Astra can start when it exists.
 - Then build: workspace copies, runner, resume, budget cap, statistics, verdict, claim check and terminal result. The runner takes one or more tools, so that Phase 8 can test three at once.
 - The fake agent can succeed, fail, crash, hang, spend too much, report no cost, load the tool only sometimes and try to cheat, on request.
+- Read the parts of agent-ab named in `docs/RESEARCH.md` section 10 before writing the runner, the grading and the process handling.
 - Check early that one container with the fake agent runs on this laptop with 8 GB of RAM. If it does not, plan Phase 5 for GitHub Codespaces.
 
 **Done when:**
@@ -331,10 +340,10 @@ Every phase must also pass its parts of `docs/SECURITY.md`, and the tests listed
 ## 6. What only the user can decide
 | Decision | Needed before | Suggestion |
 |---|---|---|
-| Name | Phase 2 | **Decided: `tollproof`.** It was called Tollgate before. PyPI would refuse `tollgate-ai`, because it looks the same as the existing `tollgateai`, and other AI agent tools use plain `tollgate`. `tollproof` was free on PyPI and npm on 30 December 2026. We did not check trademarks. The name can still change until the first release |
-| License | Phase 2 | Apache 2.0 |
-| GitHub and PyPI accounts, with two-factor login | Phase 2 | Turn on private security reports |
-| Build our own trial engine, or join prove-it or agent-ab | Phase 3 | Build, unless one of them has caught up by then |
+| Name | Phase 2 | **Decided: `tollproof`.** Claude Code picked the name and the license, because the user asked it to. It was called Tollgate before. PyPI would refuse `tollgate-ai`, because it looks the same as the existing `tollgateai`, and other AI agent tools use plain `tollgate`. `tollproof` was free on PyPI and npm on 30 December 2026. We did not check trademarks. The name can still change until the first release |
+| License | Phase 2 | **Decided: Apache 2.0** |
+| GitHub and PyPI accounts, with two-factor login | Phase 2 | Open. The steps are in section 4, Phase 2 |
+| Build our own trial engine, or join prove-it or agent-ab | Phase 3 | Build. None of them has caught up, see `docs/RESEARCH.md` section 10 |
 | How Phase 4 signs in | Phase 4 | Sign in once in a separate Claude Code folder. It uses plan usage, not money |
 | Separate API keys, one per side, each in its own workspace with a low monthly limit | Phase 5 | Needed. Limits exist per workspace, not per key. Never use the main key |
 | The 3 tools and the model for the launch | Phase 8 | One hook, one plugin, one proxy |
@@ -429,3 +438,14 @@ For the next job, use the same folder with a new branch: `git -C ../tollgate-ast
 
 **I. Break the guard:**
 > Try to break the guard in `src/tollproof/guard/`. Do not change it. Work in a temporary folder with made-up settings, never the real ones. Try bad JSON, missing fields, huge input, a locked or damaged state file, a read-only folder, two sessions at once, non-English paths, and uninstalling after the user changed things by hand. The guard must never block the agent and never return `allow` or `deny`, and uninstalling must leave everything else as it was. Report what broke, with exact steps. Then stop.
+
+### Message for people who try the scan
+Ask at least one person who does not know the project, and do not help them. If they get stuck, that is a result too.
+
+> Hi! I am building a small free tool that reads your own Claude Code logs. It shows where the money goes, and the most that a token saver could save you. Would you try it? It takes a few minutes.
+>
+> 1. Run `uvx tollproof scan`. You need uv for that: https://docs.astral.sh/uv. If Windows blocks it, run `uvx --from tollproof python -m tollproof scan`.
+> 2. Tell me what was unclear or where you got stuck. That helps me most.
+> 3. If you like, also send me what `uvx tollproof scan --json` prints. It holds counts, tokens, estimated dollars, the time of the oldest reply, and the names of Claude models that it could not price. Nothing else in it comes from your logs. Have a look before you send it.
+>
+> The tool sends nothing by itself. If you send me the numbers, may I publish the percentages, without your name and without dollars?

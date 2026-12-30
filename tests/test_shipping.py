@@ -5,15 +5,19 @@ Workflows are read as plain text, because Python cannot read YAML without anothe
 """
 
 import hashlib
+import json
 import re
 import tomllib
+from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 import pytest
 from typer.main import get_command
 
 from tollproof.cli import app
-from tollproof.report.terminal import MOST_ROWS
+from tollproof.report.terminal import MOST_ROWS, as_json
+from tollproof.scan import scan
 
 ROOT = Path(__file__).parents[1]
 README = (ROOT / "README.md").read_text(encoding="utf-8")
@@ -141,6 +145,36 @@ def test_the_readme_only_names_commands_and_options_that_exist() -> None:
     assert {"--show", "--days", "--json"} <= named <= options | {"--from"}
     assert f"the {MOST_ROWS} most expensive times" in README
     assert f"Python {PROJECT['requires-python'].removeprefix('>=')} or newer" in README
+
+
+def shape(value: Any) -> Any:
+    """The same names, with only the kind of every value."""
+    if isinstance(value, dict):
+        return {name: shape(part) for name, part in value.items()}
+    return "number" if isinstance(value, int | float) else value
+
+
+def test_people_are_told_exactly_what_they_send() -> None:
+    said = (
+        "counts, tokens, estimated dollars, the time of the oldest reply, and the names of "
+        "Claude models that it could not price. Nothing else in it comes from your logs."
+    )
+    for name in ("README.md", "docs/PLAN.md", ".github/ISSUE_TEMPLATE/scan-numbers.yml"):
+        assert said in (ROOT / name).read_text(encoding="utf-8"), name
+
+    shapes, models = [], set()
+    for case in (ROOT / "tests" / "fixtures").iterdir():
+        if case.is_dir():
+            numbers = json.loads(as_json(scan(case, 3650)))
+            if since := numbers.pop("since"):
+                datetime.fromisoformat(since)
+            models.update(numbers.pop("models_without_price"))
+            shapes.append(shape(numbers))
+    assert models == {"claude-opus-9", "claude-opus-5-6"}  # not in our table, and in fast mode
+    assert len(shapes) == 70 and all(each == shapes[0] for each in shapes)
+    ours = {"tollproof": PROJECT["version"], "label": "estimated"}
+    assert {name: shapes[0][name] for name in ours} == ours
+    assert set(re.findall(r": '([^']+)'", str(shapes[0]))) == {"number", *ours.values()}
 
 
 def test_security_problems_can_be_reported_in_private() -> None:

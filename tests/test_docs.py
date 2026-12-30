@@ -9,7 +9,17 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from reference import DOCS, EXAMPLES, LOG_FORMAT, METHOD, PRICES, blocks, log_shapes
+from reference import (
+    DOCS,
+    EXAMPLES,
+    LOG_FORMAT,
+    METHOD,
+    PRICES,
+    blocks,
+    log_shapes,
+    rows,
+    section,
+)
 
 ROOT = DOCS.parent
 PLAN = (DOCS / "PLAN.md").read_text(encoding="utf-8")
@@ -22,20 +32,6 @@ LATER = {"docs/findings.md": 2, "docs/trial-format.md": 3}
 
 def names(paths: list[Path]) -> list[str]:
     return [path.relative_to(ROOT).as_posix() for path in paths]
-
-
-def rows(document: str, first_cell: str) -> list[list[str]]:
-    """The rows of the table whose heading starts with this cell."""
-    table = document.split(f"| {first_cell} |", 1)[1].split("\n\n")[0]
-    return [[cell.strip() for cell in line.strip("| ").split(" | ")] for line in lines_of(table)]
-
-
-def lines_of(table: str) -> list[str]:
-    return [line for line in table.splitlines()[1:] if not line.startswith("|---")]
-
-
-def section(document: str, number: int) -> str:
-    return re.split(r"^## ", document.split(f"\n## {number}. ", 1)[1], flags=re.M)[0]
 
 
 # --- Every document

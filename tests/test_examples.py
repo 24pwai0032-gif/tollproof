@@ -3,29 +3,27 @@
 Part A runs through the real code. Part B still uses the stand-ins in reference.py.
 """
 
+import json
+import re
 import statistics
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 import pytest
+from logs import FOLDER, MadeUpLog, call, text
 from reference import (
     EXAMPLES,
+    LOG_FORMAT,
+    METHOD,
     PRICES,
-    characters,
+    SETTINGS,
     claim_answer,
-    cleaned_error,
-    cost_of_repeats,
-    cost_of_session,
     cost_per_task,
-    full_path,
     is_test_file,
     luck,
-    on_the_list,
     pairs_for,
-    repeats,
-    restart_reason,
-    same_result,
-    shared,
+    rows,
     shares,
     t_point,
     total_range,
@@ -33,9 +31,26 @@ from reference import (
 )
 
 from tollgate_ai.logs.prices import MODELS, cost, prices_for
-from tollgate_ai.logs.reader import Usage
+from tollgate_ai.logs.reader import (
+    IGNORED,
+    Block,
+    Call,
+    Event,
+    Message,
+    Note,
+    Reply,
+    Result,
+    Usage,
+    characters,
+    full_path,
+    read_log,
+)
+from tollgate_ai.scan import leaks, scan
+from tollgate_ai.scan.ceiling import TOUCHES
+from tollgate_ai.scan.split import PARTS, Bill, split
 
 DOLLARS = 0.000001  # two amounts closer than this are the same
+NOON = datetime(2026, 1, 1, 12, tzinfo=UTC)
 
 
 def examples(name: str) -> pytest.MarkDecorator:
@@ -70,18 +85,28 @@ def test_the_code_has_the_prices_in_the_document() -> None:
     assert ours == PRICES
 
 
-def test_days_counts_both_ends() -> None:
+def test_days_counts_both_ends(tmp_path: Path) -> None:
     case = EXAMPLES["days"]
-    end = datetime.fromisoformat(case["now"])
-    start = end - timedelta(days=case["days"])
-    assert all(start <= datetime.fromisoformat(time) <= end for time in case["counts"])
-    assert not any(start <= datetime.fromisoformat(time) for time in case["does_not_count"])
+    counted = []
+    for number, time in enumerate(case["counts"] + case["does_not_count"]):
+        log = MadeUpLog(tmp_path / str(number) / "demo" / "s1.jsonl")
+        log.reply(number, text("Hello"), write=1_000)
+        log.lines = [json.dumps(json.loads(log.lines[0]) | {"timestamp": time}).encode()]
+        now = datetime.fromisoformat(case["now"])
+        counted += [time] * scan(log.path.parents[1], case["days"], now).replies
+    assert counted == case["counts"]
+
+
+def reply(name: str, minutes: float = 0, model: str = "claude-opus-5-6", **usage: int) -> Reply:
+    return Reply(name, model, NOON + timedelta(minutes=minutes), usage_of(usage))
 
 
 @examples("cut")
 def test_a_cut_compares_with_the_last_prompt_plus_the_last_output(case: dict[str, Any]) -> None:
+    first = reply("first", write_1h=case["last_prompt"], output=case["last_output"])
+    second = split([first, reply("second", cache_read=case["prompt"])])[1]
     assert case["prompt"] - case["last_prompt"] - case["last_output"] == case["new"]
-    assert case["cut"] is (case["new"] < 0)
+    assert second.cut is case["cut"]
 
 
 def test_a_ceiling_is_not_a_strict_limit() -> None:
@@ -100,38 +125,64 @@ def test_a_ceiling_is_not_a_strict_limit() -> None:
 
 @examples("cold_restart")
 def test_cold_restarts_compare_with_the_last_prompt(case: dict[str, Any]) -> None:
-    missed = case["last_prompt"] - case["cache_read"]
-    assert missed == case["missed"]
-    assert case["counts"] is (missed >= 1000 and missed * 5 >= case["last_prompt"])
+    prompt = case["last_prompt"] + case["last_output"]
+    first = reply("first", write_1h=case["last_prompt"], output=case["last_output"])
+    second = reply("second", cache_read=case["cache_read"], write_1h=prompt - case["cache_read"])
+    found = leaks.find_restarts(split([first, second]))
+    assert case["last_prompt"] - case["cache_read"] == case["missed"]
+    assert [restart.missed for restart in found] == [case["missed"]] * case["counts"]
     if "cost" in case:
-        price_in, _, price_read = PRICES["claude-opus-5-6"]
-        assert missed * (2 * price_in - price_read) / 1e6 == pytest.approx(case["cost"])
+        assert found[0].cost == pytest.approx(case["cost"])
 
 
 @examples("restart_reason")
 def test_the_reason_for_a_restart(case: dict[str, Any]) -> None:
-    reason = restart_reason(case["last_write"], case["minutes"], case["same_model"])
-    assert reason == case["reason"]
+    writes = {"1h": {"write_1h": 5_000}, "5m": {"write_5m": 5_000}}
+    writes["both"] = {"write_1h": 2_000, "write_5m": 3_000}
+    model = "claude-opus-5-6" if case["same_model"] else "claude-sonnet-5-6"
+    first = reply("first", **writes[case["last_write"]])
+    second = reply("second", minutes=case["minutes"], model=model, write_1h=5_000)
+    (restart,) = leaks.find_restarts(split([first, second]))
+    assert restart.reason == case["reason"]
+
+
+def test_the_code_has_the_parts_and_ceilings_in_the_document() -> None:
+    assert [part.strip("`") for part, _ in rows(METHOD, "Part | What is in it")] == list(PARTS)
+    touched = [re.findall(r"`(\w+)`", row[2]) for row in rows(METHOD, "Kind of tool")]
+    assert touched == [list(parts) for parts in TOUCHES.values()]
+
+
+def test_the_code_ignores_the_line_types_in_the_document() -> None:
+    (others,) = re.findall(r"\*\*Other known types, .*?:\*\* (.*)", LOG_FORMAT)
+    known = set(re.findall(r"`([\w-]+)`", others)) | {"api-request-blob", "call-started"}
+    assert known == IGNORED
+
+
+def test_the_code_has_the_lists_and_patterns_in_the_document() -> None:
+    for name in "reading checking ignored runners never quiet clean durations".split():
+        ours = getattr(leaks, name.upper())
+        assert [list(row) if isinstance(row, tuple) else row for row in ours] == SETTINGS[name]
 
 
 @pytest.mark.parametrize("command", EXAMPLES["commands"]["on_the_list"])
 def test_reading_and_checking_commands_can_repeat(command: str) -> None:
-    assert on_the_list(command)
+    assert leaks.on_the_list(command)
 
 
 @pytest.mark.parametrize("command", EXAMPLES["commands"]["not_on_the_list"])
 def test_other_commands_count_as_a_change(command: str) -> None:
-    assert not on_the_list(command)
+    assert not leaks.on_the_list(command)
 
 
 @examples("same_result")
 def test_the_same_result(case: dict[str, Any]) -> None:
-    assert same_result(case["first"], case["second"]) is case["same"]
+    first, second = leaks.without_times(case["first"]), leaks.without_times(case["second"])
+    assert (first == second) is case["same"]
 
 
 @examples("same_error")
 def test_the_same_error(case: dict[str, Any]) -> None:
-    first, second = cleaned_error(case["first"]), cleaned_error(case["second"])
+    first, second = leaks.cleaned_error(case["first"]), leaks.cleaned_error(case["second"])
     assert first == case["cleaned"]
     assert (first == second) is case["same"]
 
@@ -147,28 +198,96 @@ def test_counting_characters(case: dict[str, Any]) -> None:
     assert characters(case["block"]) == case["count"]
 
 
+def result(name: str, size: int, tool: str = "Bash") -> Result:
+    return Result(Call(name, tool), NOON, size, "", 0, failed=False)
+
+
 @examples("share")
 def test_sharing_new_tokens(case: dict[str, Any]) -> None:
-    assert shared(case["new"], case["characters"]) == pytest.approx(case["tokens"])
+    new: list[Event] = [reply("first", write_1h=10_000)]
+    kinds = {"command_output": lambda n: result("a", n), "messages": Message, "notes": Note}
+    new += [kinds[part](count) for part, count in case["characters"].items()]
+    second = split([*new, reply("second", cache_read=10_000, write_1h=case["new"])])[1]
+    tokens = {part: second.parts[part] / second.prices.write for part in case["tokens"]}
+    assert tokens == pytest.approx(case["tokens"])
 
 
 @examples("history")
-def test_what_counts_as_a_repeat(case: dict[str, Any]) -> None:
-    kinds = ("rerun", "error_streak", "repeat_read")
-    assert repeats(case["events"]) == {kind: case.get(kind, []) for kind in kinds}
+def test_what_counts_as_a_repeat(case: dict[str, Any], tmp_path: Path) -> None:
+    """Every event becomes a line in a log file, and its number is the ID of the call."""
+    log = MadeUpLog(tmp_path / "demo" / "s1.jsonl")
+    prompt = 0
+    for number, event in enumerate(case["events"], 1):
+        log.folder = event.get("cwd", FOLDER)
+        prompt += 1_000
+        match event.get("line"):
+            case "message":
+                log.message("Go on.")
+            case "note":
+                log.attachment("total_tokens_reminder", "A reminder.")
+            case "edited_text_file":
+                log.attachment("edited_text_file", "It changed.", filename=event["file"])
+            case "compaction":
+                log.compaction()
+            case "cut":
+                prompt = 0
+                log.reply(number, text("Hm."))
+            case None:
+                tool, given = event["tool"], event["input"]
+                name = "command" if tool in ("Bash", "PowerShell") else "file_path"
+                log.reply(number, call(number, tool, **{name: given}), read=prompt)
+                failed = "error" in event
+                log.result(number, event["error" if failed else "result"], failed)
+    events = read_log(log.path).events
+    cuts = {bill.reply.id for bill in split(events) if bill.cut}
+    assert len(cuts) == sum(event.get("line") == "cut" for event in case["events"])
+    found = leaks.find_repeats(events, cuts)
+    streaks = [failure for streak in found.error_streak for failure in streak]
+    for kind, results in (
+        ("rerun", found.rerun),
+        ("error_streak", streaks),
+        ("repeat_read", found.repeat_read),
+    ):
+        numbers = [int(repeat.call.id.removeprefix("toolu_")) for repeat in results]
+        assert numbers == case.get(kind, []), kind
+
+
+def session(first_prompt: int, replies: list[dict[str, Any]]) -> tuple[list[Bill], set[str]]:
+    """The bills of a session with a cache that works, and the IDs of its repeats."""
+    events: list[Event] = []
+    repeats: set[str] = set()
+    read, new = 0, first_prompt
+    for number, wanted in enumerate(replies):
+        this = reply(f"msg_{number}", cache_read=read, write_1h=new, output=wanted["output"])
+        events.append(this)
+        for kind in ("results", "repeats"):
+            for size in wanted.get(kind, []):
+                name = f"{kind}_{number}_{len(events)}"
+                this.calls.append(Call(name, "Bash"))
+                events.append(result(name, size))
+                repeats |= {name} if kind == "repeats" else set()
+        if not wanted.get("avoidable"):
+            this.blocks.append(Block("replies", 5))
+        read += new
+        new = wanted["output"] + sum(wanted.get("results", [])) + sum(wanted.get("repeats", []))
+    return split(events), repeats
 
 
 @examples("repeat")
 def test_a_repeat_costs_what_the_session_would_have_saved(case: dict[str, Any]) -> None:
-    first, replies = case["first_prompt"], case["replies"]
-    assert cost_of_repeats(first, replies) == pytest.approx(case["cost"])
+    bills, repeats = session(case["first_prompt"], case["replies"])
+    costs = leaks.cost_of_repeats(bills, repeats)
+    assert set(costs) == repeats
+    assert sum(costs.values()) == pytest.approx(case["cost"])
 
     without = [
-        {"output": reply["output"], "results": reply.get("results", [])}
-        for reply in replies
-        if not reply.get("avoidable")
+        {"output": wanted["output"], "results": wanted.get("results", [])}
+        for wanted in case["replies"]
+        if not wanted.get("avoidable")
     ]
-    saved = cost_of_session(first, replies) - cost_of_session(first, without)
+    shorter, _ = session(case["first_prompt"], without)
+    saved = sum(sum(bill.parts.values()) for bill in bills)
+    saved -= sum(sum(bill.parts.values()) for bill in shorter)
     assert saved == pytest.approx(case["cost"])
 
 

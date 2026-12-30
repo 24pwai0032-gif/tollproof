@@ -154,15 +154,17 @@ Clean an error like this: take every line of `content` that contains `error`, `e
 ```toml
 clean = [
     ['\x1b\[[0-9;]*[A-Za-z]', ''],                        # colour codes
-    ['''(?:[A-Za-z]:)?[^\s'"()<>|:]*[\\/]''', ''],        # folders, but not the file name
+    ['''(?:[A-Za-z]:|(?<![^\s'"()<>|:]))[^\s'"()<>|:]*[\\/]''', ''],    # folders, but not the file name
     ['0x[0-9a-fA-F]+', '#'],                              # memory addresses
     ['\b[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\b', '#'],
     ['\b(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]{7,}\b', '#'],
     ['\d+(?:[.,:]\d+)*', '#'],                            # numbers, times, line numbers
     ['\s+', ' '],
 ]
-durations = ['\d+(?:\.\d+)?\s?(?:ms|s|sec|secs|seconds)\b', '#s']    # for re-runs only
+durations = ['(?<!\d)\d+(?:\.\d+)?\s?(?:ms|s|sec|secs|seconds)\b', '#s']    # for re-runs only
 ```
+
+The `(?<!` parts change no result. Without them, one very long word takes many seconds.
 
 Comparing only the last line would be wrong: many test runners end with "1 failed in 0.31s", whatever went wrong.
 

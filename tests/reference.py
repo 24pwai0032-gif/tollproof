@@ -1,8 +1,9 @@
-"""The rules of docs/METHOD.md in plain Python, only to check the numbers in the documents.
+"""What the tests read from the documents, and the rules of Part B in plain Python.
 
-Prices, patterns and command lists are read from the documents, not repeated here. When the real
-code for a rule exists, test_examples.py calls that instead, and the rule goes away here.
-Astra must not read this file: its own numbers are the second opinion.
+Prices, patterns and command lists are read from the documents, not repeated here. Part A of
+docs/METHOD.md has real code now. When the code for Part B exists, test_examples.py calls that
+instead, and its rules go away here too. Astra must not read this file: its own numbers are the
+second opinion.
 """
 
 import json
@@ -25,6 +26,17 @@ def blocks(document: str, language: str) -> list[str]:
     return re.findall(rf"```{language}\n(.*?)```", document, re.DOTALL)
 
 
+def section(document: str, number: int) -> str:
+    return re.split(r"^## ", document.split(f"\n## {number}. ", 1)[1], flags=re.M)[0]
+
+
+def rows(document: str, first_cell: str) -> list[list[str]]:
+    """The rows of the table whose heading starts with this cell."""
+    table = document.split(f"| {first_cell} |", 1)[1].split("\n\n")[0]
+    lines = [line for line in table.splitlines()[1:] if not line.startswith("|---")]
+    return [[cell.strip() for cell in line.strip("| ").split(" | ")] for line in lines]
+
+
 # The lists and patterns that METHOD.md section 5 gives as TOML.
 SETTINGS: dict[str, Any] = {}
 for block in blocks(METHOD, "toml"):
@@ -37,161 +49,6 @@ for ids, *numbers in re.findall(
 ):
     for model in re.findall(r"`(.+?)`", ids):
         PRICES[model] = (float(numbers[0]), float(numbers[1]), float(numbers[2]))
-
-
-# --- Part A: scan
-
-
-def reply_cost(model: str, usage: dict[str, Any]) -> float | None:
-    if model not in PRICES or usage.get("speed", "standard") != "standard":
-        return None
-    price_in, price_out, price_read = PRICES[model]
-    fresh, read = usage.get("input", 0), usage["cache_read"]
-    write_5m, write_1h = usage.get("write_5m", 0), usage["write_1h"]
-    dollars = fresh * price_in + read * price_read + usage["output"] * price_out
-    dollars += (write_5m * 1.25 + write_1h * 2) * price_in
-    if model == "claude-haiku-5-5" and fresh + read + write_5m + write_1h > 100_000:
-        dollars *= 5
-    if usage.get("inference_geo") == "us":
-        dollars *= 1.1
-    return dollars / 1e6
-
-
-def on_the_list(command: str) -> bool:
-    command = re.sub(r"2>&1|2?>/dev/null", " ", command)
-    parts = [part.split() for part in re.split(r"&&|\|\||[;|\n]", command) if part.strip()]
-    allowed = [e.split() for key in ("reading", "checking", "ignored") for e in SETTINGS[key]]
-    runners = [runner.split() for runner in SETTINGS["runners"]]
-    for words in parts:
-        if any(sign in " ".join(words) for sign in SETTINGS["never"]):
-            return False
-        while runner := next((r for r in runners if words[: len(r)] == r), None):
-            words = words[len(runner) :]
-        if not any(words[: len(entry)] == entry for entry in allowed):
-            return False
-    return bool(parts)
-
-
-def cleaned_error(text: str) -> str:
-    signs = re.compile("error|exception|failed|cannot|not found", re.IGNORECASE)
-    lines = [line for line in text.splitlines() if line.strip()]
-    chosen = [line for line in lines if signs.search(line)] or lines[-1:]
-    for pattern, new in SETTINGS["clean"]:
-        chosen = [re.sub(pattern, new, line).strip() for line in chosen]
-    return "\n".join(chosen)
-
-
-def same_result(first: str, second: str) -> bool:
-    colours, _ = SETTINGS["clean"][0]
-    pattern, new = SETTINGS["durations"]
-    first, second = (re.sub(pattern, new, re.sub(colours, "", text)) for text in (first, second))
-    return first == second
-
-
-def full_path(path: str, cwd: str) -> str:
-    path, cwd = path.replace("\\", "/"), cwd.replace("\\", "/")
-    has_drive = re.compile("[A-Za-z]:")
-    if not path.startswith("/") and not has_drive.match(path):
-        path = f"{cwd}/{path}"
-    return path.lower() if has_drive.match(path) else path
-
-
-def characters(block: dict[str, Any]) -> int:
-    if block["type"] == "text":
-        return len(block["text"])
-    if block["type"] in ("image", "document"):
-        return 4000
-    value = block["input"] if block["type"] == "tool_use" else block
-    return len(json.dumps(value, ensure_ascii=False, separators=(",", ":")))
-
-
-def shared(tokens: float, by_characters: dict[str, int]) -> dict[str, float]:
-    total = sum(by_characters.values())
-    if not total:
-        return {"messages": tokens}
-    return {part: tokens * count / total for part, count in by_characters.items()}
-
-
-def repeats(events: list[dict[str, Any]]) -> dict[str, list[int]]:
-    """The events that count as repeats in one log file."""
-    found: dict[str, list[int]] = {"rerun": [], "error_streak": [], "repeat_read": []}
-    ran: dict[Any, list[str]] = {}
-    read: dict[str, list[str]] = {}
-    streak, last_error, streak_calls = 0, "", set()
-    for number, event in enumerate(events, 1):
-        line, tool, call = event.get("line"), event.get("tool"), event.get("input", "")
-        text = event.get("error", event.get("result", ""))
-        cwd = event.get("cwd", "/home/demo")
-        if line == "note":
-            continue
-        if line in ("compaction", "cut", "message"):
-            ran, streak, last_error, streak_calls = {}, 0, "", set()
-            if line != "message":
-                read = {}
-            continue
-        if line == "edited_text_file" or tool in ("Edit", "Write", "NotebookEdit"):
-            read.pop(full_path(event.get("file", call), cwd), None)
-
-        if tool in ("Bash", "PowerShell") and on_the_list(call):
-            earlier = ran.setdefault((tool, call, full_path(cwd, "")), [])
-            if any(same_result(text, old) for old in earlier):
-                found["rerun"].append(number)
-            earlier.append(text)
-        elif tool not in SETTINGS["quiet"]:
-            ran = {}
-
-        if tool == "Read":
-            earlier = read.setdefault(full_path(call, cwd), [])
-            if text in earlier:
-                found["repeat_read"].append(number)
-            earlier.append(text)
-
-        if "error" in event:
-            error = cleaned_error(text)
-            if not error or error != last_error:
-                streak, streak_calls = 0, set()
-            streak, last_error = streak + 1, error
-            streak_calls.add((tool, call))
-            if streak >= 3:
-                found["error_streak"].append(number)
-        elif (tool, call) in streak_calls:
-            streak, last_error, streak_calls = 0, "", set()
-    return found
-
-
-def cost_of_repeats(first_prompt: int, replies: list[dict[str, Any]]) -> float:
-    """METHOD.md section 5, "What a repeat costs", for Opus 5.6 and a cache that works."""
-    price_in, price_out, price_read = PRICES["claude-opus-5-6"]
-    dollars, old, new = 0.0, [], [(first_prompt, False)]
-    for reply in replies:
-        avoidable = reply.get("avoidable", False)
-        for pieces, price in ((old, price_read), (new, 2 * price_in)):
-            for tokens, marked in pieces:
-                dollars += tokens * (price if marked else price_read if avoidable else 0)
-        dollars += reply["output"] * price_out if avoidable else 0
-        old += new
-        new = [(reply["output"], avoidable)]
-        new += [(tokens, False) for tokens in reply.get("results", [])]
-        new += [(tokens, True) for tokens in reply.get("repeats", [])]
-    return dollars / 1e6
-
-
-def cost_of_session(first_prompt: int, replies: list[dict[str, Any]]) -> float:
-    dollars, old, new = 0.0, 0, first_prompt
-    for reply in replies:
-        usage = {"cache_read": old, "write_1h": new, "output": reply["output"]}
-        dollars += reply_cost("claude-opus-5-6", usage) or 0
-        old += new
-        new = reply["output"] + sum(reply.get("results", [])) + sum(reply.get("repeats", []))
-    return dollars
-
-
-def restart_reason(last_write: str, minutes: float, same_model: bool) -> str:
-    if not same_model:
-        return "other reason"
-    if last_write not in ("1h", "5m"):
-        return "unknown"
-    return "after a break" if minutes > {"1h": 60, "5m": 5}[last_write] else "other reason"
 
 
 # --- Part B: trial

@@ -1,0 +1,269 @@
+"""A whole scan over a folder of logs, compared with numbers that were worked out by hand."""
+
+import json
+import re
+from collections.abc import Iterator
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+import pytest
+from logs import MadeUpLog, call, text
+
+from tollgate_ai.scan import LEAKS, Scan, scan
+
+ROOT = Path(__file__).parents[1]
+CASES = sorted(ROOT.glob("tests/fixtures/*/expected.json"))
+SAME = 0.000001  # dollars
+
+
+def numbers(found: Scan) -> dict[str, Any]:
+    """The result in the shape of expected.json: docs/log-format.md section 8."""
+    where: dict[str, Any] = {}
+    for leak in LEAKS:
+        events = found.leaks[leak]
+        if leak == "cold_restart":
+            where[leak] = {event.ids[0]: event.reason for event in events}
+        elif leak == "error_streak":
+            where[leak] = [event.ids for event in events]
+        else:
+            where[leak] = [event.ids[0] for event in events]
+    return {
+        "sessions": found.sessions,
+        "replies": found.replies,
+        "replies_without_price": found.replies_without_price,
+        "tokens": found.tokens,
+        "skipped_lines": found.skipped_lines,
+        "cuts": found.cuts,
+        "spend": found.spend,
+        "ceilings": found.ceilings,
+        "ceiling_can_be_too_low": found.ceiling_can_be_too_low,
+        "leaks": {
+            leak: {"cost": sum(event.cost for event in found.leaks[leak]), "where": where[leak]}
+            for leak in LEAKS
+        },
+        "all_repeats_cost": found.all_repeats_cost,
+    }
+
+
+def flat(value: Any, name: str = "") -> Iterator[tuple[str, Any]]:
+    """Every single value with its full name, such as `leaks.rerun.cost`."""
+    if isinstance(value, dict) and not name.endswith(".where"):
+        for key, inner in value.items():
+            yield from flat(inner, f"{name}.{key}" if name else key)
+    else:
+        yield name, value
+
+
+def differences(expected: dict[str, Any], found: Scan) -> list[str]:
+    notes = ("why", "days", "now")
+    ours = dict(flat(numbers(found)))
+    theirs = dict(flat({key: value for key, value in expected.items() if key not in notes}))
+    assert set(theirs) == set(ours), "expected.json has other fields than docs/log-format.md"
+    return [
+        f"{name}: expected {theirs[name]}, found {ours[name]}"
+        for name in ours
+        if ours[name] != theirs[name]
+        and not (isinstance(ours[name], float) and abs(ours[name] - theirs[name]) < SAME)
+    ]
+
+
+@pytest.mark.parametrize("path", CASES, ids=[path.parent.name for path in CASES])
+def test_made_up_logs_give_the_numbers_worked_out_by_hand(path: Path) -> None:
+    expected = json.loads(path.read_text(encoding="utf-8"))
+    now = datetime.fromisoformat(expected["now"]) if "now" in expected else None
+    found = scan(path.parent, expected.get("days"), now)
+    assert differences(expected, found) == []
+
+
+def test_the_case_in_the_document(tmp_path: Path) -> None:
+    """The worked example of docs/METHOD.md, with the expected.json of docs/log-format.md."""
+    document = (ROOT / "docs" / "log-format.md").read_text(encoding="utf-8")
+    expected = json.loads(re.search(r"```json\n(.*?)```", document, re.DOTALL)[1])
+    log = MadeUpLog(tmp_path / "demo" / "s1.jsonl")
+    log.reply(1, call(1, command="ls"), write=10_000, output=200)
+    log.result(1, "app.py")
+    log.reply(2, call(2, "Read", file_path="app.py"), read=10_000, write=2_000, output=100)
+    log.result(2, "total = 0")
+    log.reply(3, text("Done."), read=12_000, write=3_000, output=300)
+    assert differences(expected, scan(log.path.parents[1])) == []
+
+    # The comparison itself must notice a wrong number, a wrong ID and a missing field.
+    expected["spend"]["start"] += 0.00001
+    expected["leaks"]["cold_restart"]["where"] = {"msg_3": "after a break"}
+    assert len(differences(expected, scan(log.path.parents[1]))) == 2
+    del expected["cuts"]
+    with pytest.raises(AssertionError):
+        differences(expected, scan(log.path.parents[1]))
+
+
+# --- Sessions and files
+
+
+def test_a_session_and_its_subagents_count_as_one(tmp_path: Path) -> None:
+    for number, name in enumerate(
+        ["s1.jsonl", "s1/subagents/agent-1.jsonl", "s1/subagents/deeper/agent-2.jsonl", "s2.jsonl"]
+    ):
+        log = MadeUpLog(tmp_path / "demo" / name)
+        log.reply(number, text("Hello"), write=1_000)
+        assert log.path.exists()
+    found = scan(tmp_path)
+    assert (found.sessions, found.replies) == (2, 4)
+
+
+def test_other_files_are_not_logs(tmp_path: Path) -> None:
+    for name in ["demo/s1/tool-results/a.jsonl", "demo/notes.txt", "history.jsonl"]:
+        log = MadeUpLog(tmp_path / name)
+        log.reply(1, text("Hello"), write=1_000)
+        assert log.path.exists()
+    assert scan(tmp_path) == Scan()
+
+
+def test_a_folder_without_logs(tmp_path: Path) -> None:
+    assert scan(tmp_path) == Scan()
+    assert scan(tmp_path / "does-not-exist") == Scan()
+
+
+def test_a_file_that_cannot_be_read_is_counted(tmp_path: Path) -> None:
+    (tmp_path / "demo" / "broken.jsonl").mkdir(parents=True)  # a folder cannot be opened as a file
+    log = MadeUpLog(tmp_path / "demo" / "s1.jsonl")
+    log.reply(1, text("Hello"), write=1_000)
+    found = scan(log.path.parents[1])
+    assert (found.unreadable_files, found.replies) == (1, 1)
+
+
+# --- The same reply in two files
+
+
+def copied(tmp_path: Path, minutes: float) -> Scan:
+    """Two sessions that share their first reply. The copy in `s1` is `minutes` younger."""
+    logs = [MadeUpLog(tmp_path / "demo" / name) for name in ("s1.jsonl", "s2.jsonl")]
+    logs[0].wait(minutes)
+    for number, log in enumerate(logs, 2):
+        log.reply(1, call(1, command="ls"), write=10_000, output=100)
+        log.result(1, "app.py")
+        log.reply(number, text("Done."), read=10_000, write=600, output=20 * number)
+        folder = log.path.parents[1]
+    return scan(folder)
+
+
+@pytest.mark.parametrize("minutes", [0, 5])
+def test_a_copied_reply_counts_once_and_still_builds_the_context(
+    tmp_path: Path, minutes: float
+) -> None:
+    found = copied(tmp_path, minutes)
+    assert (found.sessions, found.replies) == (2, 3)
+    assert found.tokens["cache_write_1h"] == 10_000 + 600 + 600
+    # Both last replies know that 500 of their new tokens are command output.
+    assert found.spend["command_output"] == pytest.approx(2 * 500 * 8e-6)
+    assert found.spend["start"] == pytest.approx(10_000 * (8 + 0.2 + 0.2) / 1e6)
+
+
+@pytest.mark.parametrize(("minutes", "sessions"), [(0, 1), (5, 1), (-5, 1)])
+def test_a_session_that_only_holds_copies_does_not_count(
+    tmp_path: Path, minutes: float, sessions: int
+) -> None:
+    logs = [MadeUpLog(tmp_path / "demo" / name) for name in ("s1.jsonl", "s2.jsonl")]
+    logs[0].wait(minutes)
+    for log in logs:
+        log.reply(1, text("Hello"), write=10_000)
+        folder = log.path.parents[1]
+    assert scan(folder).sessions == sessions
+
+
+def test_the_older_copy_counts_or_else_the_first_path(tmp_path: Path) -> None:
+    """With `--days` you can see which of the two copies counts."""
+    main = MadeUpLog(tmp_path / "demo" / "s1.jsonl")
+    helper = MadeUpLog(tmp_path / "demo" / "s1" / "subagents" / "agent-1.jsonl")
+    main.reply(1, text("Hello"), write=10_000)
+    helper.wait(-10)
+    helper.reply(1, text("Hello"), write=10_000)
+    folder = main.path.parents[1]
+    assert helper.path.exists()
+    border = datetime.fromisoformat("2026-01-02T10:00:00+00:00")  # one day after the main file
+    assert scan(folder, 1, border).replies == 0  # the older copy counts, and it is too old
+
+
+# --- --days
+
+
+def test_older_lines_build_the_context_and_the_history(tmp_path: Path) -> None:
+    """Only the last two of four replies are inside. The first `git status` is outside."""
+    log = MadeUpLog(tmp_path / "demo" / "s1.jsonl")
+    log.reply(1, call(1, command="git status"), write=10_000, output=100)
+    log.result(1, "clean")
+    log.reply(2, call(2, command="git status"), read=10_000, write=1_100, output=100)
+    log.result(2, "clean")
+    log.wait(30)
+    log.reply(3, call(3, command="git status"), read=11_100, write=1_100, output=100)
+    log.result(3, "clean")
+    log.reply(4, text("Done."), read=12_200, write=1_100, output=100)
+    folder = log.path.parents[1]
+    everything = scan(folder)
+    assert [event.ids for event in everything.leaks["rerun"]] == [["toolu_2"], ["toolu_3"]]
+
+    # One day after a moment between the second and the third reply.
+    recent = scan(folder, 1, datetime.fromisoformat("2026-01-02T10:15:00+00:00"))
+    assert (recent.sessions, recent.replies, recent.days) == (1, 2, 1)
+    assert recent.spend["start"] == pytest.approx(2 * 10_000 * 0.2e-6)
+    assert recent.spend["command_output"] == pytest.approx(
+        (1_000 * 0.2 + 1_000 * 8) / 1e6 + (2_000 * 0.2 + 1_000 * 8) / 1e6
+    )
+    # Both repeats are still carried by replies that count, but the second reply is not charged.
+    assert [event.ids for event in recent.leaks["rerun"]] == [["toolu_2"], ["toolu_3"]]
+    first, second = recent.leaks["rerun"]
+    assert first.cost == pytest.approx((1_000 * 8 + 1_000 * 0.2) / 1e6 + (100 * 8 + 20) / 1e6)
+    assert second.cost > 0
+
+
+def test_nothing_that_is_too_old_counts(tmp_path: Path) -> None:
+    log = MadeUpLog(tmp_path / "demo" / "s1.jsonl")
+    log.raw("broken")
+    for number in (1, 2):
+        log.reply(number, text("Hello"), write=10_000 // number)  # the second one is a cut
+    found = scan(log.path.parents[1], 1, datetime.fromisoformat("2026-02-01T00:00:00+00:00"))
+    assert found == Scan(days=1, skipped_lines=1)
+
+
+# --- What is counted, but not in dollars
+
+
+def test_replies_without_a_price(tmp_path: Path) -> None:
+    log = MadeUpLog(tmp_path / "demo" / "s1.jsonl")
+    log.reply(1, text("Hello"), write=10_000, output=100)
+    log.reply(2, text("Hello"), write=10_100, output=100, model="claude-opus-9")
+    log.reply(3, text("Hello"), write=10_200, output=100, speed="fast")
+    log.reply(4, text("Hello"), write=10_300, output=100, service_tier="priority")
+    log.reply(5, text("Hello"), read=10_400, output=100, speed=None, service_tier=None)
+    found = scan(log.path.parents[1])
+    assert (found.replies, found.replies_without_price) == (5, 3)
+    assert found.models_without_price == {"claude-opus-9", "claude-opus-5-6"}
+    assert found.tokens["output"] == 500
+    first, last = (10_000 * 8 + 100 * 20) / 1e6, (10_400 * 0.2 + 100 * 20) / 1e6
+    assert found.total == pytest.approx(first + last)
+    # They lost the cache too, but we do not know what that cost.
+    assert [event.ids for event in found.leaks["cold_restart"]] == [["msg_2"], ["msg_3"], ["msg_4"]]
+    assert sum(event.cost for event in found.leaks["cold_restart"]) == 0
+
+
+def test_web_searches_and_second_attempts(tmp_path: Path) -> None:
+    log = MadeUpLog(tmp_path / "demo" / "s1.jsonl")
+    log.reply(1, text("Hello"), write=10, server_tool_use={"web_search_requests": 3})
+    log.reply(2, text("Hello"), write=10, iterations=[{}, {}])
+    log.reply(3, text("Hello"), write=10, iterations=[{}])
+    found = scan(log.path.parents[1])
+    assert (found.web_searches, found.replies_with_more_attempts) == (3, 1)
+
+
+@pytest.mark.parametrize(
+    ("model", "prompt", "too_low"),
+    [
+        ("claude-haiku-5-5", 100_001, True),
+        ("claude-haiku-5-5", 100_000, False),
+        ("claude-opus-5-6", 200_000, False),
+    ],
+)
+def test_the_ceiling_can_be_too_low(tmp_path: Path, model: str, prompt: int, too_low: bool) -> None:
+    log = MadeUpLog(tmp_path / "demo" / "s1.jsonl")
+    log.reply(1, text("Hello"), write=prompt, model=model)
+    assert scan(log.path.parents[1]).ceiling_can_be_too_low is too_low

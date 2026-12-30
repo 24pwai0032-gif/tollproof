@@ -203,6 +203,67 @@ def test_hostile_text_cannot_control_the_terminal(tmp_path: Path, word: str) -> 
             assert piece not in output
 
 
+# --- Links
+
+
+def link(place: Path, target: Path) -> None:
+    """A link to a file or a folder. On Windows, everyone may make a junction to a folder."""
+    place.parent.mkdir(parents=True, exist_ok=True)
+    if os.name == "nt" and target.is_dir():
+        import _winapi
+
+        _winapi.CreateJunction(str(target), str(place))
+        return
+    try:
+        place.symlink_to(target)
+    except OSError:
+        pytest.skip("this computer does not let everyone make a link to a file")
+
+
+@pytest.mark.parametrize(
+    ("place", "target"),
+    [
+        ("other", "."),
+        ("demo/s2", "."),
+        ("demo/s1/subagents", "subagents"),
+        ("demo/s2.jsonl", "s9.jsonl"),
+    ],
+)
+def test_a_link_does_not_lead_out_of_the_log_folder(
+    tmp_path: Path, place: str, target: str
+) -> None:
+    """Each of these links leads to one more log that is somewhere else."""
+    config, outside = tmp_path / "config", tmp_path / "outside"
+    for path in (
+        config / "projects/demo/s1.jsonl",
+        outside / "s9.jsonl",
+        outside / "subagents/agent-9.jsonl",
+    ):
+        log = MadeUpLog(path)
+        log.time = datetime.now(UTC) - timedelta(days=1)
+        log.reply(path.stem, text("Hello"), write=10_000)
+        assert log.path.exists()
+    assert json.loads(scan(config, "--json")[1])["files_behind_links"] == 0
+    link(config / "projects" / place, outside / target)
+    found = json.loads(scan(config, "--json")[1])
+    assert (found["replies"], found["sessions"], found["files_behind_links"]) == (1, 1, 1)
+    note = "Skipped: 1 log file behind a link that leads out of the log folder."
+    assert scan(config)[1].endswith(f"\n{note}\n")
+
+
+def test_links_inside_the_log_folder_count_nothing_twice(tmp_path: Path) -> None:
+    """And the log folder itself can be a link, for example to another disk."""
+    config = tmp_path / "config"
+    link(config, write_logs(tmp_path / "real", "words", "name"))
+    before = scan(config, "--json")
+    subagents = config / "projects/demoname/s1name/subagents"
+    link(config / "projects/copy", config / "projects/demoname")
+    link(config / "projects/demoname/s2", config / "projects/demoname/s1name")
+    link(subagents / "agent-again.jsonl", subagents)
+    assert scan(config, "--json") == before
+    assert json.loads(before[1])["replies"] > 10
+
+
 # --- No network, nothing written
 
 GUARD = """

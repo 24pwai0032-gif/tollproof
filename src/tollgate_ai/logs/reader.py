@@ -5,6 +5,7 @@ compared. Nothing here may print or save them.
 """
 
 import json
+import os
 import re
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -28,6 +29,7 @@ IGNORED = frozenset(
 )
 
 IMAGE_CHARACTERS = 4000
+MOST_TOKENS = 1_000_000_000  # no reply can have more, so a larger number is an error
 READ_AT_ONCE = 1 << 20  # lines can hold whole images, and the default of 8 KB is slow for them
 
 
@@ -145,10 +147,29 @@ class _Unusable(ValueError):
     """A line without something that we need."""
 
 
-def log_files(projects: Path) -> list[Path]:
-    """Main sessions and their subagents, sorted by path as text."""
-    found = [*projects.glob("*/*.jsonl"), *projects.glob("*/*/subagents/**/*.jsonl")]
-    return sorted(found, key=lambda path: path.relative_to(projects).as_posix())
+def _refuse(constant: str) -> None:
+    raise _Unusable
+
+
+# Python would accept NaN and Infinity, which are not JSON.
+_JSON = json.JSONDecoder(parse_constant=_refuse)
+
+
+def log_files(projects: Path) -> tuple[list[Path], int]:
+    """Main sessions and their subagents, sorted by path as text. No other file is a log.
+
+    The number says how many were left out because a link leads out of the folder. A link to
+    another place inside it is left out too, but adds nothing: that place has its own path.
+    """
+    top = Path(os.path.realpath(projects))
+    found, outside = [], 0
+    for path in (*projects.glob("*/*.jsonl"), *projects.glob("*/*/subagents/agent-*.jsonl")):
+        real = Path(os.path.realpath(path))
+        if real == top / path.relative_to(projects):
+            found.append(path)
+        elif not real.is_relative_to(top):
+            outside += 1
+    return sorted(found, key=lambda path: path.relative_to(projects).as_posix()), outside
 
 
 def read_log(path: Path) -> Log:
@@ -161,7 +182,7 @@ def read_log(path: Path) -> Log:
             if line.isspace():
                 continue
             try:
-                row = json.loads(line)
+                row = _JSON.decode(line.decode("utf-8-sig"))
                 kind = _need(row, "type", str)
                 if kind == "assistant":
                     log.events += _reply(row, replies, calls)
@@ -183,7 +204,7 @@ def full_path(path: str, folder: str) -> str:
     """One spelling for each file, whatever slashes and drive letters the log uses."""
     path = path.replace("\\", "/")
     if not path.startswith("/") and not _has_drive(path):
-        path = folder.replace("\\", "/") + "/" + path
+        path = folder.replace("\\", "/").removesuffix("/") + "/" + path
     return path.lower() if _has_drive(path) else path
 
 
@@ -200,13 +221,10 @@ def characters(block: dict[str, Any]) -> int:
 def _reply(row: Any, replies: dict[str, Reply], calls: dict[str, Call]) -> list[Event]:
     """One line of a reply. Only its first line is a new event."""
     message = _need(row, "message", dict)
-    model = _need(message, "model", str)
-    if model == "<synthetic>":  # written by Claude Code itself, for example after an error
-        return []
     # Read all of the line before using any of it.
     line = Reply(
         id=_need(message, "id", str),
-        model=model,
+        model=_need(message, "model", str),
         time=_time(_need(row, "timestamp", str)),
         usage=_usage(_need(message, "usage", dict)),
     )
@@ -218,6 +236,8 @@ def _reply(row: Any, replies: dict[str, Reply], calls: dict[str, Call]) -> list[
         elif kind == "tool_use":
             line.blocks.append(Block("tool_calls", characters(block)))
             line.calls.append(_call(block, folder))
+    if line.model == "<synthetic>":  # written by Claude Code itself, for example after an error
+        return []
     calls |= {call.id: call for call in line.calls}
 
     reply = replies.setdefault(line.id, line)
@@ -315,9 +335,11 @@ def _blocks(place: Any) -> list[dict[str, Any]]:
 
 
 def _need(place: Any, name: str, kind: Any) -> Any:
-    """A field that must be there and have the right type."""
+    """A field that must be there, have the right type and, if it is a number, make sense."""
     value = place.get(name) if isinstance(place, dict) else None
-    if not isinstance(value, kind) or isinstance(value, bool) or (kind is int and value < 0):
+    if not isinstance(value, kind) or isinstance(value, bool):
+        raise _Unusable
+    if kind is int and not 0 <= value <= MOST_TOKENS:
         raise _Unusable
     return value
 
@@ -353,11 +375,12 @@ def _has_drive(path: str) -> bool:
 
 def _fingerprint(value: Any) -> int:
     """The same number for the same JSON value. Much faster than comparing it as text."""
-    if isinstance(value, dict):
-        return hash(tuple((name, _fingerprint(inner)) for name, inner in value.items()))
+    if isinstance(value, dict):  # the order of the names means nothing
+        return hash(frozenset((name, _fingerprint(inner)) for name, inner in value.items()))
     if isinstance(value, list):
         return hash(tuple(_fingerprint(inner) for inner in value))
-    return hash(value)
+    # Python itself gives 1 and `true` the same hash, and also -1 and -2.
+    return hash(value if isinstance(value, str) else (repr(value),))
 
 
 def _compact(value: Any) -> str:

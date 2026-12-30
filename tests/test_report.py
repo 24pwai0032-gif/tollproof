@@ -42,6 +42,7 @@ def test_nothing_is_wider_than_a_small_terminal(found: Scan) -> None:
     found.days, found.sessions, found.ceiling_can_be_too_low = 3650, 1_000_000, True
     found.replies_without_price = found.web_searches = found.skipped_lines = 1_000_000
     found.replies_with_more_attempts = found.unreadable_files = 1_000_000
+    found.files_behind_links = 1_000_000
     found.models_without_price = {f"claude-opus-{number}" for number in range(9)}
     found.spend["start"] = 1_000_000.0
     found.leaks["rerun"] = [leak(99_999, 10_000_000, tool="ReadMcpResourceDirTool")] * 25
@@ -58,6 +59,7 @@ def test_what_is_missing_from_the_numbers_is_said(found: Scan) -> None:
     found.replies_with_more_attempts = 1
     found.skipped_lines = 1_200
     found.unreadable_files = 1
+    found.files_behind_links = 2
     found.ceiling_can_be_too_low = True
     text = report(found)
     assert "5 times as much" in " ".join(text.split())
@@ -67,7 +69,8 @@ claude-opus-9).
 Not in the dollars: 1 web search, at $10 per 1,000.
 Not in the dollars: earlier attempts of 1 reply.
 Skipped: 1,200 lines, broken or of a kind that Tollgate does not know.
-Skipped: 1 log file that would not open.""")
+Skipped: 1 log file that would not open.
+Skipped: 2 log files behind a link that leads out of the log folder.""")
 
 
 def test_a_report_without_leaks_or_dollars() -> None:

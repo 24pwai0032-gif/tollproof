@@ -26,6 +26,9 @@ One JSON object per line.
 
 Read these two kinds of files and no others. If the variable `CLAUDE_CONFIG_DIR` is set, Claude Code uses that folder [instead of `~/.claude`](https://code.claude.com/docs/en/env-vars).
 
+- **Links.** A link below `projects` can make any other file look like a log. Never read what is behind one that leads out of `projects`, and say how many log files that left out. A link to another place inside it adds nothing, because the logs there are found anyway. `projects` itself may be a link.
+- **Not known:** where the log of a subagent goes that another subagent started. The [docs](https://code.claude.com/docs/en/sub-agents) only name the place above, and all logs we saw were there. If some go deeper, `scan` misses them.
+
 One main file is one session. No `message.id` appeared in two files, but a resumed session might copy old lines. `docs/METHOD.md` section 2 has the rule for that.
 
 ## 3. Lines the reader uses
@@ -54,7 +57,7 @@ One main file is one session. No `message.id` appeared in two files, but a resum
 - **Other known types, ignored without counting as skipped:** `agent-name`, `ai-title`, `api-request`, `api-request-route`, `api-request-shape`, `atis-latch`, `cost-state`, `custom-title`, `data-flow-records`, `derived-from`, `file-history-delta`, `file-history-snapshot`, `last-prompt`, `mode`, `pr-link`, `queue-operation`, `session-owner`, `tools-used`.
 - Other values of `system.subtype` and `attachment.type` are normal. Do not count them as skipped.
 
-**A line is skipped, and counted as skipped,** if it is broken JSON, if its `type` is not named in this section, or if it is a line from the table and a field we need is missing, `null` or of the wrong type. Use nothing else from such a line. The fields in the third column may be missing. Empty lines do not count. In our sample no needed field was ever missing. The result of a call we have not seen is `other_tools`, from a tool we do not know.
+**A line is skipped, and counted as skipped,** if it is broken JSON, if its `type` is not named in this section, or if it is a line from the table and a field we need is missing, `null` or of the wrong type. A number of tokens below 0 or over 1,000,000,000 is wrong too, because no reply can have it. `NaN` and `Infinity` are not JSON. Use nothing else from such a line. The fields in the third column may be missing. Empty lines do not count. In our sample no needed field was ever missing. The result of a call we have not seen is `other_tools`, from a tool we do not know.
 
 ## 4. Usage and prices
 
@@ -75,7 +78,7 @@ We need all of these except the thinking tokens:
 - `iterations` held one entry with the same numbers as the reply, or none. More than one would mean a second attempt that the numbers above leave out. Say how many replies had that.
 - Web searches cost $10 per 1,000 on top of the tokens. `server_tool_use.web_search_requests` was always 0. If it is not, show the number and say that it is not in the dollars.
 - Output counts look right, unlike those in the live output (section 7): only 3 of 4,385 replies with 400 or more characters had less than 0.1 tokens per character. This would not show a small error.
-- The model `<synthetic>` (19 lines) means that Claude Code wrote the line itself. Do not count it as a reply.
+- The model `<synthetic>` (19 lines) means that Claude Code wrote the line itself. Do not count it as a reply. Like any other line, it counts as skipped if a field we need is missing.
 
 **List prices on 29 December 2026**, in dollars per million tokens. The ID in `message.model` must match exactly:
 

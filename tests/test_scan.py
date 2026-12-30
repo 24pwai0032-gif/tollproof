@@ -1,6 +1,7 @@
 """A whole scan over a folder of logs, compared with numbers that were worked out by hand."""
 
 import json
+import math
 import re
 import time
 from collections.abc import Iterator
@@ -11,6 +12,7 @@ from typing import Any
 import pytest
 from logs import MadeUpLog, call, text
 
+from tollgate_ai.report.terminal import as_json, leak_details, leak_rows, report
 from tollgate_ai.scan import LEAKS, Scan, scan
 
 ROOT = Path(__file__).parents[1]
@@ -103,7 +105,7 @@ def test_the_case_in_the_document(tmp_path: Path) -> None:
 
 def test_a_session_and_its_subagents_count_as_one(tmp_path: Path) -> None:
     for number, name in enumerate(
-        ["s1.jsonl", "s1/subagents/agent-1.jsonl", "s1/subagents/deeper/agent-2.jsonl", "s2.jsonl"]
+        ["s1.jsonl", "s1/subagents/agent-1.jsonl", "s1/subagents/agent-2.jsonl", "s2.jsonl"]
     ):
         log = MadeUpLog(tmp_path / "demo" / name)
         log.reply(number, text("Hello"), write=1_000)
@@ -113,7 +115,15 @@ def test_a_session_and_its_subagents_count_as_one(tmp_path: Path) -> None:
 
 
 def test_other_files_are_not_logs(tmp_path: Path) -> None:
-    for name in ["demo/s1/tool-results/a.jsonl", "demo/notes.txt", "history.jsonl"]:
+    for name in (
+        "history.jsonl",
+        "demo/notes.txt",
+        "demo/s1/agent-1.jsonl",
+        "demo/s1/tool-results/a.jsonl",
+        "demo/s1/subagents/notes.jsonl",
+        "demo/s1/subagents/deeper/agent-1.jsonl",
+        "demo/s1/deeper/subagents/agent-1.jsonl",
+    ):
         log = MadeUpLog(tmp_path / name)
         log.reply(1, text("Hello"), write=1_000)
         assert log.path.exists()
@@ -131,6 +141,45 @@ def test_a_file_that_cannot_be_read_is_counted(tmp_path: Path) -> None:
     log.reply(1, text("Hello"), write=1_000)
     found = scan(log.path.parents[1])
     assert (found.unreadable_files, found.replies) == (1, 1)
+
+
+# --- Data that makes no sense
+
+ODD = (None, True, -1, 1.5, 10**9 + 1, 10**400, "", "\ud800", "0001-01-01", [], {}, [None], [{}])
+
+
+def with_one_odd_value(value: Any) -> Iterator[Any]:
+    """Copies of a JSON value. In each one, something inside it is odd or missing."""
+    yield from ODD
+    if isinstance(value, dict):
+        for name, inner in value.items():
+            yield {other: value[other] for other in value if other != name}
+            yield from (value | {name: odd} for odd in with_one_odd_value(inner))
+    elif isinstance(value, list):
+        for place, inner in enumerate(value):
+            for odd in with_one_odd_value(inner):
+                yield [*value[:place], odd, *value[place + 1 :]]
+
+
+def test_no_odd_value_stops_the_scan(tmp_path: Path) -> None:
+    """Every kind of line, again and again, with one value after the other replaced.
+
+    Each line gets a reply ID of its own. Otherwise the last one would hide the numbers before it.
+    """
+    shapes = (ROOT / "docs" / "log-shapes.jsonl").read_text(encoding="utf-8").splitlines()
+    lines = [json.loads(shape)["line"] for shape in shapes]
+    for number, line in enumerate(lines):
+        log = MadeUpLog(tmp_path / "demo" / f"s{number}.jsonl")
+        for place, changed in enumerate((*lines, *with_one_odd_value(line), *lines)):
+            log.raw(json.dumps(changed).replace("msg_", f"msg_{place}_"))
+        assert log.path.exists()
+    found = scan(tmp_path)
+    assert found.skipped_lines > 1_000
+    assert math.isfinite(found.total)
+    assert report(found)
+    for number in range(1, len(leak_rows(found)) + 1):
+        assert leak_details(found, number)
+        assert json.loads(as_json(found, number))["events"]
 
 
 # --- The same reply in two files
@@ -270,11 +319,11 @@ def test_the_period_ends_when_the_scan_starts(
     """Reading takes seconds, and Claude Code can write another reply in that time."""
     log = MadeUpLog(tmp_path / "demo" / "s1.jsonl")
 
-    def write_a_reply_first(projects: Path) -> list[Path]:
+    def write_a_reply_first(projects: Path) -> tuple[list[Path], int]:
         time.sleep(0.05)
         log.time = datetime.now(UTC) - timedelta(seconds=1)  # the next line comes a second later
         log.reply(1, text("Hello"), write=10_000)
-        return [log.path]
+        return [log.path], 0
 
     monkeypatch.setattr("tollgate_ai.scan.log_files", write_a_reply_first)
     assert scan(tmp_path, 1).replies == 0

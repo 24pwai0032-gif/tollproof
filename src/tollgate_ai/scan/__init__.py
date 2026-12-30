@@ -44,6 +44,7 @@ class Scan:
     )
     skipped_lines: int = 0
     unreadable_files: int = 0
+    files_behind_links: int = 0
     cuts: int = 0
     spend: dict[str, float] = field(default_factory=lambda: dict.fromkeys(PARTS, 0.0))
     ceiling_can_be_too_low: bool = False
@@ -68,7 +69,8 @@ def scan(projects: Path, days: int | None = None, now: datetime | None = None) -
     found = Scan(days)
     now = now or datetime.now(UTC)  # before reading, because that takes a while
     logs: dict[str, Log] = {}
-    for path in log_files(projects):
+    paths, found.files_behind_links = log_files(projects)
+    for path in paths:
         try:
             log = read_log(path)
         except OSError:

@@ -80,7 +80,7 @@ Risk: it runs on the agent's tool calls.
 ## 5. Our own code
 - No `shell=True`. Pass commands as lists.
 - Never `pickle` or YAML. Config files are TOML, read with `tomllib`. The linter refuses both, and every network module we know of. It only sees names in the code, so a test must also run `scan` with the network switched off.
-- Block path escapes and symlinks that lead outside the work folder.
+- Block path escapes, symlinks and Windows junctions that lead outside the work folder, or for `scan` outside the log folder.
 - Turn off git hooks when Tollgate runs git on a user's repo.
 
 ## 6. Shipping it
@@ -95,6 +95,7 @@ Risk: it runs on the agent's tool calls.
 |---|---|
 | 1 | A fake key in a made-up log never shows up: not on screen, in `--json`, in output sent to a file or in an error message, with any option |
 | 1 | `scan` works with the network switched off, and leaves no new or changed file behind |
+| 1 | A link in the log folder never makes `scan` read a file outside it |
 | 1, 7 | A hostile file name, tool name or plugin name cannot control the terminal or run a script in the report |
 | 3 | The fake key never shows up in a run record, a report or an export. A field that is not on the list is refused. A task or MCP tool with a private name keeps it out of the export |
 | 3 | Killed at any moment, a trial loses no run and hides no cost. No run starts that does not fit under the cap |

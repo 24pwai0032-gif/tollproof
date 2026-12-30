@@ -125,8 +125,9 @@ The cache lasts 1 hour or 5 minutes. After a longer break, most of the conversat
 
 Go through each log file from top to bottom and look at the results in log order. Each file has its own memory of what already happened. A compaction or a cut empties all of it. A note changes nothing.
 
-- **The same folder or file:** use `/`, make a relative path absolute with the folder of the call, and ignore upper and lower case if it starts with a drive letter. Change nothing else.
+- **The same folder or file:** use `/`, make a relative path absolute with the folder of the call, and ignore upper and lower case if it starts with a drive letter. A folder such as `C:\` already ends with a slash, so do not add a second one. Change nothing else.
 - **The same result:** the same text and the same other blocks, such as images. The text of a list of blocks is all its `text` blocks, joined by line breaks. That is also the text of an error.
+- **The same input or block:** the same JSON value. The order of the names in an object means nothing, the order of a list does, and `1`, `"1"` and `true` are three different values.
 
 **Re-run.** Same shell tool, same command text, same folder, and the same result as an earlier run that is still in this memory, once colour codes are gone and durations such as `0.31s` count as equal. Only commands on the list below can count. Empty this memory after a message, an `edited_text_file` line, a shell command that is not on the list, and any other tool that is not in `quiet`.
 

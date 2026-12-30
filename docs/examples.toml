@@ -307,6 +307,39 @@ second = "/home/demo/app.py"
 cwd = "/home/demo"
 same = false
 
+[[same_file]]
+first = "app.py"                    # this folder already ends with a slash
+second = 'C:\app.py'
+cwd = 'C:\'
+same = true
+
+[[same_file]]
+first = "app.py"
+second = "/app.py"
+cwd = "/"
+same = true
+
+# Two inputs of a tool, as they are in the log.
+[[same_input]]
+first = '{"file_path": "app.py", "limit": 10}'
+second = '{"limit": 10, "file_path": "app.py"}'     # the order of the names means nothing
+same = true
+
+[[same_input]]
+first = '{"lines": [1, 2]}'
+second = '{"lines": [2, 1]}'                        # the order of a list does
+same = false
+
+[[same_input]]
+first = '{"limit": 1}'
+second = '{"limit": "1"}'
+same = false
+
+[[same_input]]
+first = '{"all": 1}'
+second = '{"all": true}'
+same = false
+
 # What counts as a repeat, and what ends the memory. Each list is one log file from top to
 # bottom. `rerun`, `error_streak` and `repeat_read` name the events that count, starting at 1.
 # A call with `error` failed, one with `result` worked.

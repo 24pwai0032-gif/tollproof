@@ -151,6 +151,9 @@ def _notes(found: Scan) -> list[str]:
         notes.append(f"Skipped: {lines}, broken or of a kind that Tollgate does not know.")
     if found.unreadable_files:
         notes.append(f"Skipped: {_count(found.unreadable_files, 'log file')} that would not open.")
+    if found.files_behind_links:
+        files = _count(found.files_behind_links, "log file")
+        notes.append(f"Skipped: {files} behind a link that leads out of the log folder.")
     return notes
 
 
@@ -189,6 +192,7 @@ def as_json(found: Scan, number: int | None = None) -> str:
         "web_searches": found.web_searches,
         "skipped_lines": found.skipped_lines,
         "unreadable_files": found.unreadable_files,
+        "files_behind_links": found.files_behind_links,
         "cuts": found.cuts,
         "tokens": found.tokens,
         "total_spend": found.total,

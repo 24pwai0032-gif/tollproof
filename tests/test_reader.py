@@ -1,6 +1,7 @@
 """Reading log files: what counts as one reply, one message or one skipped line."""
 
 import json
+import math
 from pathlib import Path
 from typing import Any
 
@@ -52,8 +53,10 @@ def test_a_reply_sits_where_its_first_line_is(log: MadeUpLog) -> None:
 
 
 def test_lines_that_claude_code_wrote_itself_are_not_replies(log: MadeUpLog) -> None:
-    log.reply(1, text("Request failed."), model="<synthetic>")
-    assert read_log(log.path).events == []
+    log.reply(1, text("Request failed."), call(1), model="<synthetic>")
+    log.result(1, "some text")
+    (result,) = read_log(log.path).events
+    assert result.call.tool == ""  # not even the call counts
     assert read_log(log.path).skipped == 0
 
 
@@ -110,6 +113,32 @@ def test_text_and_other_blocks_of_a_result_are_kept_apart(log: MadeUpLog) -> Non
     assert one.other_blocks == same.other_blocks
     assert first.text == ""
     assert first.other_blocks == again.other_blocks != another.other_blocks
+
+
+def test_the_order_of_names_in_a_block_means_nothing(log: MadeUpLog) -> None:
+    """The same image is the same result, however its fields are sorted."""
+    source = {"type": "base64", "media_type": "image/png", "data": "AAAA"}
+    turned = dict(reversed(source.items()))
+    images = [
+        source,
+        turned,
+        source | {"data": "AAAB"},
+        source | {"data": 0},
+        source | {"data": 0.5},
+    ]
+    for number, image in enumerate(images):
+        log.result(number, [{"type": "image", "source": image}])
+    first, same, *others = [event.other_blocks for event in read_log(log.path).events]
+    assert first == same
+    assert len({first, *others}) == 4
+
+
+def test_numbers_that_python_treats_alike_stay_apart(log: MadeUpLog) -> None:
+    """Python gives -1 and -2 the same hash, and 1 and `true`, and 0 and `false`."""
+    values = [-1, -2, 0, 1, True, False, None, "", "1", "-1", "None", "true", [], {}, [1], [[1]]]
+    log.reply(1, *(call(number, "Grep", limit=value) for number, value in enumerate(values)))
+    (reply,) = replies(log)
+    assert len({call.what for call in reply.calls}) == len(values)
 
 
 @pytest.mark.parametrize(
@@ -252,9 +281,15 @@ def test_the_good_line_is_good(log: MadeUpLog) -> None:
         without("message", "usage", "output_tokens", instead="10"),
         without("message", "usage", "output_tokens", instead=-1),
         without("message", "usage", "output_tokens", instead=True),
+        without("message", "usage", "output_tokens", instead=1_000_000_001),
+        pytest.param(without("message", "usage", "input_tokens", instead=10**400), id="huge"),
+        without("message", "stop_reason", instead=math.nan),
+        without("message", "stop_reason", instead=math.inf),
+        without("message", "stop_reason", instead=-math.inf),
         without("message", "usage", "cache_read_input_tokens"),
         without("message", "usage", "cache_creation"),
         without("message", "usage", "cache_creation", "ephemeral_1h_input_tokens"),
+        '{"type": "assistant", "message": {"model": "<synthetic>"}}',
         '{"type": "user"}',
         '{"type": "user", "message": {}}',
         '{"type": "user", "message": {"content": [{"type": "tool_result", "content": "x"}]}}',
@@ -269,6 +304,14 @@ def test_a_line_we_cannot_use_is_skipped_and_counted(log: MadeUpLog, line: str) 
     log.raw(line)
     found = read_log(log.path)
     assert (found.skipped, found.events) == (1, [])
+
+
+def test_the_largest_number_of_tokens_that_is_not_skipped(log: MadeUpLog) -> None:
+    log.raw(without("message", "usage", "output_tokens", instead=1_000_000_000))
+    log.raw(
+        without("message", "usage", "output_tokens_details", instead={"thinking_tokens": 10**9})
+    )
+    assert read_log(log.path).skipped == 0
 
 
 def test_nothing_from_a_skipped_line_is_used(log: MadeUpLog) -> None:

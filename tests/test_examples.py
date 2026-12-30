@@ -193,6 +193,15 @@ def test_the_same_file(case: dict[str, Any]) -> None:
     assert (first == second) is case["same"]
 
 
+@examples("same_input")
+def test_the_same_input(case: dict[str, Any], tmp_path: Path) -> None:
+    log = MadeUpLog(tmp_path / "demo" / "s1.jsonl")
+    first, second = (json.loads(case[key]) for key in ("first", "second"))
+    log.reply(1, call(1, "Edit", **first), call(2, "Edit", **second))
+    ((one, two),) = (event.calls for event in read_log(log.path).events)
+    assert (one.what == two.what) is case["same"]
+
+
 @examples("characters")
 def test_counting_characters(case: dict[str, Any]) -> None:
     assert characters(case["block"]) == case["count"]
@@ -355,6 +364,6 @@ def test_dead_weight() -> None:
 def test_every_example_is_checked() -> None:
     """A new kind of example needs a test here."""
     checked = "reply days cut characters share price_step cold_restart restart_reason commands"
-    checked += " same_result same_error same_file history repeat"
+    checked += " same_result same_error same_file same_input history repeat"
     checked += " trial claim solved test_files budget t_point dead_weight"
     assert set(EXAMPLES) == set(checked.split())

@@ -185,10 +185,12 @@ def luck(plain: list[Fraction], tool: list[Fraction]) -> float | str:
     return min(1.0, 2 * sum(math.comb(n, i) for i in range(min(better, worse) + 1)) / 2**n)
 
 
-def pairs_for(saving: float, found: tuple[float, float], tasks: int, pairs: int) -> int:
+def pairs_for(
+    saving: float, change: float, found: tuple[float, float], tasks: int, pairs: int
+) -> int:
     """METHOD.md section 12, "After a trial"."""
-    half = (found[1] - found[0]) / 2
-    needed = pairs * (2.8 * half / (t_point(0.975, tasks - 1) * saving)) ** 2
+    half = (found[1] - found[0]) / 2 * (1 - saving) / (1 + change)
+    needed = pairs * (3 * half / (t_point(0.975, tasks - 1) * saving)) ** 2
     return max(10, math.ceil(needed / 5) * 5)
 
 

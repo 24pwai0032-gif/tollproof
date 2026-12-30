@@ -404,7 +404,13 @@ What 10 pairs can do:
 
 These numbers come from other people's data. Phase 4 replaces the size and noise of small tasks with ours, and Phase 6 those of larger tasks. The effect from task to task stays borrowed until Phase 8 has tested real tools.
 
-**After a trial**, use its own noise instead. With `w` = half the width of the range, `s` = the saving to confirm, `p` = the pairs of this trial and `t` from section 9, it takes about `p x (2.8 x w / (t x s))^2` pairs, rounded up to the next 5, and never fewer than 10. That is for the same number of pairs per task.
+**After a trial**, use its own noise instead. With `p` = the pairs of this trial, `c` = the change it saw, `w` = half the width of its range, `t` from section 9 and `s` = the saving to confirm:
+
+```
+p x (3 x w x (1 - s) / (1 + c) / (t x s))^2
+```
+
+Round up to the next 5, and never say fewer than 10. `c`, `w` and `s` are fractions here, so 10% is 0.1. The noise of a tool grows and shrinks with its cost, which is why `1 - s` and `1 + c` are in there. This is for the same number of pairs per task. If a trial has the noise of the model above, the formula gives about the first table back.
 
 More tasks beat more repeats. Use 10 different tasks once each before repeating any.
 

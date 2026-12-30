@@ -338,7 +338,8 @@ def test_verdicts(case: dict[str, Any]) -> None:
     if "pairs_for_10_percent" in case:
         assert found is not None
         pairs = sum(len(task) if isinstance(task, list) else 1 for task in case["plain"])
-        assert pairs_for(0.10, found, len(plain), pairs) == case["pairs_for_10_percent"]
+        needed = pairs_for(0.10, sum(tool) / sum(plain) - 1, found, len(plain), pairs)
+        assert needed == case["pairs_for_10_percent"]
     if "claim" in case:
         ranges = [found, best] if "at_best" in case else [found]
         answers = {claim_answer((100 * low, 100 * high), case["claim"]) for low, high in ranges}

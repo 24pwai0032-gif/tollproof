@@ -20,10 +20,11 @@ Claude Code and Astra both build on this format. `docs/METHOD.md` has the rules 
     runs.jsonl                  section 5. A line before each run, and one after it
     provider.json               section 6. Only if the user filled it in
     tools/1.toml                a copy of each tool file, in the order of the plan
+    fake.toml                   only with the fake agent: what it was told to do
     lock                        empty. Held while the trial is running
 ```
 
-- The task files hold code, and the tool files hold install commands. The other files hold no code, no prompts, no commands and no paths.
+- The task files hold code, the tool files hold install commands, and `fake.toml` can hold both. The other files hold no code, no prompts, no commands and no paths.
 - The agent works in another place, outside the user's home folder. Those folders are deleted after each run.
 - `tollproof trial show` reads a trial and prints the result. With `--json` it prints what can be shared, see section 7.
 
@@ -181,7 +182,7 @@ One line before a run starts, and one after it ended. Lines are only added. Ther
 | `at_least` | What the live lines of the run add up to, 0 if there were none |
 | `turns` | Its number of turns, or `null` |
 | `tokens` | The five kinds of tokens for each model. `null` if there was no final result |
-| `first_prompt`, `first_prompt_from_cache` | The tokens in the first prompt, and how many of them came from the cache. Both or neither can be `null` |
+| `first_prompt`, `first_prompt_from_cache` | The tokens in the first prompt, over 0, and how many of them came from the cache. Both or neither can be `null` |
 | `largest_prompt` | The tokens in the largest prompt, or `null` |
 | `tool_on` | Was the tool really on? `null` means that we could not tell, which counts as not on. Always `null` for `plain` |
 | `tool_used` | Was it used? `null` if that cannot be shown. Always `null` for `plain` |
@@ -249,6 +250,8 @@ The tokens of each side's key, from the provider's usage page. Every side has to
 
 **The result for one tool.** The numbers only use the runs that count, and only in pairs in which plain and this tool are both done. Only `repeats` and `provider` look at more. In a field with two sides, `plain` is the side without the tool and `tool` the side with it, and a side that has no such number is `null`. The rules are in `docs/METHOD.md`, in the section that the last column names.
 
+A trial can stop before its first pair is done. Then all counts are 0 and all other numbers are `null`. Reasons that look at runs do not apply without a run, so `the tool was not on`, `plain solved too few` and `a missing cost decides` are not in the list.
+
 | Field | What it holds | Section |
 |---|---|---|
 | `tool` | Its name | |
@@ -256,21 +259,21 @@ The tokens of each side's key, from the provider's usage page. Every side has to
 | `reasons` | For `NO VERDICT`, every reason from the list below. Otherwise `[]` | 9 |
 | `pairs`, `tasks` | How many pairs and tasks the numbers use | 9 |
 | `missing_costs` | How many runs of both sides have no `cost` | 7 |
-| `change`, `range` | The change in total cost and its likely range, as `[from, to]`. `null` if there is none. Missing costs count against the tool | 9 |
+| `change`, `range` | The change in total cost and its likely range, as `[from, to]`. `null` if there is none. Missing costs count against the tool. If the plain side cost nothing that way, there is no change either | 9 |
 | `change_at_best`, `range_at_best` | The same, but missing costs count in favour of the tool. Without missing costs these are the same numbers | 7 |
 | `typical_change`, `tasks_cheaper`, `tasks_compared` | The change for the typical task, how many tasks got cheaper, and how many tasks have all their costs. The first is `null` if the last is 0 | 9 |
 | `solved` | `{"plain": "9/10", "tool": "4/5"}`: the average share of solved runs, as a fraction in its lowest terms, such as `1` or `0` or `4/5` | 9 |
 | `tasks_better`, `tasks_worse`, `luck` | How many tasks went better and worse with the tool, and the chance that luck gives a split like that. `null` if no task differs | 9 |
 | `cost_per_solved_task` | `{"plain": 0.11, "tool": 0.12}`: all costs of a side divided by its solved runs. A side is `null` if it solved nothing, or if a cost is missing | 9 |
 | `turns_per_run` | `{"plain": 9.0, "tool": 8.5}`: the average over the runs that have this number | 9 |
-| `tokens_per_run` | The same for each of the five kinds of tokens, all models together | 9 |
+| `tokens_per_run` | `{"plain": {"input": 31.0, "output": 2810.5, ...}, "tool": {...}}`: the average of each of the five kinds of tokens, all models together, over the runs that have `tokens` | 9 |
 | `runs_with_tool_on`, `runs_with_tool_used` | Out of `pairs` | 6 |
 | `repeats` | `{"plain": 0, "tool": 1}`: how many runs of the whole trial were a second or third try | 7 |
 | `first_prompt_from_cache` | `{"plain": 60.4, "tool": 61.2}`: the share of the first prompt that came from the cache, in percent. The average over the runs that have both numbers | 7 |
 | `own_prices` | `{"plain": 0.0, "tool": 0.1}`: our price for the tokens of all runs that have `cost` and `tokens`, divided by their costs, minus 1, in percent. A side is `null` if one of those runs used a model without a known price, or Haiku 5.5 with a `largest_prompt` that is unknown or over 100,000 | 7 |
-| `provider` | `{"plain": 0.4, "tool": 60.0}`: how much the provider's numbers differ from ours, in percent, over all runs of the trial. `null` if there is no `provider.json` or a model has no known price | 7 |
+| `provider` | `{"plain": 0.4, "tool": 60.0}`: how much the provider's numbers differ from ours, in percent, over all runs of the trial. All of it is `null` if there is no `provider.json`, or if one of these two sides has a model without a known price or cost nothing by our numbers | 7 |
 | `claim` | `{"percent": 60, "of": "cost", "answer": "NOT HERE", "change": -4.2, "range": [-18.9, 14.1]}`. The change and the range are those of `of`. For `output_tokens` both are `null` if a run that counts has no `tokens`. `answer` is `null` if there is no verdict. All of it is `null` if there is no claim to check | 10 |
-| `pairs_for_10_percent` | How many pairs like these would confirm a saving of 10%, or `null` if there is no `range` | 12 |
+| `pairs_for_10_percent` | How many pairs like these would confirm a saving of 10%, worked out from `change` and `range`. `null` if there is no `range` | 12 |
 
 The reasons, always in this order:
 

@@ -353,7 +353,8 @@ def test_python_itself_only_adds_compiled_copies_of_our_code(
     ours, copy = Path(tollgate_ai.__file__).parent, tmp_path / "code" / "tollgate_ai"
     shutil.copytree(ours, copy, ignore=shutil.ignore_patterns("__pycache__"))
     before, logs = tree(tmp_path), tree(tmp_path / ".claude")
-    on = {"PYTHONDONTWRITEBYTECODE": "", "PYTHONPATH": str(copy.parent)}
+    places = [str(copy.parent), *filter(None, [os.environ.get("PYTHONPATH")])]
+    on = {"PYTHONDONTWRITEBYTECODE": "", "PYTHONPATH": os.pathsep.join(places)}
     result = run("scan", **own_home, **on)
     assert result.returncode == 0, result.stderr
     assert tree(tmp_path / ".claude") == logs

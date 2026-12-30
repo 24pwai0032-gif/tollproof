@@ -1,0 +1,52 @@
+{
+  "why": "The older copy in s2 wins first and s1 wins a time tie, with both copies building context in each file.",
+  "sessions": 2,
+  "replies": 6,
+  "replies_without_price": 0,
+  "tokens": {
+    "input": 0,
+    "output": 600,
+    "cache_read": 42900,
+    "cache_write_5m": 0,
+    "cache_write_1h": 21900
+  },
+  "skipped_lines": 0,
+  "cuts": 0,
+  "spend": {
+    "start": 0.168,
+    "messages": 0.00904,
+    "notes": 0,
+    "command_output": 0.00016,
+    "file_reads": 0.00328,
+    "other_tools": 0,
+    "thinking": 0,
+    "replies": 0.01044,
+    "tool_calls": 0.00486
+  },
+  "ceilings": {
+    "command_output": 0.00016,
+    "all_tool_output": 0.00344,
+    "replies": 0.01044,
+    "thinking": 0
+  },
+  "ceiling_can_be_too_low": false,
+  "leaks": {
+    "cold_restart": {
+      "cost": 0,
+      "where": {}
+    },
+    "rerun": {
+      "cost": 0,
+      "where": []
+    },
+    "error_streak": {
+      "cost": 0,
+      "where": []
+    },
+    "repeat_read": {
+      "cost": 0,
+      "where": []
+    }
+  },
+  "all_repeats_cost": 0
+}

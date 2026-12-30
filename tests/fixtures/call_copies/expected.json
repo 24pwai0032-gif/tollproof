@@ -1,0 +1,52 @@
+{
+  "why": "Copies of the call and result in request blobs and a call-started line add no calls, prompt tokens or skipped lines.",
+  "sessions": 1,
+  "replies": 3,
+  "replies_without_price": 0,
+  "tokens": {
+    "input": 0,
+    "output": 300,
+    "cache_read": 20500,
+    "cache_write_5m": 0,
+    "cache_write_1h": 11000
+  },
+  "skipped_lines": 0,
+  "cuts": 0,
+  "spend": {
+    "start": 0.084,
+    "messages": 0,
+    "notes": 0,
+    "command_output": 0.00328,
+    "file_reads": 0.0032,
+    "other_tools": 0,
+    "thinking": 0,
+    "replies": 0.002,
+    "tool_calls": 0.00562
+  },
+  "ceilings": {
+    "command_output": 0.00328,
+    "all_tool_output": 0.00648,
+    "replies": 0.002,
+    "thinking": 0
+  },
+  "ceiling_can_be_too_low": false,
+  "leaks": {
+    "cold_restart": {
+      "cost": 0,
+      "where": {}
+    },
+    "rerun": {
+      "cost": 0,
+      "where": []
+    },
+    "error_streak": {
+      "cost": 0,
+      "where": []
+    },
+    "repeat_read": {
+      "cost": 0,
+      "where": []
+    }
+  },
+  "all_repeats_cost": 0
+}

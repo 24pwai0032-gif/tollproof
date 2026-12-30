@@ -1,0 +1,52 @@
+{
+  "why": "A rendered reminder and a meta line add notes while a queued task notification adds a message.",
+  "sessions": 1,
+  "replies": 3,
+  "replies_without_price": 0,
+  "tokens": {
+    "input": 0,
+    "output": 300,
+    "cache_read": 21000,
+    "cache_write_5m": 0,
+    "cache_write_1h": 11500
+  },
+  "skipped_lines": 0,
+  "cuts": 0,
+  "spend": {
+    "start": 0.084,
+    "messages": 0.002214,
+    "notes": 0.004797,
+    "command_output": 0.000369,
+    "file_reads": 0.0032,
+    "other_tools": 0,
+    "thinking": 0,
+    "replies": 0.002,
+    "tool_calls": 0.00562
+  },
+  "ceilings": {
+    "command_output": 0.000369,
+    "all_tool_output": 0.003569,
+    "replies": 0.002,
+    "thinking": 0
+  },
+  "ceiling_can_be_too_low": false,
+  "leaks": {
+    "cold_restart": {
+      "cost": 0,
+      "where": {}
+    },
+    "rerun": {
+      "cost": 0,
+      "where": []
+    },
+    "error_streak": {
+      "cost": 0,
+      "where": []
+    },
+    "repeat_read": {
+      "cost": 0,
+      "where": []
+    }
+  },
+  "all_repeats_cost": 0
+}

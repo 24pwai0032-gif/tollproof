@@ -1,0 +1,54 @@
+{
+  "why": "The result between two lines belongs to the next prompt and only the first line places the gap over five minutes.",
+  "sessions": 1,
+  "replies": 3,
+  "replies_without_price": 0,
+  "tokens": {
+    "input": 0,
+    "output": 300,
+    "cache_read": 5700,
+    "cache_write_5m": 11100,
+    "cache_write_1h": 0
+  },
+  "skipped_lines": 0,
+  "cuts": 0,
+  "spend": {
+    "start": 0.051,
+    "messages": 0,
+    "notes": 0,
+    "command_output": 0.00421304347826087,
+    "file_reads": 0.00040695652173913045,
+    "other_tools": 0,
+    "thinking": 0,
+    "replies": 0.002,
+    "tool_calls": 0.00502
+  },
+  "ceilings": {
+    "command_output": 0.00421304347826087,
+    "all_tool_output": 0.00462,
+    "replies": 0.002,
+    "thinking": 0
+  },
+  "ceiling_can_be_too_low": false,
+  "leaks": {
+    "cold_restart": {
+      "cost": 0.024,
+      "where": {
+        "msg_2": "after a break"
+      }
+    },
+    "rerun": {
+      "cost": 0,
+      "where": []
+    },
+    "error_streak": {
+      "cost": 0,
+      "where": []
+    },
+    "repeat_read": {
+      "cost": 0,
+      "where": []
+    }
+  },
+  "all_repeats_cost": 0
+}

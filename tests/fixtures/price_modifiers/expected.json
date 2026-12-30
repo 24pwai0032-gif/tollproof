@@ -1,0 +1,52 @@
+{
+  "why": "Null speed and tier keep standard prices, unsupported values leave two replies unpriced and the US multiplier applies to the last reply.",
+  "sessions": 1,
+  "replies": 4,
+  "replies_without_price": 2,
+  "tokens": {
+    "input": 4,
+    "output": 400,
+    "cache_read": 34508,
+    "cache_write_5m": 0,
+    "cache_write_1h": 13000
+  },
+  "skipped_lines": 0,
+  "cuts": 0,
+  "spend": {
+    "start": 0.0822,
+    "messages": 0,
+    "notes": 0,
+    "command_output": 0.00393888,
+    "file_reads": 8.8e-05,
+    "other_tools": 0,
+    "thinking": 0,
+    "replies": 0.0022,
+    "tool_calls": 0.002924
+  },
+  "ceilings": {
+    "command_output": 0.00393888,
+    "all_tool_output": 0.00402688,
+    "replies": 0.0022,
+    "thinking": 0
+  },
+  "ceiling_can_be_too_low": false,
+  "leaks": {
+    "cold_restart": {
+      "cost": 0,
+      "where": {}
+    },
+    "rerun": {
+      "cost": 0,
+      "where": []
+    },
+    "error_streak": {
+      "cost": 0,
+      "where": []
+    },
+    "repeat_read": {
+      "cost": 0,
+      "where": []
+    }
+  },
+  "all_repeats_cost": 0
+}

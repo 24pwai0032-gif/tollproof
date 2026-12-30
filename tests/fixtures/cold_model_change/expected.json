@@ -1,0 +1,54 @@
+{
+  "why": "Changing models takes priority over a 61-minute gap and the new model sets the price of the miss.",
+  "sessions": 1,
+  "replies": 3,
+  "replies_without_price": 0,
+  "tokens": {
+    "input": 0,
+    "output": 300,
+    "cache_read": 10500,
+    "cache_write_5m": 0,
+    "cache_write_1h": 21000
+  },
+  "skipped_lines": 0,
+  "cuts": 0,
+  "spend": {
+    "start": 0.121,
+    "messages": 0,
+    "notes": 0,
+    "command_output": 0.00164,
+    "file_reads": 0.0016,
+    "other_tools": 0,
+    "thinking": 0,
+    "replies": 0.001,
+    "tool_calls": 0.00381
+  },
+  "ceilings": {
+    "command_output": 0.00164,
+    "all_tool_output": 0.00324,
+    "replies": 0.001,
+    "thinking": 0
+  },
+  "ceiling_can_be_too_low": false,
+  "leaks": {
+    "cold_restart": {
+      "cost": 0.039,
+      "where": {
+        "msg_2": "other reason"
+      }
+    },
+    "rerun": {
+      "cost": 0,
+      "where": []
+    },
+    "error_streak": {
+      "cost": 0,
+      "where": []
+    },
+    "repeat_read": {
+      "cost": 0,
+      "where": []
+    }
+  },
+  "all_repeats_cost": 0
+}

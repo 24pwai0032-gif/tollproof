@@ -1,0 +1,54 @@
+{
+  "why": "Linux keeps case distinct and the original relative read still matches its absolute path after another file changes and the user writes.",
+  "sessions": 1,
+  "replies": 5,
+  "replies_without_price": 0,
+  "tokens": {
+    "input": 0,
+    "output": 500,
+    "cache_read": 43000,
+    "cache_write_5m": 0,
+    "cache_write_1h": 12000
+  },
+  "skipped_lines": 0,
+  "cuts": 0,
+  "spend": {
+    "start": 0.088,
+    "messages": 0.001558,
+    "notes": 0,
+    "command_output": 0,
+    "file_reads": 0.01,
+    "other_tools": 0.001722,
+    "thinking": 0,
+    "replies": 0.002,
+    "tool_calls": 0.01132
+  },
+  "ceilings": {
+    "command_output": 0,
+    "all_tool_output": 0.011722,
+    "replies": 0.002,
+    "thinking": 0
+  },
+  "ceiling_can_be_too_low": false,
+  "leaks": {
+    "cold_restart": {
+      "cost": 0,
+      "where": {}
+    },
+    "rerun": {
+      "cost": 0,
+      "where": []
+    },
+    "error_streak": {
+      "cost": 0,
+      "where": []
+    },
+    "repeat_read": {
+      "cost": 0.0083,
+      "where": [
+        "toolu_4"
+      ]
+    }
+  },
+  "all_repeats_cost": 0.0083
+}

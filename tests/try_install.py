@@ -41,6 +41,8 @@ OUR_CODE = [
     "tollproof/scan/leaks.py",
     "tollproof/scan/split.py",
     "tollproof/trial/__init__.py",
+    "tollproof/trial/keeper.py",
+    "tollproof/trial/process.py",
     "tollproof/trial/records.py",
     "tollproof/trial/stats.py",
     "tollproof/trial/store.py",

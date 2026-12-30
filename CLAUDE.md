@@ -2,7 +2,7 @@
 
 Tollgate is an open source command line tool. It tells developers whether a token-saving tool really saves them money on their own code, without hurting the results.
 
-Read `docs/PLAN.md` and `docs/SECURITY.md` before doing anything. Read `docs/METHOD.md` before touching any number, rule or verdict. Read `docs/RESEARCH.md` when you need the reason behind a decision.
+Read `docs/PLAN.md` and `docs/SECURITY.md` before doing anything. Read `docs/METHOD.md` and its examples in `docs/examples.toml` before touching any number, rule or verdict. Read `docs/RESEARCH.md` when you need the reason behind a decision.
 
 ## How to work
 - Start with the status line at the top of `docs/PLAN.md`, and update it when it changes.

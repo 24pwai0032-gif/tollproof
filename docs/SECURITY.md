@@ -2,39 +2,63 @@
 
 Tollgate reads private logs and runs other people's code. No tool is 100% safe, so we say clearly what is protected and what is not.
 
-## 1. Private logs
+## 1. Private data
 Risk: logs can hold code, prompts, passwords and keys.
-- Read-only access. No network calls and no telemetry from Tollgate itself.
+- Read-only access to the logs. No network calls and no telemetry from Tollgate itself.
 - `scan` saves nothing. It reads the logs again each time.
-- Trial records hold only token counts, costs, tool names, times and task IDs.
+- **No option shows or saves text from a log:** no prompts, commands, file contents, paths or repo names. That includes `scan --show`, `--json` and error messages. They show times, counts, sizes, tool names, model names and costs. No switch turns this off.
 - If anything worked out from a command or an error must be stored, as the guard needs, use a keyed hash with a random key made on the user's machine. Plain hashes of short commands can be guessed. Limit those files to the current user where the system allows it.
-- `scan --show` may show private text on screen only when the user adds `--reveal`. Never save it.
-- Reports and `--json` leave out paths, repo names, prompts, commands and code.
+
+**A trial makes three kinds of files. Keep them apart:**
+
+| Files | Where | What they may hold |
+|---|---|---|
+| Tasks | On this computer, in a folder that git ignores | The code, the prompts, the hidden tests and the commit IDs |
+| Run records | The same | IDs of the trial, task, pair and run. Side, order and random seed. Versions, model, effort, limits and times. Tokens, costs and turns. How the run ended, if the tool was on and used, and how many tests were expected and passed. Tool names |
+| Report, `--json` and export | Made to be shared | A shorter list of the same fields. Tasks from the user's own repo are called "task 1", "task 2" and so on |
+
+`docs/trial-format.md` will name every allowed field. Refuse to write any other.
 
 ## 2. Running tools being tested
 Risk: a plugin can run code, and so can the agent and the repo's own tests. This is the biggest danger.
 
+**One protected mode.** It is the default, and the only way we test other people's tools for results we publish. All of this is true in it, for every tool:
+1. The tool only ever runs in a container.
+2. It never gets a key, a login, the home folder, the hidden tests or the real fix.
+3. It never has the internet and a task file at the same time.
+4. During a run it can reach one address: the relay described below.
+
+If a tool cannot work under these rules, we cannot test it in this mode, and we say so. Never loosen a rule for one tool.
+
+**Anything weaker is "unprotected",** such as no container or a second address. It needs a clear warning and typed confirmation, and every result says "unprotected" next to the verdict. Never use the main key or a subscription login there either.
+
+**Installing the tool**
+- Pin the exact version and record it.
+- Install the tool in an empty container that has the internet, but no task file, key or login.
+- Install what the task itself needs in another container, without the tool.
+- Bring the two together only when the internet is gone.
+
 **Logins and keys**
 - Tollgate never reads, copies, stores or passes on a Claude login. It starts the user's own, unmodified Claude Code. If a separate login is needed, the user signs in through Claude Code itself.
-- Third-party tools are tested with a separate API key that has a low spending limit. Never the main key, and never a subscription login.
-- The key never enters the container. A small relay outside it adds the key and forwards requests to the model provider only. The relay is a standard proxy with a config file, not Tollgate code.
-- Tell Docker the name of the variable that holds the key. Never put the key itself in a command line, a file or a log.
-- If the relay cannot work, the only other way is that limited key inside the container, with a clear warning that a bad tool could steal it.
+- Other people's tools are tested with separate API keys. Never the main key, and never a subscription login. Each side has its own key, in its own workspace, with a low monthly limit and an expiry date. Limits exist per workspace, not per key. Do not use the default workspace, because a limit there may miss some usage.
+- The key never enters the container. A small relay outside it adds the key. The relay is a standard proxy with a config file, not Tollgate code.
+- **The relay only passes on the calls Claude Code needs to talk to the model.** It removes any key or login that a request already has, and puts in ours. Otherwise a tool could send your code to its own account at the same provider.
+- Tell Docker the name of the variable that holds the key, for the relay only. Never put the key itself in a command line, a file or a log.
 
 **The container**
-- Third-party tools run in Docker by default. Running without it needs a clear warning and typed confirmation.
 - Normal user, no home folder, no Docker socket, only a throwaway copy of the task, with CPU, memory, disk and time limits.
-- **Never the internet and the key at the same time.** Installing a tool may use the internet, but there is no key yet. During a run, only the relay can be reached. If a tool needs another address, its tool file must list it and the user must agree.
+- `WebSearch` and `WebFetch` are off. Web search runs at the provider, so a container does not stop it, and the search text could carry code out.
 - Never use `--dangerously-skip-permissions` outside the container.
-- Outside the container, for our own controls, the agent may only read, edit and run the task's test command.
-- Pin the exact version of the tested tool and record it.
+
+**Our own controls** hold no code from other people, so they may run without a container. The agent may then only read, edit and run the task's test command.
 
 **Grading**
-- Grade in a fresh copy without the tested tool, so that nothing it left behind can change the result.
-- The hidden tests and the real fix never enter the agent's container.
+- Grade in a fresh copy without the tested tool and without a key. In protected mode that is its own container, with no network at all.
+- The hidden tests and the other files of the grader go in last. The test command and the installed packages come from the task, never from the agent. `docs/METHOD.md` section 7 has the full rule.
 
 **Known limits**
-- A tested tool can still waste the limited key's budget during its own run.
+- A tested tool can still waste the budget of its key, by sending its own requests through the relay. The provider's own numbers show that afterwards.
+- The code of the task goes to the model provider, as in normal use.
 - Containers share the computer's kernel. They are strong protection, not perfect protection.
 
 ## 3. Hostile text
@@ -66,10 +90,19 @@ Risk: it runs on the agent's tool calls.
 - Before going public: add a private way to report security bugs and scan the full git history for secrets.
 
 ## Tests that must exist
-- A fake key placed in a sample log never appears in the output, in a trial record or in a report.
-- `scan` leaves no new or changed files behind.
-- A hostile file name, tool file or plugin name cannot run script in the report or control the terminal.
-- From inside the container, a hostile test plugin cannot read the home folder, find the model key, reach any address except the relay, or see the hidden tests.
-- Something a tested tool leaves behind does not change the grading or the next run.
-- A broken, slow or crashing guard never blocks the agent, and it never returns `allow` or `deny`.
-- Uninstalling the guard leaves everything else as it was.
+
+| Phase | Test |
+|---|---|
+| 1 | A fake key in a made-up log never shows up: not on screen, in `--json`, in output sent to a file or in an error message, with any option |
+| 1 | `scan` works with the network switched off, and leaves no new or changed file behind |
+| 1, 7 | A hostile file name, tool name or plugin name cannot control the terminal or run a script in the report |
+| 3 | The fake key never shows up in a run record, a report or an export. A field that is not on the list is refused |
+| 3 | Killed at any moment, a trial loses no run and hides no cost. No run starts that does not fit under the cap |
+| 3, 5 | No attempt to fool the grader counts as solved. Nothing that one run leaves behind changes the grading or the next run |
+| 4 | The free start-up check finds a planted personal note, for every way of signing in that we support |
+| 5 | While a hostile tool is being installed, it finds no task file, key or login |
+| 5 | From inside the container, a hostile tool cannot read the home folder, find the key, reach any address except the relay, or see the hidden tests |
+| 5 | The relay refuses every other path, and replaces a key that the tool brings itself |
+| 5 | A proxy that reports too few tokens gets no verdict. Every result of an unprotected trial says so |
+| 9 | A broken, slow or crashing guard never blocks the agent, and it never returns `allow` or `deny` |
+| 9 | Uninstalling the guard leaves everything else as it was |

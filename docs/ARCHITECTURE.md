@@ -41,41 +41,49 @@ sequenceDiagram
     User->>T: trial run with a tool, 10 pairs, claim 60%
     T->>A: Free start of both sides, without a model call
     A-->>T: Nothing personal got in, and the tool loaded
-    T->>User: At most 14% on your logs. 20 agent runs and 2 tiny warm-ups. Continue?
+    T->>User: At most 14% on your logs. 20 agent runs, warm-ups, limit per run. Continue?
     User->>T: Yes, with this budget cap
-    Note over T: Pairs, order and versions are now fixed
-    T->>A: One warm-up run per side, not counted
+    Note over T: Tasks, pairs, order, versions and limits are now fixed and saved
+    T->>A: One warm-up run per side, not in the result
     loop Each pair, both sides, random order
+        T->>T: Write down the run and set aside its limit, if it fits under the cap
         T->>W: Copy in the task, without the real fix
         T->>A: Start, with or without the tool
         A->>W: Work on the task
         A-->>T: Cost, turns, tokens, and proof that the tool was on
-        T->>G: Original task, the agent's changes and the hidden tests
-        G-->>T: Solved or not solved
-        T->>T: Save this run
+        T->>G: Original task, the agent's changes, then the grader's own files
+        G-->>T: Solved or not solved, and how many tests ran
+        T->>T: Save the result, then free the rest of the money
     end
-    alt Every pair finished
+    opt Tested with an API key
+        User->>T: Tokens of each side's key, from the provider's usage page
+    end
+    alt The trial can answer the question
         T-->>User: Verdict, claim check and report.html
-    else Stopped early
-        T-->>User: Progress only, no verdict
+    else A pair is missing, the tool was not on, or the numbers do not match
+        T-->>User: NO VERDICT, the numbers and every reason
     end
 ```
 
-## Where the key is
+A run that was started but has no result, because of a crash, is charged at its full limit and run again under a new ID.
 
-Only for tools made by other people. The tool being tested never sees the key, and never has the internet.
+## Protected mode
+
+For tools made by other people. The tool never sees the key. It has the internet only while it is installed, when there is no task file yet.
 
 ```mermaid
 flowchart LR
+    install["Empty container with internet<br/>install the tool"] -- "internet off,<br/>then add the task" --> box
     subgraph box["Container, no internet"]
         agent["Claude Code"] --- tool["Tool being tested"]
         work[("Throwaway copy<br/>of the task")]
         agent --> work
     end
-    agent -- "requests without a key" --> relay["Relay<br/>adds the key"]
+    agent -- "requests without a key" --> relay["Relay<br/>removes any other key, adds ours,<br/>passes on model calls only"]
     relay --> provider["Model provider"]
-    key[("Separate key with<br/>a low limit")] --> relay
-    work -- "changed files" --> grade["Another container<br/>hidden tests, no tool"]
+    key[("One key per side,<br/>each in its own workspace<br/>with a low limit")] --> relay
+    provider -. "usage page, read by the user" .-> check["Do the numbers match?"]
+    work -- "changed files" --> grade["Another container<br/>hidden tests, no tool, no network"]
 ```
 
 ## The guard, if we build it

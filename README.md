@@ -94,7 +94,7 @@ The details are in [the security rules](https://github.com/24pwai0032-gif/tollpr
 
 ## Share your numbers
 
-We want to know where the money goes for other people, and which leaks are worth fixing. `uvx tollproof scan --json` prints only counts, tokens and estimated dollars. If you like, [send them to us](https://github.com/24pwai0032-gif/tollproof/issues/new/choose). We publish percentages, without names and without dollars.
+We want to know where the money goes for other people, and which leaks are worth fixing. `uvx tollproof scan --json` prints only counts, tokens, estimated dollars and the time of the oldest reply. If you like, [send them to us](https://github.com/24pwai0032-gif/tollproof/issues/new/choose). We publish percentages, without names and without dollars.
 
 ## How it works
 

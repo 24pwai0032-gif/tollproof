@@ -9,6 +9,7 @@ import pytest
 from tollproof.logs.prices import MODELS
 from tollproof.report.terminal import as_json, leak_details, leak_rows, report
 from tollproof.scan import LeakEvent, Scan
+from tollproof.scan.leaks import Cost
 
 NOON = datetime(2026, 1, 1, 12, tzinfo=UTC)
 
@@ -137,6 +138,16 @@ def test_the_tip_belongs_to_the_biggest_leak(found: Scan) -> None:
     assert "Biggest leak" not in report(found)
 
 
+def test_a_leak_without_a_price_could_be_the_biggest(found: Scan) -> None:
+    """Then nobody knows which one is the biggest, and the report does not say it."""
+    assert "\nBiggest leak: 9 times a session went on" in report(found)
+    found.leaks["cold_restart"][0].without_price = True  # it cost even more than we know
+    assert "\nBiggest leak: 9 times a session went on" in report(found)
+    found.leaks["rerun"] = [leak(0, tool="Bash", no_price=True)]
+    assert "Biggest" not in report(found)
+    assert "\nFirst leak: 9 times a session went on" in report(found)
+
+
 def test_the_last_line_works_for_people_without_the_command(found: Scan) -> None:
     """After `uvx tollproof scan` there is no `tollproof` command to copy from the report."""
     last = report(found).splitlines()[-1]
@@ -191,6 +202,10 @@ def test_json_has_the_same_numbers(found: Scan) -> None:
     assert result["leaks"]["cold_restart_break"] == none | {"cost": cost, "times": 9}
     assert result["leaks"]["cold_restart_other"] == none
     assert "events" not in result
+    found.reruns_and_streaks, found.all_repeats = Cost(0.35), Cost(0.75, without_price=True)
+    result = json.loads(as_json(found))
+    assert result["reruns_and_error_streaks"] == {"cost": 0.35, "without_price": False}
+    assert result["all_repeats"] == {"cost": 0.75, "without_price": True}
     found.leaks["rerun"] = []
     assert json.loads(as_json(found))["leaks"]["rerun"] == none
 

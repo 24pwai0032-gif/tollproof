@@ -179,7 +179,9 @@ Comparing only the last line would be wrong: many test runners end with "1 faile
 
 This is what the session would have cost less without the repeats. `docs/examples.toml` has an example for one repeat, two in one reply, one next to other work, and two in a row.
 
-**Leaks can overlap. Never add them up.** To ask what two or three kinds of repeats cost together, mark them all at once and use the same rule.
+**Leaks can overlap. Never add them up.** To ask what two or three kinds of repeats cost together, mark them all at once and use the same rule. Check again if that leaves out a reply without a known price. It can, even if each kind alone does not: a reply that made one re-run and one repeat read is only avoidable if both are marked.
+
+**Call a leak the biggest only if no other leak misses a price.** That one could be bigger.
 
 # Part B: trial
 

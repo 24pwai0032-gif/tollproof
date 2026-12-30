@@ -59,8 +59,9 @@ class Scan:
     spend: dict[str, float] = field(default_factory=lambda: dict.fromkeys(PARTS, 0.0))
     ceiling_can_be_too_low: bool = False
     leaks: dict[str, list[LeakEvent]] = field(default_factory=lambda: {leak: [] for leak in LEAKS})
-    reruns_and_streaks_cost: float = 0.0
-    all_repeats_cost: float = 0.0
+    # Kinds of repeats marked together, because the same dollars can be in two of them.
+    reruns_and_streaks: Cost = field(default_factory=Cost)
+    all_repeats: Cost = field(default_factory=Cost)
 
     @property
     def total(self) -> float:
@@ -182,10 +183,10 @@ def _add_leaks(
                 event.sizes[call.id] = size
                 event.tools = sorted({*event.tools, call.tool})
     reruns_and_streaks = ids["rerun"] | ids["error_streak"]
-    everything = reruns_and_streaks | ids["repeat_read"]
-    found.reruns_and_streaks_cost += _dollars(cost_of_repeats(bills, reruns_and_streaks))
-    found.all_repeats_cost += _dollars(cost_of_repeats(bills, everything))
-
-
-def _dollars(costs: dict[str, Cost]) -> float:
-    return sum(cost.dollars for cost in costs.values())
+    for together, marked in (
+        (found.reruns_and_streaks, reruns_and_streaks),
+        (found.all_repeats, reruns_and_streaks | ids["repeat_read"]),
+    ):
+        for cost in cost_of_repeats(bills, marked).values():
+            together.dollars += cost.dollars
+            together.without_price |= cost.without_price

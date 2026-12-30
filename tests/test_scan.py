@@ -45,7 +45,7 @@ def numbers(found: Scan) -> dict[str, Any]:
             leak: {"cost": sum(event.cost for event in found.leaks[leak]), "where": where[leak]}
             for leak in LEAKS
         },
-        "all_repeats_cost": found.all_repeats_cost,
+        "all_repeats_cost": found.all_repeats.dollars,
     }
 
 

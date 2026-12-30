@@ -14,7 +14,7 @@ from typing import Any
 
 from tollproof.logs.prices import MODELS
 from tollproof.scan import LeakEvent, Scan
-from tollproof.scan.leaks import AFTER_A_BREAK
+from tollproof.scan.leaks import AFTER_A_BREAK, Cost
 
 MOST_ROWS = 20
 WIDTH = 78
@@ -137,7 +137,9 @@ def report(found: Scan) -> str:
     else:
         lines += ["", "Leaks can overlap, so do not add them up."]
         if rows[0].tip:
-            tip = f"Biggest leak: {_count(len(rows[0].events), 'time')} {rows[0].tip}"
+            # A leak that misses a price can be bigger than it looks.
+            which = "First" if any(row.times_without_price for row in rows[1:]) else "Biggest"
+            tip = f"{which} leak: {_count(len(rows[0].events), 'time')} {rows[0].tip}"
             lines += ["", *textwrap.wrap(tip, WIDTH)]
         # Not a whole command to copy: after `uvx tollproof scan` there is no `tollproof` command.
         lines += ["", "Add --show 1 to the command for the times and costs of the first leak."]
@@ -227,8 +229,8 @@ def as_json(found: Scan, number: int | None = None) -> str:
             }
             for row in _all_leaks(found)
         },
-        "reruns_and_error_streaks_cost": found.reruns_and_streaks_cost,
-        "all_repeats_cost": found.all_repeats_cost,
+        "reruns_and_error_streaks": _together(found.reruns_and_streaks),
+        "all_repeats": _together(found.all_repeats),
     }
     if number is not None:
         row = leak_rows(found)[number - 1]
@@ -245,6 +247,10 @@ def as_json(found: Scan, number: int | None = None) -> str:
             for event in sorted(row.events, key=lambda event: -event.cost)
         ]
     return json.dumps(result, indent=2)
+
+
+def _together(cost: Cost) -> dict[str, Any]:
+    return {"cost": cost.dollars, "without_price": cost.without_price}
 
 
 def _tool_names(event: LeakEvent) -> list[str]:

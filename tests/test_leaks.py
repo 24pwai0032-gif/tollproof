@@ -400,8 +400,8 @@ def test_one_result_can_be_two_leaks_but_is_paid_once(session: Session) -> None:
     assert [event.ids for event in result.leaks["rerun"]] == [["toolu_2"], ["toolu_3"]]
     assert [event.ids for event in result.leaks["error_streak"]] == [["toolu_3"]]
     rerun = sum(event.cost for event in result.leaks["rerun"])
-    assert result.all_repeats_cost == pytest.approx(rerun)
-    assert result.reruns_and_streaks_cost == pytest.approx(rerun)
+    assert result.all_repeats.dollars == pytest.approx(rerun)
+    assert result.reruns_and_streaks.dollars == pytest.approx(rerun)
 
 
 def test_reruns_and_streaks_are_marked_together(session: Session) -> None:
@@ -417,10 +417,10 @@ def test_reruns_and_streaks_are_marked_together(session: Session) -> None:
     # The prompts grow from 10,000 to 17,000 tokens. Each repeat adds 1,000 to the ones after it.
     rerun, streak = 11_000 * 0.2 + 100 * 20, 14_000 * 0.2 + 100 * 20
     carried = (1 + 1 + 2 + 2 + 2) * 1_000 * 0.2
-    assert result.reruns_and_streaks_cost == pytest.approx((rerun + streak + carried) / 1e6)
+    assert result.reruns_and_streaks.dollars == pytest.approx((rerun + streak + carried) / 1e6)
     read = 16_000 * 0.2 + 100 * 20
     carried = (1 + 1 + 2 + 3) * 1_000 * 0.2
-    assert result.all_repeats_cost == pytest.approx((rerun + streak + read + carried) / 1e6)
+    assert result.all_repeats.dollars == pytest.approx((rerun + streak + read + carried) / 1e6)
 
 
 def test_only_repeats_of_the_same_kind_make_a_reply_avoidable(session: Session) -> None:
@@ -437,7 +437,47 @@ def test_only_repeats_of_the_same_kind_make_a_reply_avoidable(session: Session) 
     assert [event.cost for event in result.leaks["rerun"]] == [pytest.approx(alone)]
     assert [event.cost for event in result.leaks["repeat_read"]] == [pytest.approx(alone)]
     whole = (12_000 * 0.2 + 100 * 20 + 1_100 * 8) / 1e6
-    assert result.all_repeats_cost == pytest.approx(whole)
+    assert result.all_repeats.dollars == pytest.approx(whole)
+
+
+@pytest.mark.parametrize("speed", ["standard", "fast"])
+def test_repeats_can_miss_a_price_that_no_kind_misses_alone(session: Session, speed: str) -> None:
+    """A reply made a re-run and a third failure, and no other reply paid for their results.
+
+    Alone, neither explains the reply. Together they do, and fast mode has no known price.
+    """
+    error = "File does not exist."
+    failing = [call(number, "Read", file_path=f"{number}.py") for number in (2, 3, 5)]
+    session.log.reply(1, call(1, command="git status"), *failing[:2], write=10_000)
+    session.log.result(1, "clean")
+    session.log.result(2, error, failed=True)
+    session.log.result(3, error, failed=True)
+    again = [call(4, command="git status"), failing[2]]
+    session.log.reply(2, *again, read=10_000, output=100, speed=speed)
+    session.log.result(4, "clean")
+    session.log.result(5, error, failed=True)
+    result = scanned(session.log)
+    assert result.leaks["rerun"] == result.leaks["error_streak"] == []
+    whole = (10_000 * 0.2 + 100 * 20) / 1e6 if speed == "standard" else 0
+    for together in (result.reruns_and_streaks, result.all_repeats):
+        assert together.dollars == pytest.approx(whole)
+        assert together.without_price is (speed == "fast")
+
+
+def test_one_missing_price_is_not_forgotten(session: Session) -> None:
+    """Only the first of two repeats has no known price. The second one is in another file."""
+    other = MadeUpLog(session.log.path.with_name("s2.jsonl"))
+    for log, speed in ((session.log, "fast"), (other, "standard")):
+        for number in (1, 2):
+            step = f"{speed}{number}"
+            prompt = 10_000 + 1_000 * number
+            log.reply(step, call(step, command="ls"), read=prompt, output=100, speed=speed)
+            log.result(step, "app.py")
+    result = scanned(session.log, other)
+    assert [event.without_price for event in result.leaks["rerun"]] == [True, False]
+    whole = (12_000 * 0.2 + 100 * 20) / 1e6
+    for together in (result.reruns_and_streaks, result.all_repeats):
+        assert (together.dollars, together.without_price) == (pytest.approx(whole), True)
 
 
 # --- Speed

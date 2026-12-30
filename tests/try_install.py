@@ -23,6 +23,26 @@ UV = os.environ.get("UV", "uv")
 # Smart App Control on Windows stops launchers that are not signed. The README says what to do then.
 BLOCKED = "Application Control policy has blocked this file"
 
+# Every file that the package may hold. A new one needs a line here, because the build takes along
+# whatever lies in our source folder, also a log that somebody left there.
+OUR_CODE = [
+    "tollproof/__init__.py",
+    "tollproof/__main__.py",
+    "tollproof/cli.py",
+    "tollproof/logs/__init__.py",
+    "tollproof/logs/prices.py",
+    "tollproof/logs/prices.toml",
+    "tollproof/logs/reader.py",
+    "tollproof/report/__init__.py",
+    "tollproof/report/terminal.py",
+    "tollproof/scan/__init__.py",
+    "tollproof/scan/ceiling.py",
+    "tollproof/scan/leaks.py",
+    "tollproof/scan/split.py",
+]
+IN_THE_WHEEL = ["METADATA", "WHEEL", "RECORD", "entry_points.txt", "licenses/LICENSE"]
+IN_THE_SOURCE = ["LICENSE", "README.md", "pyproject.toml", "PKG-INFO", ".gitignore"]
+
 
 def main() -> int:
     with tempfile.TemporaryDirectory() as folder:
@@ -68,16 +88,15 @@ def main() -> int:
 
 
 def check_what_is_shipped(wheel: Path, source: Path) -> None:
-    files = {path for path in (ROOT / "src").rglob("*") if path.is_file()}
-    code = {path.relative_to(ROOT / "src").as_posix() for path in files if path.suffix != ".pyc"}
+    """Compare both files with the lists above. Never with the folder that they were built from."""
     info = wheel.name.removesuffix("-py3-none-any.whl") + ".dist-info"
-    more = ("METADATA", "WHEEL", "RECORD", "entry_points.txt", "licenses/LICENSE")
     with zipfile.ZipFile(wheel) as package:
-        assert set(package.namelist()) == code | {f"{info}/{name}" for name in more}
+        wrong = {*OUR_CODE, *(f"{info}/{name}" for name in IN_THE_WHEEL)} ^ {*package.namelist()}
+    assert not wrong, f"The wheel has too much or too little: {sorted(wrong)}"
     with tarfile.open(source) as package:
         names = {name.partition("/")[2] for name in package.getnames()}
-    more = ("LICENSE", "README.md", "pyproject.toml", "PKG-INFO", ".gitignore")
-    assert names == {f"src/{name}" for name in code} | set(more)
+    wrong = {*(f"src/{name}" for name in OUR_CODE), *IN_THE_SOURCE} ^ names
+    assert not wrong, f"The source archive has too much or too little: {sorted(wrong)}"
 
 
 def try_it(how, temp: Path, logs: Path) -> str:

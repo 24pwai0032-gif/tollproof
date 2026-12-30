@@ -65,4 +65,6 @@ jobs:
           curl -fsSLO "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/${file}"
           echo "${SHA256}  ${file}" | sha256sum --check
           tar -xzf "${file}" -C "${RUNNER_TEMP}" gitleaks
-          PATH="${RUNNER_TEMP}:${PATH}" gitleaks git --log-opts=--all --redact --no-banner .
+          # Without the second option, git does not show what a merge itself changed.
+          PATH="${RUNNER_TEMP}:${PATH}" gitleaks git \
+            --log-opts="--all --diff-merges=first-parent" --redact --no-banner .

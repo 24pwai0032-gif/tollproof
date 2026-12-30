@@ -6,13 +6,19 @@ Workflows are read as plain text, because Python cannot read YAML without anothe
 
 import hashlib
 import json
+import os
 import re
+import shutil
+import subprocess
+import tarfile
 import tomllib
+import zipfile
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import pytest
+from try_install import IN_THE_SOURCE, IN_THE_WHEEL, OUR_CODE, check_what_is_shipped
 from typer.main import get_command
 
 from tollproof.cli import app
@@ -45,6 +51,39 @@ def test_the_license_is_the_official_text() -> None:
 def test_only_typer_is_needed_to_run_it() -> None:
     """CLAUDE.md allows no other. A new one needs a decision, not only a line in a file."""
     assert [re.split(r"[<>=~! ]", name)[0] for name in PROJECT["dependencies"]] == ["typer"]
+
+
+def build(folder: Path, *in_wheel: str, in_source: tuple[str, ...] = (), without: str = "") -> list:
+    """An empty copy of the package that we ship, with these files added or left out."""
+    name = f"tollproof-{PROJECT['version']}"
+    wheel, source = folder / f"{name}-py3-none-any.whl", folder / f"{name}.tar.gz"
+    with zipfile.ZipFile(wheel, "w") as archive:
+        info = [f"{name}.dist-info/{file}" for file in IN_THE_WHEEL]
+        for file in {*OUR_CODE, *info, *in_wheel} - {without}:
+            archive.writestr(file, "")
+    with tarfile.open(source, "w:gz") as archive:
+        code = [f"src/{file}" for file in OUR_CODE]
+        for file in {*code, *IN_THE_SOURCE, *in_source} - {f"src/{without}"}:
+            archive.addfile(tarfile.TarInfo(f"{name}/{file}"))
+    return [wheel, source]
+
+
+def test_the_package_may_only_hold_the_files_on_the_list(tmp_path: Path) -> None:
+    """Somebody can leave a log or some notes in our source folder. The build takes them along."""
+    check_what_is_shipped(*build(tmp_path))
+    for planted in ("tollproof/debug.log", "tollproof/logs/s1.jsonl", "tollproof/notes.py"):
+        with pytest.raises(AssertionError, match=planted):
+            check_what_is_shipped(*build(tmp_path, planted))
+        with pytest.raises(AssertionError, match=f"src/{planted}"):
+            check_what_is_shipped(*build(tmp_path, in_source=(f"src/{planted}",)))
+    with pytest.raises(AssertionError, match="tollproof/logs/prices.toml"):
+        check_what_is_shipped(*build(tmp_path, without="tollproof/logs/prices.toml"))
+
+
+def test_the_list_is_our_source_folder() -> None:
+    """So a file that does not belong there makes a test fail before anyone builds a package."""
+    files = [path for path in (ROOT / "src").rglob("*") if path.is_file() and path.suffix != ".pyc"]
+    assert {path.relative_to(ROOT / "src").as_posix() for path in files} == set(OUR_CODE)
 
 
 # --- The workflows
@@ -119,10 +158,43 @@ def test_ci_covers_every_system_and_the_oldest_python() -> None:
 def test_ci_looks_for_known_holes_and_for_secrets() -> None:
     scans = jobs("ci.yml")["scans"]
     assert "uv audit --locked" in scans
-    assert "gitleaks git --log-opts=--all --redact" in scans
+    assert re.search(r'gitleaks git [^#]*--log-opts="--all [^"]+" --redact ', scans)
     assert "fetch-depth: 0" in scans  # without it there is no history to look at
     assert re.search(r"SHA256: [0-9a-f]{64}\n", scans) and "sha256sum --check" in scans
     assert "schedule:" in WORKFLOWS["ci.yml"]  # new holes are found in old versions too
+
+
+def test_the_search_for_secrets_looks_into_merges(tmp_path: Path) -> None:
+    """A merge can add a line that none of its parents has. Without an option, git hides it."""
+    options = re.search(r'--log-opts="([^"]+)"', jobs("ci.yml")["scans"])[1].split()
+    env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+    env |= {"GIT_CONFIG_GLOBAL": str(tmp_path / "none"), "GIT_CONFIG_NOSYSTEM": "1"}
+    for who in ("AUTHOR", "COMMITTER"):
+        env |= {f"GIT_{who}_NAME": "test", f"GIT_{who}_EMAIL": "test@example.invalid"}
+
+    def git(*command: str) -> str:
+        result = subprocess.run(
+            [shutil.which("git"), *command], cwd=tmp_path, env=env, capture_output=True, check=True
+        )
+        return result.stdout.decode()
+
+    def commit(name: str) -> None:
+        (tmp_path / name).write_text(f"added by {name}", encoding="utf-8")
+        git("add", name)
+        git("commit", "--quiet", "--message", name)
+
+    git("init", "--quiet", "--initial-branch=main")
+    commit("first")
+    git("switch", "--quiet", "--create", "side")
+    commit("side")
+    git("switch", "--quiet", "main")
+    commit("second")
+    git("merge", "--quiet", "--no-commit", "side")
+    commit("merge")
+    # This is how gitleaks reads a history: it adds the options to `git log -p -U0`.
+    names = ("first", "side", "second", "merge")
+    assert all(f"+added by {name}" in git("log", "-p", "-U0", *options) for name in names)
+    assert "+added by merge" not in git("log", "-p", "-U0", "--all")
 
 
 # --- What strangers read

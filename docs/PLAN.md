@@ -1,6 +1,6 @@
 # Tollproof build plan
 
-**Status, 30 December 2026:** Phases 0 and 1 are done: `tollproof scan` works, it gives the same numbers as Astra on all 70 made-up logs, and the 13 findings of the review are settled. Phase 2 is being built. Nothing is published yet.
+**Status, 30 December 2026:** Phases 0 and 1 are done: `tollproof scan` works, it gives the same numbers as Astra on all 70 made-up logs, and the 13 findings of the review are settled. Phase 2 is ready to publish, but not done: nothing is published yet, and nobody else has tried it. The next steps are in section 4, Phase 2.
 
 ## 1. The product
 
@@ -20,7 +20,7 @@ Many tools promise 60 to 90% savings. Independent tests have found far less, and
 ### What makes it different
 1. **A free ceiling.** The most a token saver could save *you*, from your own logs. We found no other tool that does this.
 2. **A safe test.** In protected mode, which is the default, the tool being tested never gets your key, your home folder or the internet. It only sees a throwaway copy of the task.
-3. **A test you can check.** It proves that the tool was really on, says "not proven" when it is not, and we publish how often the test itself is wrong.
+3. **A test you can check.** It proves that the tool was really on, and says "not proven" when it is not. We publish control runs with the real agent: one where nothing changed, and one with a tool that must lose.
 4. **Every kind of token saver**, including proxies and tools that must be installed.
 
 Testing on your own code is not unique. prove-it, a new open source tool, also gives a cost verdict on tasks from your git history, and it is moving fast. Anthropic's `claude plugin eval` and agent-ab are close too. They are compared in `docs/RESEARCH.md` sections 3 and 10. That is why `scan` comes out first, and why Phase 2 ends with a decision.
@@ -197,7 +197,7 @@ One agent run ($0.0025) and a number of free start-ups showed:
 6. A fake key planted in a made-up log never shows up in any output, with any option.
 
 ### Phase 2: publish scan, then ask people
-**Built:** the name and the license, tests on macOS, a README for `scan` with its limits, and everything in `docs/SECURITY.md` section 6 that does not need an account. `tests/try_install.py` installs the package like a stranger does. With Smart App Control on, Windows blocks the `tollproof` launcher. `python -m tollproof` works with a Python from python.org. With one that uv downloaded it depends on the version: 3.14.7 worked, 3.11.16 was blocked. The README says what to do then. The full git history holds no secrets.
+**Built:** the name and the license, automatic tests that also cover macOS, a README for `scan` with its limits, and everything in `docs/SECURITY.md` section 6 that does not need an account. `tests/try_install.py` installs the package like a stranger does. With Smart App Control on, Windows blocks the `tollproof` launcher. `python -m tollproof` works with a Python from python.org. With one that uv downloaded it depends on the version: 3.14.7 worked, 3.11.16 was blocked. The README says what to do then. The full git history holds no secrets.
 
 **To publish, the user does this once:**
 1. Every commit holds the author's email address. Before the first push, decide to keep it, or replace it with GitHub's no-reply address.

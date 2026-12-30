@@ -53,7 +53,7 @@ How far to trust each number:
 1. The most each kind of token saver could save you, worked out from your own logs. Two studies did this by hand for their own setup and got about 3%.
 2. A test that keeps an untrusted tool away from your key and your home folder.
 3. Proof that the tested tool was really on, for every kind of tool, including proxies and tools that must be installed.
-4. A published number for how often the test itself is wrong.
+4. Control runs with the real agent: one where nothing changed, and one with a tool that must lose. prove-it and agent-ab do publish how often their rule is wrong, worked out with simulations. That is good, but a simulation cannot find a mistake in the runs themselves.
 
 A cost verdict on your own code is no longer unique, because prove-it has one. So `scan` comes out first. Section 10 looks at whether joining prove-it or agent-ab is better than building our own engine. Both are open source under the MIT license. Anthropic could also add a cost verdict to `claude plugin eval`. Look again before every phase.
 
@@ -74,7 +74,7 @@ A cost verdict on your own code is no longer unique, because prove-it has one. S
 | Can personal notes get into a trial by accident? | Yes, in three ways, even with `--setting-sources project`. See `docs/log-format.md` section 7 |
 | Where is the leak? | On the first laptop we checked, coming back to a session after its cache had expired cost far more than all exact repeats together. This is one laptop. Phase 2 asks more people |
 | Can an agent find the answer in a git worktree? | Yes. `git log --all` shows the real fix |
-| Does prove-it's newest rule find savings that are not there? | Not for a tool that changes nothing at all: PROVEN in 1 to 2% of 2,500 made-up trials with 5 tasks and 5 runs each. But when a tool helps some tasks, hurts others and changes nothing on average, it said PROVEN in 8 to 18%, depending on how much code size and time move apart from the cost. Our rule said SAVES in about 3% of the same trials. This is not a mistake in prove-it. It answers if the tool changed these tasks, and we want to know about the next one. We rebuilt its rule from its source (commit `5c08956`) and used the small tasks of `docs/METHOD.md` section 12 |
+| Does prove-it's newest rule find savings that are not there? | Not for a tool that changes nothing at all: PROVEN in 1 to 2% of 2,500 made-up trials with 5 tasks and 5 runs each. [Its author's own simulation](https://github.com/kim40404/claude-skills-security-audit) says the same. But when a tool helps some tasks, hurts others and changes nothing on average, it said PROVEN in 8 to 18%, depending on how much code size and time move apart from the cost. Our rule said SAVES in about 3% of the same trials. This is not a mistake in prove-it. It answers if the tool changed these tasks, and we want to know about the next one. We rebuilt its rule from its source (commit `5c08956`) and used the small tasks of `docs/METHOD.md` section 12 |
 | Do we need `numpy` and `scipy`? | No. A small function gives the same values as printed t tables. The two packages take about 150 MB |
 
 ## 5. Why the plan looks like this
@@ -158,14 +158,15 @@ Compared on 30 December 2026 with Part B of `docs/METHOD.md`, by reading their c
 | Nothing personal gets in | Partly. It relies on `--setting-sources`, which lets some notes in (section 4) | **Yes,** and it checks every run | **Yes** |
 | Which side goes first is random | No. It keeps the order of the config file, where plain normally comes first and pays for the cold cache | **Yes** | Not documented |
 | Both sides start warm | No | No | No |
-| Every planned run counts | No. A run without a cost is left out of the cost | No. Technical failures are left out | They score 0 |
+| Every planned run counts | No. A run without a cost is left out of the cost | No. Technical failures are left out | Yes. A run that ends in an error of the provider scores 0 |
 | Spending cap | No, it is on the roadmap | Yes, but parallel runs can go over it | Yes, with the same gap |
 | Resume | No, it is on the roadmap | **Yes** | No |
 | Clean grading | No. Hidden tests run in the agent's own folder, so a changed `package.json` or `conftest.py` counts | **Yes,** in a clean copy | No hidden tests. It uses patterns, or a second model as the judge |
 | Tasks from your git history | Yes, but the agent can find the real fix, and nothing checks that the tests fail before the fix and pass after it | No | No |
 | A cost verdict that also holds for new tasks | No, see section 4. Less code or less time can also give PROVEN | No verdict on cost. It shows the ratio with a bootstrap range | No, it only shows the cost |
 | Claim check | No | No | No |
-| How often the test itself is wrong | Not published | Only the power for tasks solved | Not published |
+| How often its rule is wrong | Published, from simulations with two identical sides: 1 to 2% | Its `power` command says it for tasks solved. 3.2% in its own example | Has no such rule |
+| Control runs with the real agent | We found none | We found none | We found none |
 | The tool never sees your key or your home folder | No. It runs on your computer without permission checks, and its README says so | No. It suggests a container, but the key is inside it | No. The plugin's hooks run as you, and its page says so |
 | Checked against the provider's own numbers | No | No | No |
 

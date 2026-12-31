@@ -52,8 +52,12 @@ def _without_private_text(what_is_left: str) -> Iterator[None]:
         frames = [(Path(f.filename), f.lineno) for f in traceback.extract_tb(error.__traceback__)]
         path, line = [frame for frame in frames if frame[0].is_relative_to(ours)][-1]
         place = f"{path.relative_to(ours).as_posix()} line {line}"
+        whose = "a bug in Tollproof"
+        if isinstance(error, OSError) and error.errno:
+            place += f" ({os.strerror(error.errno)})"  # its own text can hold a path
+            whose += ", or a problem of this computer"
         typer.echo(f"Tollproof stopped: {type(error).__name__} in {place}.", err=True)
-        typer.echo(f"That is a bug in Tollproof. {what_is_left}", err=True)
+        typer.echo(f"That is {whose}. {what_is_left}", err=True)
         raise typer.Exit(3) from None
 
 

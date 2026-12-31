@@ -1,6 +1,8 @@
 """`tollproof trial`: the question before it, its exit codes, and what it says when it stops."""
 
+import errno
 import json
+import os
 import re
 from collections import Counter
 from collections.abc import Callable
@@ -271,6 +273,21 @@ def test_a_bug_says_where_it_is_and_nothing_else(project: Path, play: Play) -> N
     where, what_now = crashed.stderr.splitlines()
     assert re.fullmatch(r"Tollproof stopped: ValueError in trial/\w+\.py line \d+\.", where)
     assert "What ran so far is saved." in what_now
+
+
+def test_a_problem_of_the_computer_says_its_reason(project: Path, play: Play) -> None:
+    """Such as a full disk. The error can also hold a path, so only its number is used."""
+
+    def disk_is_full(job: Job) -> Outcome:
+        raise OSError(errno.ENOSPC, "MY-PRIVATE-TEXT", "MY-PRIVATE-PATH")
+
+    play(disk_is_full)
+    stopped = trial("run", *FAKE, "--yes")
+    assert stopped.exit_code == 3 and "MY-PRIVATE" not in stopped.stdout + stopped.stderr
+    where, what_now = stopped.stderr.splitlines()
+    assert where.startswith("Tollproof stopped: OSError in trial/")
+    assert where.endswith(f" ({os.strerror(errno.ENOSPC)}).")
+    assert "or a problem of this computer. What ran so far is saved." in what_now
 
 
 # --- Checking tasks

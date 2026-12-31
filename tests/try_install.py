@@ -60,8 +60,47 @@ OUR_CODE = [
     "tollproof/trial/verdict.py",
     "tollproof/trial/workspace.py",
 ]
+# For every starter task: a file that is fine, the one that the solution replaces, the tests that
+# the agent can see, and the hidden ones.
+STARTER_TASKS = [
+    ("badge-roster", "badges", "roster_file", "test_badges", "test_quoted_fields"),
+    ("bin-labels", "warehouse_bins", "pick_sheet", "test_pick_sheet", "test_label_order"),
+    ("monthly-visits", "visit_plan", "visits", "test_visits", "test_short_months"),
+    ("notice-template", "bulletin", "notice_text", "test_notices", "test_literal_text"),
+    ("playlist-undo", "track_info", "music_queue", "test_playlist", "test_undo"),
+    ("print-profiles", "print_presets", "print_job", "test_profiles", "test_nested_settings"),
+    ("room-gaps", "time_span", "free_room", "test_room", "test_overlaps"),
+    ("shared-discount", "receipt", "vouchers", "test_receipts", "test_spare_cents"),
+    ("stock-pick", "pick_list", "stockroom", "test_stockroom", "test_rejected_picks"),
+    ("trail-readings", "trail_chart", "elevation", "test_elevation", "test_interpolation"),
+]
+TASK_FILES = [
+    f"starter_tasks/{task}/{file}"
+    for task, fine, broken, visible, hidden in STARTER_TASKS
+    for file in (
+        "task.toml",
+        f"start/{fine}.py",
+        f"start/{broken}.py",
+        f"start/tests/{visible}.py",
+        f"grader/tests/{hidden}.py",
+        f"solution/{broken}.py",
+    )
+]
+# The name of each file in the wheel, and where the source has it.
+OUR_FILES = {name: f"src/{name}" for name in OUR_CODE}
+OUR_FILES |= {f"tollproof/{name}": name for name in TASK_FILES}
 IN_THE_WHEEL = ["METADATA", "WHEEL", "RECORD", "entry_points.txt", "licenses/LICENSE"]
 IN_THE_SOURCE = ["LICENSE", "README.md", "pyproject.toml", "PKG-INFO", ".gitignore"]
+
+TOOL = """
+name = "some-token-saver"
+version = "1.4.0"
+kind = "hook"
+touches = ["command_output"]
+changes = []
+spends_elsewhere = false
+install = []
+"""
 
 
 def main() -> int:
@@ -70,7 +109,7 @@ def main() -> int:
         run("build", "--quiet", "--out-dir", temp / "dist", ROOT, cwd=ROOT)
         (wheel,), (source,) = temp.glob("dist/*.whl"), temp.glob("dist/*.tar.gz")
         check_what_is_shipped(wheel, source)
-        print(f"ok       {wheel.name} holds our code, the license and nothing else")
+        print(f"ok       {wheel.name} holds our code, our tasks, the license and nothing else")
         # From here on, nothing of our own setup may help: no settings and no earlier downloads.
         os.environ |= {"UV_NO_CONFIG": "1", "UV_CACHE_DIR": str(temp / "cache")}
 
@@ -80,17 +119,19 @@ def main() -> int:
         (logs / "projects" / "demo" / "s1.jsonl").write_bytes(log)
 
         ways = {
-            "uvx": lambda here: ["tool", "run", "--from", wheel, "tollproof"],
+            # A trial needs pytest, and the package does not bring it along.
+            "uvx": lambda here: ["tool", "run", "--with", "pytest", "--from", wheel, "tollproof"],
             "uvx, without the launcher": lambda here: (
-                ["tool", "run", "--from", wheel, "python", "-m", "tollproof"]
+                ["tool", "run", "--with", "pytest", "--from", wheel, "python", "-m", "tollproof"]
             ),
             "pip": lambda here: with_pip(here, wheel),
             "the oldest packages we allow": lambda here: with_oldest(here, wheel),
         }
         if os.name == "nt" and "CI" not in os.environ:  # GitHub has no Python of its own that fits
-            ways["uvx, with a Python that is not from uv"] = lambda here: (
-                ["tool", "run", "--no-managed-python", "--from", wheel, "python", "-m", "tollproof"]
-            )
+            ways["uvx, with a Python that is not from uv"] = lambda here: [
+                *("tool", "run", "--no-managed-python", "--with", "pytest", "--from", wheel),
+                *("python", "-m", "tollproof"),
+            ]
         with ThreadPoolExecutor(max_workers=2) as pool:
             tries = {way: pool.submit(try_it, how, temp, logs) for way, how in ways.items()}
         said = {way: tried.result() for way, tried in tries.items()}
@@ -111,16 +152,17 @@ def check_what_is_shipped(wheel: Path, source: Path) -> None:
     """Compare both files with the lists above. Never with the folder that they were built from."""
     info = wheel.name.removesuffix("-py3-none-any.whl") + ".dist-info"
     with zipfile.ZipFile(wheel) as package:
-        wrong = {*OUR_CODE, *(f"{info}/{name}" for name in IN_THE_WHEEL)} ^ {*package.namelist()}
+        wrong = {*OUR_FILES, *(f"{info}/{name}" for name in IN_THE_WHEEL)} ^ {*package.namelist()}
     assert not wrong, f"The wheel has too much or too little: {sorted(wrong)}"
     with tarfile.open(source) as package:
         names = {name.partition("/")[2] for name in package.getnames()}
-    wrong = {*(f"src/{name}" for name in OUR_CODE), *IN_THE_SOURCE} ^ names
+    wrong = {*OUR_FILES.values(), *IN_THE_SOURCE} ^ names
     assert not wrong, f"The source archive has too much or too little: {sorted(wrong)}"
 
 
 def try_it(how, temp: Path, logs: Path) -> str:
-    """Scan the made-up log and compare the total with the one worked out by hand."""
+    """Scan the made-up log and compare the total with the one worked out by hand. Then run a trial
+    with two of the starter tasks and the made-up agent, which solves them and costs nothing."""
     here = Path(tempfile.mkdtemp(dir=temp))
     try:
         command, more = how(here), {"CLAUDE_CONFIG_DIR": str(logs)}
@@ -133,6 +175,15 @@ def try_it(how, temp: Path, logs: Path) -> str:
         assert "WHERE IT GOES" in report
         assert abs(numbers["total_spend"] - by_hand) < 1e-9, numbers["total_spend"]
         assert not list(empty.iterdir()), "it left a file behind"
+
+        (empty / "saver.toml").write_text(TOOL, encoding="utf-8")
+        options = ("--tool", "saver.toml", "--agent", "fake", "--pairs", "2", "--yes")
+        report = run(*command, "trial", "run", *options, cwd=empty)
+        trial = json.loads(run(*command, "trial", "show", "--json", cwd=empty))
+        assert "MADE UP" in report and "VERDICT" in report
+        assert (trial["tasks_from"], len(trial["tasks"])) == ("starter", 2), trial["tasks"]
+        assert [each["solved"] for each in trial["results"]] == [{"plain": "1", "tool": "1"}]
+        assert {each.name for each in empty.iterdir()} == {"saver.toml", ".tollproof"}
     except (AssertionError, RuntimeError) as problem:
         return BLOCKED if BLOCKED in str(problem) else f"{type(problem).__name__}: {problem}"
     return ""
@@ -142,7 +193,7 @@ def with_pip(here: Path, wheel: Path) -> list:
     # `python -m venv` gives the same, but it needs a minute on a slow PC.
     run("venv", "--quiet", "--seed", here / "env", cwd=here)
     python = python_in(here / "env")
-    run(python, "-m", "pip", "install", "--quiet", wheel, cwd=here)
+    run(python, "-m", "pip", "install", "--quiet", wheel, "pytest", cwd=here)
     return [python, "-m", "tollproof"]
 
 
@@ -150,6 +201,7 @@ def with_oldest(here: Path, wheel: Path) -> list:
     run("venv", "--quiet", here / "env", cwd=here)
     python = python_in(here / "env")
     run("pip", "install", "--quiet", "--resolution", "lowest-direct", "-p", python, wheel, cwd=here)
+    run("pip", "install", "--quiet", "-p", python, "pytest", cwd=here)
     return [python, "-m", "tollproof"]
 
 

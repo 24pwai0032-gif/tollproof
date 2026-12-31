@@ -36,8 +36,11 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/tollproof"]
 
+[tool.hatch.build.targets.wheel.force-include]
+"starter_tasks" = "tollproof/starter_tasks"
+
 [tool.hatch.build.targets.sdist]
-only-include = ["src"]
+only-include = ["src", "starter_tasks"]
 
 [tool.uv]
 # Ignore packages released after this date. Windows Smart App Control blocks

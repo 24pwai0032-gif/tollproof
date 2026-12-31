@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from try_install import IN_THE_SOURCE, IN_THE_WHEEL, OUR_CODE, check_what_is_shipped
+from try_install import IN_THE_SOURCE, IN_THE_WHEEL, OUR_FILES, TASK_FILES, check_what_is_shipped
 from typer.main import get_command
 
 from tollproof.cli import app
@@ -59,11 +59,11 @@ def build(folder: Path, *in_wheel: str, in_source: tuple[str, ...] = (), without
     wheel, source = folder / f"{name}-py3-none-any.whl", folder / f"{name}.tar.gz"
     with zipfile.ZipFile(wheel, "w") as archive:
         info = [f"{name}.dist-info/{file}" for file in IN_THE_WHEEL]
-        for file in {*OUR_CODE, *info, *in_wheel} - {without}:
+        for file in {*OUR_FILES, *info, *in_wheel} - {without}:
             archive.writestr(file, "")
     with tarfile.open(source, "w:gz") as archive:
-        code = [f"src/{file}" for file in OUR_CODE]
-        for file in {*code, *IN_THE_SOURCE, *in_source} - {f"src/{without}"}:
+        ours = {*OUR_FILES.values(), *IN_THE_SOURCE, *in_source}
+        for file in ours - {OUR_FILES.get(without)}:
             archive.addfile(tarfile.TarInfo(f"{name}/{file}"))
     return [wheel, source]
 
@@ -71,19 +71,22 @@ def build(folder: Path, *in_wheel: str, in_source: tuple[str, ...] = (), without
 def test_the_package_may_only_hold_the_files_on_the_list(tmp_path: Path) -> None:
     """Somebody can leave a log or some notes in our source folder. The build takes them along."""
     check_what_is_shipped(*build(tmp_path))
-    for planted in ("tollproof/debug.log", "tollproof/logs/s1.jsonl", "tollproof/notes.py"):
+    names = ("debug.log", "logs/s1.jsonl", "notes.py", "starter_tasks/room-gaps/start/notes.md")
+    for planted in (f"tollproof/{name}" for name in names):
         with pytest.raises(AssertionError, match=planted):
             check_what_is_shipped(*build(tmp_path, planted))
         with pytest.raises(AssertionError, match=f"src/{planted}"):
             check_what_is_shipped(*build(tmp_path, in_source=(f"src/{planted}",)))
-    with pytest.raises(AssertionError, match="tollproof/logs/prices.toml"):
-        check_what_is_shipped(*build(tmp_path, without="tollproof/logs/prices.toml"))
+    for lost in ("tollproof/logs/prices.toml", f"tollproof/{TASK_FILES[0]}"):
+        with pytest.raises(AssertionError, match=lost):
+            check_what_is_shipped(*build(tmp_path, without=lost))
 
 
-def test_the_list_is_our_source_folder() -> None:
+def test_the_list_is_what_is_in_our_folders() -> None:
     """So a file that does not belong there makes a test fail before anyone builds a package."""
-    files = [path for path in (ROOT / "src").rglob("*") if path.is_file() and path.suffix != ".pyc"]
-    assert {path.relative_to(ROOT / "src").as_posix() for path in files} == set(OUR_CODE)
+    paths = [*(ROOT / "src").rglob("*"), *(ROOT / "starter_tasks").rglob("*")]
+    files = [path for path in paths if path.is_file() and path.suffix != ".pyc"]
+    assert {path.relative_to(ROOT).as_posix() for path in files} == set(OUR_FILES.values())
 
 
 # --- The workflows

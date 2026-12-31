@@ -125,14 +125,16 @@ def kill_and_resume(folder: Path, rng: random.Random, most_kills: int) -> tuple[
     trials, kills = folder / ".tollproof" / "trials", 0
     while True:
         command = ["resume"] if newest(trials) else ["run", *options]
-        process = subprocess.Popen(
-            [sys.executable, "-m", "tollproof", "trial", *command],
-            cwd=folder,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
+        with (folder / "said.txt").open("w") as said:
+            process = subprocess.Popen(
+                [sys.executable, "-m", "tollproof", "trial", *command],
+                cwd=folder,
+                stdout=subprocess.DEVNULL,
+                stderr=said,
+            )
         try:
-            assert process.wait(rng.uniform(0.5, 4) if kills < most_kills else 60) == 0
+            code = process.wait(rng.uniform(0.5, 4) if kills < most_kills else 60)
+            assert code == 0, (folder / "said.txt").read_text()
             return load(newest(trials)), kills
         except subprocess.TimeoutExpired:
             process.kill()

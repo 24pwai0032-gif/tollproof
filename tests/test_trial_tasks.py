@@ -5,6 +5,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -442,6 +443,30 @@ def test_deleting_goes_on_if_a_file_disappears(
     assert not folder.exists() and len(calls) == 2
 
 
+LIKE_GIT = """
+import os, time
+end = time.monotonic() + 1
+while time.monotonic() < end:
+    for name in map(str, range(20)):
+        try:
+            open(name + ".lock", "w").close()
+            os.replace(name + ".lock", name)
+        except OSError:
+            pass
+"""
+
+
+def test_deleting_while_something_is_at_work_there(tmp_path: Path) -> None:
+    """After a kill, a git of the last Tollproof can go on for a moment. Its files come and go."""
+    work = write_files(tmp_path / "old" / "work", {"a.txt": "x"})
+    git = subprocess.Popen([sys.executable, "-c", LIKE_GIT], cwd=work)
+    while git.poll() is None and not (work / "19").exists():
+        time.sleep(0.01)
+    delete(tmp_path / "old")
+    assert not (tmp_path / "old").exists()
+    assert git.wait() == 0
+
+
 def test_the_files_behind_a_link_stay_as_they_are(tmp_path: Path) -> None:
     """Also if we first have to change the permissions of everything in the folder."""
     keep = write_files(tmp_path / "keep", {"inside/important.txt": "x"})
@@ -449,6 +474,7 @@ def test_the_files_behind_a_link_stay_as_they_are(tmp_path: Path) -> None:
     folder = write_files(tmp_path / "old", {"a/b.txt": "x"})
     link(folder / "a" / "link", keep)
     _make_writable(folder)
+    _make_writable(folder / "a" / "link")  # it could be what does not go away
     assert not os.access(keep / "inside" / "important.txt", os.W_OK) or _is_root()
 
 

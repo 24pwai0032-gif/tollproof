@@ -213,9 +213,13 @@ def start_history(folders: Folders) -> None:
 
 
 def delete(folder: Path) -> None:
-    """Also files that are read-only, or that a process which just ended still held open."""
+    """Also files that are read-only, or that a process still holds open for a moment.
+
+    After a kill that can be a git of the last Tollproof. It goes on until it is done, and for a
+    task with 5,000 files that took 14 seconds.
+    """
     path = any_length(folder)
-    for attempt in range(20):
+    for attempt in range(40):  # 16 seconds in all
         try:
             if is_link(path) or not path.is_dir():
                 path.unlink()  # only the link, never what is behind it
@@ -230,14 +234,22 @@ def delete(folder: Path) -> None:
 
 
 def _make_writable(folder: Path) -> None:
+    def is_ours(path: Path) -> bool:
+        """What is behind a link is not. And what was here a moment ago can be gone."""
+        try:
+            return not is_link(path)
+        except OSError:
+            return False
+
     def change(path: Path) -> None:
         with contextlib.suppress(OSError):
             path.chmod(0o700)
 
+    if not is_ours(folder):
+        return
     change(folder)
     for path, folders, files in os.walk(folder):
-        # Never go through a link: what is behind it is not ours.
-        folders[:] = [name for name in folders if not is_link(Path(path, name))]
+        folders[:] = [name for name in folders if is_ours(Path(path, name))]
         for name in (*folders, *files):
-            if not is_link(Path(path, name)):
+            if is_ours(Path(path, name)):
                 change(Path(path, name))

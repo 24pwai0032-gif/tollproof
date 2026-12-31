@@ -119,7 +119,8 @@ def test_the_command_is_killed_at_random_moments(part: int, tmp_path: Path, outs
 def kill_and_resume(folder: Path, rng: random.Random, most_kills: int) -> tuple[Trial, int]:
     """Start a trial, kill it, go on, and so on, and then let it finish."""
     make_task(folder / ".tollproof" / "tasks")
-    rules = 'bill = "bill"\n[[rule]]\npause = 0.05\n'
+    # The agent pauses 12 times, together for 3 seconds. So no computer is done before a first kill.
+    rules = 'bill = "bill"\n[[rule]]\npause = 0.25\n'
     write_files(folder, {"saver.toml": tool_text(tool()), "fake.toml": rules})
     options = "--tool saver.toml --agent fake --fake fake.toml --pairs 1 --budget 100 --yes".split()
     trials, kills = folder / ".tollproof" / "trials", 0
@@ -133,7 +134,7 @@ def kill_and_resume(folder: Path, rng: random.Random, most_kills: int) -> tuple[
                 stderr=said,
             )
         try:
-            code = process.wait(rng.uniform(0.5, 4) if kills < most_kills else 60)
+            code = process.wait(rng.uniform(0.5, 3) if kills < most_kills else 60)
             assert code == 0, (folder / "said.txt").read_text()
             return load(newest(trials)), kills
         except subprocess.TimeoutExpired:

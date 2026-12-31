@@ -195,11 +195,11 @@ def _verdict(found: Range | None, solved_fewer: bool) -> str:
     return SOLVED_FEWER if solved_fewer else SAVES
 
 
-def claim_answer(found: Range | None, claim: float) -> str:
-    """`claim` is in percent."""
+def claim_answer(found: Sequence[float] | None, claim: float) -> str:
+    """Both are in percent."""
     if found is None:
         return CANNOT_TELL
-    smallest, largest = -100 * found[1], -100 * found[0]
+    smallest, largest = -found[1], -found[0]
     if smallest > claim - 100 * SAME:
         return YES
     return NOT_HERE if largest <= claim - 100 * SAME else CANNOT_TELL
@@ -222,7 +222,7 @@ def _check_claim(
         else:
             worst = _Change([], [], tools)
         best = worst
-    answers = {claim_answer(change.range, claim.percent) for change in (worst, best)}
+    answers = {claim_answer(_percents(change.range), claim.percent) for change in (worst, best)}
     answer = answers.pop() if len(answers) == 1 else CANNOT_TELL
     return {
         "percent": claim.percent,

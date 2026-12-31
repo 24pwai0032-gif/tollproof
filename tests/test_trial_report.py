@@ -244,9 +244,28 @@ def test_missing_costs(tmp_path: Path) -> None:
     assert re.search(r"^Total cost +\d+% (lower|higher)", text, re.M)
     assert re.search(r"^  at best +3\d% lower    likely range: ", text, re.M)
     assert "1 run without a final cost could change the answer." in flat(text)
+    assert "Does it save 60%? There is no answer without a verdict." in flat(text)
     assert "7 of 9 tasks got cheaper" in text  # one is unknown, and two cost the same
     assert re.search(r"Cost per solved task +unknown +\$0\.097", text)
     assert "Spent in total: $1.60 to $2.08" in text
+
+
+def test_a_claim_with_missing_costs(tmp_path: Path) -> None:
+    """Do they decide? If not, the range is the reason."""
+    saver = [[a_run(0.07, "saver")] for _ in range(9)]
+    saver.append([a_run(None, "saver", at_least=0.06, ended="time_limit")])
+    limit = {"limit_dollars": 0.1, "budget_dollars": 5}
+    for percent, why in (
+        (25, "Runs without a final cost could change the answer."),
+        (30, "The range goes from 34% lower to 20% lower."),
+    ):
+        planned = plan(tools=[tool(claim=claim(percent))], **limit)
+        text = flat(report(make(tmp_path / str(percent), [0.1] * 10, saver, planned)))
+        assert f"Does it save {percent}%? CANNOT TELL. {why}" in text
+    planned = plan(tools=[tool(claim=claim(25, "output_tokens"))], **limit)
+    saver[0] = [a_run(0.07, "saver", tokens=None)]
+    text = flat(report(make(tmp_path / "tokens", [0.1] * 10, saver, planned)))
+    assert "Does it save 25% of the output tokens? CANNOT TELL. Some runs did not say" in text
 
 
 def test_no_pair_is_done(tmp_path: Path) -> None:
@@ -270,8 +289,11 @@ def test_tasks_that_ran_more_than_once(tmp_path: Path) -> None:
 
 
 def test_what_else_the_user_has_to_know(tmp_path: Path) -> None:
-    text = flat(report(make(tmp_path / "1", planned=plan(tools=[tool(changes=["effort"])]))))
+    plain: list[Any] = [[no_result("rate_limit"), a_run(PLAIN[0])], *PLAIN[1:]]
+    planned = plan(tools=[tool(changes=["effort"])])
+    text = flat(report(make(tmp_path / "1", plain, planned=planned)))
     assert "- This tool changes this on purpose: effort." in text
+    assert "repeated for technical reasons: 0 with it, 1 without it." in text
     assert "not compared with those of the provider" in text and "CLAIM" not in text
     assert "equally warm" not in text and "At our prices" not in text
 

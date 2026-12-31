@@ -296,7 +296,8 @@ def _claim(tool: Tool, result: Result) -> list[str]:
     question = f"Does it save {said:g}%{' of the output tokens' if tokens else ''}?"
     if answer is None:
         return [f"{question} There is no answer without a verdict."]
-    if answer == verdict.CANNOT_TELL and result.missing_costs and not tokens:
+    ranges = (found,) if tokens else (result.range, result.range_at_best)
+    if len({verdict.claim_answer(each, said) for each in ranges}) > 1:
         because = "Runs without a final cost could change the answer."
     elif found is None:
         missing = tokens and result.claim["change"] is None

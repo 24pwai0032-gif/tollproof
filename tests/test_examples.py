@@ -372,7 +372,7 @@ def test_verdicts(case: dict[str, Any], tmp_path: Path) -> None:
 
 @examples("claim")
 def test_claims(case: dict[str, Any]) -> None:
-    found = None if case["range"] == "none" else tuple(end / 100 for end in case["range"])
+    found = None if case["range"] == "none" else case["range"]
     assert claim_answer(found, case["claim"]) == case["answer"]
 
 

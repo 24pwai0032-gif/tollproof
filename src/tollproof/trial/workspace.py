@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from tollproof.trial.records import Refused
-from tollproof.trial.task import TEST_SETTINGS, is_link
+from tollproof.trial.task import TEST_SETTINGS, any_length, is_link
 
 # What Claude Code or pytest would also read if it is in a folder above the work folder.
 NOT_ABOVE = ("CLAUDE.md", "CLAUDE.local.md", "AGENTS.md", ".claude", *TEST_SETTINGS)
@@ -138,7 +138,7 @@ def nothing_above(folder: Path) -> None:
 
 def copy_files(files: dict[str, Path], to: Path) -> None:
     for name, source in files.items():
-        target = to / name
+        target = any_length(to) / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target, follow_symlinks=False)
         if os.name != "nt" and source.stat().st_mode & 0o100:
@@ -175,26 +175,30 @@ def start_history(folders: Folders) -> None:
 
 def delete(folder: Path) -> None:
     """Also files that are read-only, or that a process which just ended still held open."""
+    path = any_length(folder)
     for attempt in range(20):
         try:
-            if is_link(folder) or not folder.is_dir():
-                folder.unlink()  # only the link, never what is behind it
+            if is_link(path) or not path.is_dir():
+                path.unlink()  # only the link, never what is behind it
             else:
-                shutil.rmtree(folder)
-        except FileNotFoundError:
-            return
+                shutil.rmtree(path)
         except OSError:
-            _make_writable(folder)
-            time.sleep(0.02 * attempt)
-        else:
+            _make_writable(path)
+        if not os.path.lexists(path):
             return
+        time.sleep(0.02 * attempt)
     raise Refused(f"Could not delete {folder}. The next run could see what is in it")
 
 
 def _make_writable(folder: Path) -> None:
-    for path, folders, files in os.walk(folder):  # this does not go into links
-        for name in (".", *folders, *files):
-            each = Path(path, name)
-            with contextlib.suppress(OSError):
-                if not is_link(each):
-                    each.chmod(0o700)
+    def change(path: Path) -> None:
+        with contextlib.suppress(OSError):
+            path.chmod(0o700)
+
+    change(folder)
+    for path, folders, files in os.walk(folder):
+        # Never go through a link: what is behind it is not ours.
+        folders[:] = [name for name in folders if not is_link(Path(path, name))]
+        for name in (*folders, *files):
+            if not is_link(Path(path, name)):
+                change(Path(path, name))

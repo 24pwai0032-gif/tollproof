@@ -93,7 +93,10 @@ def read_task(folder: Path) -> Task:
             )
         digest = hashlib.sha256()
         for name, path in sorted(files.items()):
-            content = path.read_bytes()
+            try:
+                content = path.read_bytes()
+            except OSError:
+                raise Refused("has something in it that would not open") from None
             digest.update(f"{len(name.encode())} {len(content)} ".encode() + name.encode())
             digest.update(content)
         tests = {name.split("::")[0] for name in task.expected}
@@ -122,20 +125,24 @@ def starter_tasks() -> Path:
 def files_in(folder: Path, strict: bool = False) -> dict[str, Path]:
     """Every normal file, by its path inside the folder. Never follows a link.
 
-    Leaves out git, and what Python and pytest keep by themselves. `strict` refuses links and git
-    instead: a task must not have any.
+    Leaves out git, what Python and pytest keep by themselves, and folders that nobody can open.
+    `strict` refuses links, git and such folders instead: a task must not have any.
     """
-    return dict(_files(folder, "", strict))
+    return dict(_files(any_length(folder), "", strict))
 
 
 def _files(folder: Path, inside: str, strict: bool) -> Iterator[tuple[str, Path]]:
-    with os.scandir(folder) as entries:
-        found = sorted(entries, key=lambda entry: entry.name)
-    for entry in found:
+    try:
+        with os.scandir(folder) as entries:
+            found = [(entry, is_link(entry)) for entry in entries]
+    except OSError:
+        refuse_if(strict, "has something in it that would not open")
+        return
+    for entry, link in sorted(found, key=lambda each: each[0].name):
         name, lower = f"{inside}{entry.name}", entry.name.lower()
         if lower in ("__pycache__", ".pytest_cache") or lower.endswith(".pyc"):
             continue
-        if is_link(entry):
+        if link:
             refuse_if(strict, "has a link in it")
         elif lower == ".git":
             refuse_if(strict, "has a `.git` in it")
@@ -143,6 +150,14 @@ def _files(folder: Path, inside: str, strict: bool) -> Iterator[tuple[str, Path]
             yield from _files(Path(entry.path), f"{name}/", strict)
         elif entry.is_file(follow_symlinks=False):
             yield name, Path(entry.path)
+
+
+def any_length(path: Path) -> Path:
+    """The same path in the only form in which Windows takes more than 260 characters."""
+    full = os.path.abspath(path)  # noqa: PTH100 - resolve() would follow a link
+    if os.name != "nt" or full.startswith("\\\\?\\"):
+        return path
+    return Path(f"\\\\?\\UNC{full[1:]}" if full.startswith("\\\\") else f"\\\\?\\{full}")
 
 
 def is_link(path: Path | os.DirEntry) -> bool:

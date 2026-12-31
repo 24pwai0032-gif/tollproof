@@ -13,11 +13,13 @@ from trials import BASKET, make_task, write_files
 
 from tollproof.trial import workspace
 from tollproof.trial.records import Refused
-from tollproof.trial.task import read_task
+from tollproof.trial.task import START, any_length, files_in, read_task
 from tollproof.trial.tool import read_tool
 from tollproof.trial.workspace import (
     Folders,
     Workplace,
+    _make_writable,
+    copy_files,
     delete,
     find_root,
     nothing_above,
@@ -347,6 +349,87 @@ def test_deleting_what_is_hard_to_delete(tmp_path: Path) -> None:
     delete(folder)
     delete(folder)  # nothing there is fine too
     assert not folder.exists() and (keep / "important.txt").read_text() == "x"
+
+
+DEEP = "/".join(["a" * 60] * 6)
+
+
+def test_very_long_paths(tmp_path: Path) -> None:
+    """Windows only takes more than 260 characters in a special form. Many tools know it, also
+    Claude Code. So an agent can leave a file there, and it must not stay for the next run.
+    """
+    make_task(any_length(tmp_path), **{f"start__{DEEP}/ours.txt": "x"})
+    task = read_task(tmp_path / "empty-basket")
+    old = tmp_path / "old"
+    write_files(any_length(old), {f"{DEEP}/basket.txt": "x"})
+    assert list(files_in(old)) == [f"{DEEP}/basket.txt"]
+    copy_files(files_in(old), tmp_path / "new")
+    copy_files(files_in(task.folder / START), tmp_path / "new")
+    assert {f"{DEEP}/basket.txt", f"{DEEP}/ours.txt"} < set(files_in(tmp_path / "new"))
+    for name in ("old", "new"):
+        delete(tmp_path / name)
+        assert not (tmp_path / name).exists()
+
+
+def test_deleting_goes_on_if_a_file_disappears(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Something inside is gone. That does not mean that the folder is gone."""
+    folder = write_files(tmp_path / "old", {"a.txt": "x"})
+    really, calls = shutil.rmtree, []
+
+    def rmtree(path: Path) -> None:
+        calls.append(path)
+        if len(calls) == 1:
+            raise FileNotFoundError
+        really(path)
+
+    monkeypatch.setattr(shutil, "rmtree", rmtree)
+    delete(folder)
+    assert not folder.exists() and len(calls) == 2
+
+
+def test_the_files_behind_a_link_stay_as_they_are(tmp_path: Path) -> None:
+    """Also if we first have to change the permissions of everything in the folder."""
+    keep = write_files(tmp_path / "keep", {"inside/important.txt": "x"})
+    (keep / "inside" / "important.txt").chmod(0o444)
+    folder = write_files(tmp_path / "old", {"a/b.txt": "x"})
+    link(folder / "a" / "link", keep)
+    _make_writable(folder)
+    assert not os.access(keep / "inside" / "important.txt", os.W_OK) or _is_root()
+
+
+def _is_root() -> bool:
+    return getattr(os, "getuid", lambda: 1)() == 0
+
+
+@pytest.mark.skipif(os.name == "nt" or _is_root(), reason="everything can be opened here")
+def test_a_folder_that_nobody_may_open(tmp_path: Path) -> None:
+    folder = write_files(tmp_path / "old", {"a.txt": "x", "closed/b.txt": "x", "listed/c.txt": "x"})
+    (folder / "closed").chmod(0)
+    (folder / "listed").chmod(0o400)  # shows the names, and nothing else
+    assert list(files_in(folder)) == ["a.txt"]
+    folder.chmod(0)
+    assert files_in(folder) == {}
+    delete(folder)
+    assert not folder.exists()
+
+
+def test_a_folder_that_does_not_open(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """An agent must not be able to stop the trial with one. A task must not have one."""
+    folder = make_task(tmp_path, start__closed__b="x", start__z="x")
+    really = os.scandir
+
+    def scandir(path: Path) -> object:
+        if Path(path).name == "closed":
+            raise PermissionError
+        return really(path)
+
+    monkeypatch.setattr(os, "scandir", scandir)
+    assert {"README.md", "z"} < set(files_in(folder / START))
+    assert "closed/b" not in files_in(folder / START)
+    with pytest.raises(Refused, match="Task empty-basket: has something in it that would not open"):
+        read_task(folder)
 
 
 def test_a_file_that_cannot_be_deleted_stops_the_trial(

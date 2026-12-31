@@ -15,7 +15,8 @@ from tollproof.trial.process import Ended, run
 ENV = dict(os.environ)
 # Writes one more letter to a file every few milliseconds, until somebody stops it.
 KEEPS_WRITING = """
-import sys, time
+import signal, sys, time
+signal.signal(signal.SIGTERM, signal.SIG_IGN)  # asking it to stop is not enough
 while True:
     with open(sys.argv[1], "a") as file:
         file.write("x")
@@ -148,11 +149,25 @@ def test_a_file_that_is_called_like_a_part_of_python(
     assert lines == [b"done"]
 
 
-@pytest.mark.skipif(sys.platform != "win32", reason="only Windows can do this")
+@pytest.mark.skipif(sys.platform != "linux", reason="only on Linux we look for them ourselves")
+def test_a_process_with_brackets_in_its_name(tmp_path: Path) -> None:
+    """The system puts the name in brackets, in front of the number of its parent."""
+    program, file = tmp_path / ") S 1 1 (", tmp_path / "written"
+    program.write_text('#!/bin/sh\nwhile :; do printf x >> "$1"; sleep 0.01; done\n')
+    program.chmod(0o755)
+    code = (
+        "import pathlib, subprocess, sys, time\n"
+        "subprocess.Popen(sys.argv[1:], start_new_session=True)\n"
+        "while not pathlib.Path(sys.argv[2]).exists(): time.sleep(0.01)"
+    )
+    _, ended = python(tmp_path, code, str(program), str(file))
+    assert ended.seconds < 9 and stopped_writing(file)
+
+
 def test_the_agent_stops_when_the_keeper_is_killed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """For example in the Task Manager."""
+    """For example in the Task Manager, or by the agent itself."""
     keepers: list[subprocess.Popen] = []
 
     class Popen(subprocess.Popen):
@@ -167,7 +182,7 @@ def test_the_agent_stops_when_the_keeper_is_killed(
         cwd=tmp_path,
         env=ENV,
         stdin="",
-        seconds=5,
+        seconds=3,
         on_line=lambda line: keepers[0].kill(),
     )
     file.touch()

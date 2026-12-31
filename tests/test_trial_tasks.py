@@ -278,6 +278,19 @@ def test_a_folder_of_somebody_else(tmp_path: Path) -> None:
     assert (keep / "important.txt").exists()
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Windows has other rules, and no shared folder here")
+def test_nobody_else_can_look_into_the_folders(tmp_path: Path) -> None:
+    """The folder for temporary files is open to every user of the computer."""
+    usual = os.umask(0)
+    try:
+        with Workplace("x", tmp_path) as place:
+            new = place.new()
+            made = (place.folder, new.top, new.work, new.home, new.config, new.temp)
+            assert {path.stat().st_mode & 0o777 for path in made} == {0o700}
+    finally:
+        os.umask(usual)
+
+
 def test_a_folder_of_another_user(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Everybody on this computer can make folders in the one for temporary files."""
     (tmp_path / "tollproof-x").mkdir()

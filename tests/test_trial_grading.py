@@ -390,6 +390,7 @@ def test_a_task_that_only_works_sometimes(tmp_path: Path) -> None:
     assert len(count.read_text()) == 6
 
 
+@pytest.mark.skipif(sys.prefix == sys.base_prefix, reason="needs a virtual environment")
 def test_pytest_has_to_be_there(
     folders: Callable[[], Folders], monkeypatch: pytest.MonkeyPatch
 ) -> None:

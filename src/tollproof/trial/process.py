@@ -88,14 +88,15 @@ def _end(keeper: subprocess.Popen) -> None:
     """The keeper ends everything as soon as its input is closed."""
     with contextlib.suppress(OSError):
         keeper.stdin.close()
-    try:
+    with contextlib.suppress(subprocess.TimeoutExpired):
         keeper.wait(timeout=10)
-    except subprocess.TimeoutExpired:
-        if sys.platform == "win32":
-            keeper.kill()  # the rest is in its job, and ends with it
-        else:
+    if sys.platform == "win32":
+        keeper.kill()  # the rest is in its job, and ends with it
+    else:
+        # An agent can end the keeper too. Then the others in its group are still there.
+        with contextlib.suppress(OSError):
             os.killpg(keeper.pid, signal.SIGKILL)
-        keeper.wait()
+    keeper.wait()
 
 
 def _read(output: BinaryIO, lines: "queue.SimpleQueue[bytes | None]") -> None:

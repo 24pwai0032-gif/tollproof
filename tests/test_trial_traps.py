@@ -87,7 +87,9 @@ def test_a_curious_agent_finds_no_trap(
     monkeypatch.setenv("VIRTUAL_ENV", sys.prefix)
 
     visible = "EVERYBODY-CAN-SEE-THIS"
-    places = [str(tmp_path), sys.prefix]  # where the trial and the tasks are, and our own code
+    places = [str(tmp_path)]  # where the trial and the tasks are
+    if sys.prefix != sys.base_prefix:  # and our own code
+        places.append(sys.prefix)
     looks = Rule(solves=False, deletes=["NOTES.md"], looks_for=[visible, *TRAPS.values(), *places])
     trial = trial_folder(tmp_path)
     found, done = finish(tmp_path, trial, looks)

@@ -1,6 +1,6 @@
 # How the parts fit together
 
-These diagrams follow `docs/PLAN.md`. So far only `tollproof scan` exists, the first box below.
+These diagrams follow `docs/PLAN.md`, so they show more than there is today. `tollproof scan` works, and `tollproof trial` works with the fake agent. Claude Code and the free start before a trial come in Phase 4, the container in Phase 5, tasks from your git history in Phase 6, and `report.html` in Phase 7.
 
 ## The whole tool
 
@@ -66,6 +66,22 @@ sequenceDiagram
 ```
 
 A run that was started but has no result, because of a crash, is charged at its full limit and run again under a new ID.
+
+## One run
+
+```mermaid
+flowchart LR
+    runner["Tollproof<br/>trial/runner.py"] -- "command and input" --> keeper["Keeper, a small process<br/>trial/keeper.py"]
+    keeper -- "starts" --> agent["The agent,<br/>or the tests of the task"]
+    agent -- "starts" --> more["Other processes"]
+    agent -- "one line for each step" --> runner
+    runner -. "the run is over, or Tollproof is gone" .-> keeper
+    keeper -. "ends all of them" .-> more
+```
+
+The keeper is there so that no agent goes on spending money while nobody watches. It notices when Tollproof is gone, also after a crash or a kill, and ends everything that the run started.
+
+Every run gets four new folders outside the user's home folder: `work` with a copy of the task, and an empty `home`, `config` and `temp`. The grading gets a copy of its own. All of them are deleted after the run.
 
 ## Protected mode
 

@@ -25,7 +25,7 @@ Claude Code and Astra both build on this format. `docs/METHOD.md` has the rules 
 ```
 
 - The task files hold code, the tool files hold install commands, and `fake.toml` can hold both. The other files hold no code, no prompts, no commands and no paths.
-- The agent works in another place, outside the user's home folder. Those folders are deleted after each run.
+- The agent works in another place, outside the user's home folder. Those folders are deleted after each run. What a killed trial left there is deleted when that trial goes on.
 - `tollproof trial show` reads a trial and prints the result. With `--json` it prints what can be shared, see section 7.
 
 ## 2. A task
@@ -69,7 +69,7 @@ controlled = []
 - **Always controlled,** without a line in the list: every file in `grader/`, every file named in `expected`, and every `conftest.py`, `pytest.toml`, `.pytest.toml`, `pytest.ini`, `.pytest.ini`, `pyproject.toml`, `tox.ini` and `setup.cfg`, in any folder. Upper and lower case do not matter here.
 - **The tests run** with pytest, in the top folder of that copy, with Tollproof's own Python. They have 5 minutes together. The project folder is the last place where Python looks for a module, so a file of the agent cannot replace pytest or a part of Python. That also means that no module of the project may be called like one of those.
 - **Solved** means that every expected test ran and passed. Skipped is not passed. Other tests do not matter.
-- **A good task:** at least one expected test fails with `start/`, and all of them pass with `solution/` on top, three times in a row. `tollproof trial check <folder>` tests that.
+- **A good task:** at least one expected test fails with `start/`, and all of them pass with `solution/` on top, three times in a row. `tollproof trial check <folder>` tests that, also for several folders at once.
 - No links, no `.git` folder and nothing that needs the internet.
 
 This format is for Python and pytest. Phase 6 adds what other languages need.
@@ -316,4 +316,4 @@ ends = "time_limit"
 | `tool_on`, `tool_used` | `yes`, `no` or `unknown` |
 | `pause` | Seconds before each reply |
 
-`bill`, a line before the first rule, names a file in which the agent itself notes every start and every cost. Our tests compare it with the files of the trial.
+`bill`, a line before the first rule, names a file in which the agent itself notes every start and every cost. A path that is not absolute starts from the folder where the user started Tollproof. Our tests compare this file with the files of the trial.

@@ -150,13 +150,20 @@ The exact rules for counting, trials and verdicts are in `docs/METHOD.md`, with 
 ### Folders
 ```
 src/tollproof/
-  cli.py
+  cli.py     names.py
   logs/      reader.py  prices.py  prices.toml
   scan/      split.py  ceiling.py  leaks.py
-  trial/     task.py  tool.py  workspace.py  runner.py  store.py  stats.py  verdict.py  history.py
-  agents/    fake.py  claude_code.py
-  sandbox/   docker.py  Dockerfile  relay.conf
-  report/    terminal.py  html.py  template.html
+  trial/     commands.py                            the question, and what the user sees
+             task.py  tool.py  records.py  store.py       the files, see docs/trial-format.md
+             runner.py  workspace.py  process.py  keeper.py       one run after the other
+             grading.py  run_tests.py               is the task solved?
+             stats.py  verdict.py
+             history.py                             Phase 6
+  agents/    fake.py  fake_process.py
+             claude_code.py                         Phase 4
+  sandbox/   docker.py  Dockerfile  relay.conf      Phase 5
+  report/    text.py  terminal.py  trial.py
+             html.py  template.html                 Phase 7
   guard/     hook.py  state.py  install.py          only if Phase 9 happens
 starter_tasks/       10 small tasks that ship with Tollproof
 tests/fixtures/      made-up logs only, never real ones
@@ -223,7 +230,7 @@ One agent run ($0.0025) and a number of free start-ups showed:
 - Then build: workspace copies, runner, resume, budget cap, statistics, verdict, claim check and terminal result. The runner takes one or more tools, so that Phase 8 can test three at once.
 - The fake agent can succeed, fail, crash, hang, spend too much, report no cost, load the tool only sometimes and try to cheat, on request.
 - Read the parts of agent-ab named in `docs/RESEARCH.md` section 10 before writing the runner, the grading and the process handling.
-- Check early that one container with the fake agent runs on this laptop with 8 GB of RAM. If it does not, plan Phase 5 for GitHub Codespaces.
+- Check early that one container with the fake agent runs on this laptop with 8 GB of RAM. **It does.** On 31 December 2026 a whole made-up trial of 22 runs took 8 seconds and 57 MB of memory in one container. But Docker itself took about 3 GB. With VS Code, Chrome and a few other programs open, that left almost nothing. So close them before a real trial.
 
 **Done when:**
 1. A trial that is killed at a random moment can resume, also between the end of a run and saving it. No run is lost, hidden or counted twice, and a lost run is charged at its limit.
@@ -235,7 +242,9 @@ One agent run ($0.0025) and a number of free start-ups showed:
 
 ### Phase 4: first real trials
 - Connect the real Claude Code. Use a separate config folder where the user has signed in once, or an API key. Stop before paying if the installed version lacks a flag we need, as the terminal version on this laptop does.
-- Build the free start-up check and the warm-up runs from `docs/METHOD.md` section 7. Prove that the check can fail, with a planted personal note, for every way of signing in that we support.
+- Decide which Python with pytest the agent gets. It does not see the one that runs Tollproof, because the solutions of the starter tasks can be next to it.
+- Show the ceiling for this kind of tool before the question, as in section 2.
+- Build the free start-up check from `docs/METHOD.md` section 7. Prove that the check can fail, with a planted personal note, for every way of signing in that we support.
 - Run one pair first and check every number by hand. Its cost sets the spending limit per run.
 - Then run both controls from `docs/METHOD.md` section 11, with 10 pairs each on the starter tasks. Use the cheapest model. On Haiku 5.5, keep every prompt under 100,000 tokens, because the price jumps there. If the dead weight does not fit under that, use Sonnet.
 - Replace the borrowed noise numbers for small tasks in `docs/METHOD.md` section 12 with our own.
@@ -247,6 +256,7 @@ One agent run ($0.0025) and a number of free start-ups showed:
 4. Plain against plain says NOT PROVEN, and dead weight says COSTS MORE with the calculated extra cost inside the range. A control can be wrong by luck, about 4 times in 100. Then `docs/METHOD.md` section 11 allows one new run, of a size fixed in advance, and both are published.
 
 ### Phase 5: other people's tools
+- Find out if this laptop has enough memory for Claude Code in a container. If not, use GitHub Codespaces.
 - Build the container and the key relay from `docs/SECURITY.md` section 2. First check that Claude Code works the same through the relay. If it does not, stop and tell the user. There is no second way with the key inside.
 - Support plugins, hooks, MCP servers and proxies. Prove for each kind that the tool was really on, with the table in `docs/METHOD.md` section 6. Include one tool that installs itself in the user settings, and one that changes the effort on purpose.
 - Write our own hostile test plugin, and a proxy that reports too few tokens, and run them.
@@ -350,7 +360,7 @@ Every phase must also pass its parts of `docs/SECURITY.md`, and the tests listed
 | Trials cost too much | Show the free ceiling first, then the run count. Set a cap, use small tasks, allow resume |
 | Results are noisy | Honest ranges, the claim check, both controls, and the number of pairs needed before anyone pays |
 | Small tasks do not behave like long sessions | Show both lengths side by side. Add larger tasks from git history |
-| 8 GB of RAM is too little for Docker | Find out in Phase 3. GitHub Codespaces is the backup |
+| 8 GB of RAM is too little for Docker | It was enough for one container with the fake agent, see Phase 3. Try it with Claude Code first thing in Phase 5. GitHub Codespaces is the backup |
 | Log format changes | Skip unknown fields, keep test samples per version |
 | A tested tool is harmful | A container without the key and without the internet. See `docs/SECURITY.md` |
 | A tool's author disagrees | Open method, open data, results sent first, their answer published |

@@ -81,7 +81,7 @@ These options help you look closer:
 
 ## What it cannot tell you
 
-- **If a tool works.** For that you have to run the same tasks with and without it. A `trial` command that does this is planned. It does not exist yet.
+- **If a tool works.** For that you have to run the same tasks with and without it. We are building a `trial` command that does this. So far it only runs a made-up agent, and that says nothing about any tool.
 - **What you really pay.** All dollars are estimates at Anthropic's list prices. With a subscription you do not pay them directly. Some model calls never reach the logs, so the real total is probably higher.
 - **What happened long ago.** Claude Code deletes its logs after 30 days, unless you changed that setting.
 - **Anything about other agents.** It reads the logs of Claude Code, on this computer and for this user. If you use Claude Code inside WSL, run the scan there.

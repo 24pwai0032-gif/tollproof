@@ -1,0 +1,19 @@
+prompt = """
+The meeting room sometimes looks free during a booking. Fix free_times
+for bookings that overlap each other or extend outside the opening
+window. Return the maximal free spans inside the window in time order.
+Bookings can arrive in any order. A span includes its start and
+excludes its end, so touching bookings have no gap. Apply the minimum
+length to each free span and leave the bookings list unchanged.
+"""
+expected = [
+    "tests/test_overlaps.py::test_meeting_inside_another",
+    "tests/test_overlaps.py::test_ignore_bookings_outside_window",
+    "tests/test_overlaps.py::test_overlap_chain_with_short_gap",
+    "tests/test_overlaps.py::test_same_start_and_duplicate_bookings",
+    "tests/test_room.py::test_empty_room",
+    "tests/test_room.py::test_returns_gaps_in_order_without_moving_meetings",
+    "tests/test_room.py::test_touching_bookings_fill_window",
+    "tests/test_room.py::test_exact_minimum_counts",
+]
+controlled = []

@@ -1,0 +1,19 @@
+prompt = """
+Our visit calendar drifts after a short month. A plan that starts
+on January 31 should visit on February's last day, then March 31.
+Fix visit_dates so each month uses the original day when it exists,
+or the last day of that month otherwise. The first visit still counts.
+Make sure upcoming visits use the same schedule, even if the cutoff
+is partway through the plan.
+"""
+expected = [
+    "tests/test_short_months.py::test_returns_to_thirtieth_after_february",
+    "tests/test_short_months.py::test_leap_year_february",
+    "tests/test_short_months.py::test_repeated_short_months",
+    "tests/test_short_months.py::test_filter_uses_restored_day",
+    "tests/test_visits.py::test_includes_first_visit_and_crosses_year",
+    "tests/test_visits.py::test_upcoming_includes_cutoff",
+    "tests/test_visits.py::test_empty_and_invalid_plans",
+    "tests/test_visits.py::test_february_start_keeps_its_day",
+]
+controlled = []

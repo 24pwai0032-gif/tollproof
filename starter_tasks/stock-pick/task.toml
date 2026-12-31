@@ -1,0 +1,19 @@
+prompt = """
+A rejected pick list can leave the stockroom short. Fix reserve so
+a whole list succeeds or fails together. If any item is missing or
+the combined quantity for an item exceeds its stock, return False
+and leave all counts exactly as they were before this call. On
+success return True and deduct every line, including repeats.
+Keep earlier successful reservations in effect.
+"""
+expected = [
+    "tests/test_rejected_picks.py::test_unknown_item_after_valid_picks",
+    "tests/test_rejected_picks.py::test_repeated_lines_exceed_stock_together",
+    "tests/test_rejected_picks.py::test_prior_reservation_stands",
+    "tests/test_rejected_picks.py::test_retry_can_use_all_released_stock",
+    "tests/test_stockroom.py::test_picks_several_items",
+    "tests/test_stockroom.py::test_empty_list_succeeds",
+    "tests/test_stockroom.py::test_can_repeat_an_item",
+    "tests/test_stockroom.py::test_only_positive_picks",
+]
+controlled = []

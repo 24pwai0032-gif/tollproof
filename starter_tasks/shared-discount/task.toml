@@ -1,0 +1,20 @@
+prompt = """
+A receipt can lose a cent or two of a coupon. Fix split_discount so
+the line discounts add up to the coupon exactly. Each line's share
+is proportional to its full price including quantity. Give each line
+the whole cents in its share, then award the leftover cents one per
+line in order of largest fractional part, earlier lines first on ties.
+Return integer cents in receipt order. Keep the existing checks for
+invalid coupons and handle large integer prices exactly.
+"""
+expected = [
+    "tests/test_receipts.py::test_whole_shares_include_quantity",
+    "tests/test_receipts.py::test_no_purchase",
+    "tests/test_receipts.py::test_full_discount",
+    "tests/test_receipts.py::test_out_of_range_coupon",
+    "tests/test_spare_cents.py::test_largest_remainder_can_belong_to_the_cheapest_line",
+    "tests/test_spare_cents.py::test_tie_breaks_by_receipt_order",
+    "tests/test_spare_cents.py::test_no_cent_for_free_item",
+    "tests/test_spare_cents.py::test_nearly_equal_fractions_at_large_prices",
+]
+controlled = []

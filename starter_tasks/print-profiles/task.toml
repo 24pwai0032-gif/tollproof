@@ -1,0 +1,20 @@
+prompt = """
+Changing one setting in a print job drops the rest of that section.
+Fix job_settings(defaults, overrides). When both values are dictionaries,
+keep unspecified keys at every level. In all other cases use the
+override as a replacement, including lists, False and None. The result
+must be independent of both inputs. Editing any nested list or dictionary
+in the result must leave the original profiles unchanged. Settings are
+ordinary JSON values.
+"""
+expected = [
+    "tests/test_nested_settings.py::test_override_one_margin",
+    "tests/test_nested_settings.py::test_empty_section_keeps_defaults",
+    "tests/test_nested_settings.py::test_change_types_while_keeping_siblings",
+    "tests/test_nested_settings.py::test_no_shared_mutable_values",
+    "tests/test_profiles.py::test_simple_overrides_and_new_keys",
+    "tests/test_profiles.py::test_lists_are_replaced",
+    "tests/test_profiles.py::test_explicit_empty_values_win",
+    "tests/test_profiles.py::test_paper_profile",
+]
+controlled = []

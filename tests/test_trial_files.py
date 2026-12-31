@@ -288,6 +288,20 @@ def test_a_side_gets_three_runs_and_no_more(tmp_path: Path) -> None:
         store.load(trials.write(tmp_path / "4", planned, trials.lines(planned, ends)))
 
 
+def test_a_third_run_without_an_end_line_is_the_last_one_too(tmp_path: Path) -> None:
+    """`trial show` has to say the same as `trial resume`, which then writes that line."""
+    planned = plan(1)
+    first, second = planned["pairs"][0]["order"]
+    ends = {(1, first): [no_result("rate_limit"), no_result("not_started"), None]}
+    folder = trials.write(tmp_path / "t", planned, trials.lines(planned, ends))
+    shown = store.load(folder)
+    assert shown.next == (1, second) and not shown.is_running
+    assert [run.start.run for run in shown.repeats] == [2, 3]
+    with store.opened(folder) as opened:
+        assert (opened.trial.next, len(opened.trial.repeats)) == (shown.next, 2)
+        assert opened.trial.most == shown.most == 1.5
+
+
 def test_the_provider_file_has_every_side(tmp_path: Path) -> None:
     folder = trials.write(tmp_path, plan(), [], provider={"plain": {}})
     with pytest.raises(Refused, match="provider.json: does not have every side"):

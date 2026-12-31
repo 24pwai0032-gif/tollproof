@@ -4,6 +4,7 @@ import os
 import shutil
 import subprocess
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -127,11 +128,13 @@ def test_a_good_task(tmp_path: Path) -> None:
         ("my_conftest.py", False),
         ("vendor/a/b.js", True),
         ("vendors/a.js", False),
+        ("tests/helper.py", True),
     ],
 )
 def test_what_the_agent_cannot_change(path: str, controlled: bool, tmp_path: Path) -> None:
     text = BASKET["task.toml"].replace("controlled = []", 'controlled = ["vendor/"]')
-    assert read_task(make_task(tmp_path, **{"task.toml": text})).is_controlled(path) is controlled
+    folder = make_task(tmp_path, **{"task.toml": text, "grader/tests/Helper.py": ""})
+    assert read_task(folder).is_controlled(path) is controlled
 
 
 def test_the_hash_of_a_task(tmp_path: Path) -> None:
@@ -144,10 +147,12 @@ def test_the_hash_of_a_task(tmp_path: Path) -> None:
             {"solution/basket.py": "x = 1\n"},
             {"grader/more.txt": ""},
             {"start/README.md": None, "start/README.txt": BASKET["start/README.md"]},
+            {"start/a": "bc"},
+            {"start/ab": "c"},
         )
     ):
         seen.add(read_task(make_task(tmp_path / str(number), **changed)).hash)
-    assert len(seen) == 5
+    assert len(seen) == 7
     # What Python and pytest keep there by themselves is not a change.
     folder = make_task(tmp_path / "c", **{"start/tests/__pycache__/x.cpython-312.pyc": "x"})
     write_files(folder, {"start/.pytest_cache/README.md": "x"})
@@ -167,6 +172,7 @@ def test_the_hash_of_a_task(tmp_path: Path) -> None:
         ({"grader/tests/test_empty.py": None}, "needs a folder `grader`"),
         ({"start/tests/test_basket.py": None}, "expects a test from a file that is not in"),
         ({"start/.git/config": "x"}, "has a `.git` in it"),
+        ({"task.toml": 'prompt = "x"\nexpected = ["a::b", "a::b"]\ncontrolled = []'}, "twice"),
     ],
 )
 def test_wrong_tasks(changed: dict[str, str], why: str, tmp_path: Path) -> None:
@@ -272,6 +278,14 @@ def test_a_folder_of_somebody_else(tmp_path: Path) -> None:
     assert (keep / "important.txt").exists()
 
 
+def test_a_folder_of_another_user(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Everybody on this computer can make folders in the one for temporary files."""
+    (tmp_path / "tollproof-x").mkdir()
+    monkeypatch.setattr(os, "getuid", lambda: 12_345, raising=False)
+    with pytest.raises(Refused, match="Somebody else made the folder"), Workplace("x", tmp_path):
+        pass
+
+
 def test_a_link_in_place_of_the_last_run(tmp_path: Path) -> None:
     keep = write_files(tmp_path / "keep", {"important.txt": "x"})
     with Workplace("x", tmp_path) as place:
@@ -316,6 +330,8 @@ def test_the_history_has_one_commit_and_nothing_personal(
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(config))
     monkeypatch.setenv("GIT_CONFIG_SYSTEM", str(config))
     monkeypatch.setenv("GIT_DIR", str(tmp_path / "other"))
+    # The settings of the whole computer are the only ones that git would still find by itself.
+    monkeypatch.setattr(workspace, "PASSED_ON", workspace.PASSED_ON | {"GIT_CONFIG_SYSTEM"})
     write_files(folders.work, {"basket.py": "x = 1\r\n", "tests/test_basket.py": ""})
     start_history(folders)
     second = Folders(tmp_path / "second")
@@ -324,7 +340,11 @@ def test_the_history_has_one_commit_and_nothing_personal(
     start_history(second)
     for name in ("GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_DIR"):
         monkeypatch.delenv(name)
-    assert git(folders.work, "log", "--all", "--format=%an %s") == "Developer Start"
+    first_day = int(datetime(2026, 1, 1, tzinfo=UTC).timestamp())
+    assert git(folders.work, "log", "--all", "--format=%an %s %at %ct") == (
+        f"Developer Start {first_day} {first_day}"
+    )
+    assert not (folders.work / ".git" / "hooks").exists()
     assert git(folders.work, "status", "--porcelain") == ""
     assert git(folders.work, "rev-parse", "HEAD") == git(second.work, "rev-parse", "HEAD")
     assert git(folders.work, "branch", "--show-current") == "main"

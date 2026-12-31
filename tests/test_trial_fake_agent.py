@@ -139,6 +139,23 @@ def test_what_a_rule_can_change(tmp_path: Path, job: Start_) -> None:
 
 
 @pytest.mark.parametrize(
+    ("this", "another"),
+    [
+        ("kind = 'run'", "kind = 'warm-up'"),
+        ("side = 'saver'", "side = 'plain'"),
+        ("pair = 1", "pair = 2"),
+        ("task = 'task-1'", "task = 'task-2'"),
+        ("attempt = 1", "attempt = 2"),
+    ],
+)
+def test_which_runs_a_rule_is_for(this: str, another: str, tmp_path: Path, job: Start_) -> None:
+    text = f"[[rule]]\n{another}\n[[rule]]\n{this}\n[[rule]]\n"
+    rules, _ = read_rules(write_files(tmp_path, {"fake.toml": text}) / "fake.toml")
+    run = job()
+    assert [rule.fits(run) for rule in rules] == [False, True, True]
+
+
+@pytest.mark.parametrize(
     ("rules", "why"),
     [
         ("[rule]\n", "needs two brackets around each `rule`"),

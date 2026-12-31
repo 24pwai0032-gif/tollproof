@@ -54,10 +54,8 @@ def main() -> None:
         [
             "--import-mode=importlib",
             f"--rootdir={project}",
-            f"--confcutdir={project}",
             "--continue-on-collection-errors",
             "--tb=no",
-            "-pno:cacheprovider",
             *dict.fromkeys(name.split("::")[0] for name in wanted),
         ],
         plugins=[Watch()],

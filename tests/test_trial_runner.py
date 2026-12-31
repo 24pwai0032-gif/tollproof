@@ -142,9 +142,10 @@ def test_the_prompt_says_which_files_do_not_count(setup: Setup, clock: Clock) ->
     files = {"start/tests/data/one.txt": "", "start/tests/data/two.txt": "", "start/Setup.cfg": ""}
     text = (setup.tasks[0].folder / "task.toml").read_text()
     files |= {"task.toml": text.replace("controlled = []", 'controlled = ["tests/data", "gone"]')}
+    files |= {"start/tests/shared.py": "", "grader/tests/shared.py": ""}
     prompt = runner.prompt_for(read_task(write_files(setup.tasks[0].folder, files)))
     assert "hidden tests" in prompt and "conftest.py" in prompt
-    assert "- tests/data\n- tests/test_basket.py\n" in prompt
+    assert "- tests/data\n- tests/shared.py\n- tests/test_basket.py\n" in prompt
     # The agent must not learn what the hidden tests are called.
     assert "test_empty" not in prompt and "gone" not in prompt
 
@@ -296,6 +297,37 @@ def test_a_warm_up_that_fails(setup: Setup, clock: Clock) -> None:
     assert setup.go_on(folder, agent) == FINISHED
     kinds = [kind for kind, _, _ in order(load(folder))]
     assert kinds == [WARM_UP] * MOST_TRIES + [RUN] + [WARM_UP] * MOST_TRIES + [RUN]
+
+
+def test_a_stop_right_after_a_warm_up(setup: Setup, clock: Clock) -> None:
+    """Going on right after it needs no other one. The next day does."""
+
+    def stops(trial: Trial) -> None:
+        if len(trial.runs) == 1 and not trial.is_running:
+            raise KeyboardInterrupt
+
+    for minutes, wanted in ((4, [1, 3]), (6, [1, 2, 4])):
+        folder = setup.plan(pairs=1, seed=minutes)
+        with pytest.raises(KeyboardInterrupt):
+            go_on(folder, setup.folder / "tasks", StandIn(clock, solved), stops)
+        clock.now += timedelta(minutes=minutes)
+        assert setup.go_on(folder, StandIn(clock, solved)) == FINISHED
+        assert warm_ups(load(folder)) == wanted
+
+
+def test_warm_ups_are_tried_again_after_the_model_answered(setup: Setup, clock: Clock) -> None:
+    """Three that failed at the start say nothing about the time after the next break."""
+
+    def a_break(trial: Trial) -> None:
+        if not trial.is_running:
+            clock.now += timedelta(minutes=5)
+
+    folder = setup.plan(pairs=2)
+    agent = StandIn(clock, lambda job: failed() if job.start.kind == WARM_UP else solved(job))
+    while go_on(folder, setup.folder / "tasks", agent, a_break) == FAILURES:
+        pass
+    kinds = [kind for kind, _, _ in order(load(folder))]
+    assert kinds == ([WARM_UP] * MOST_TRIES + [RUN]) * 4
 
 
 def test_an_agent_that_hangs_after_its_last_answer(setup: Setup, clock: Clock) -> None:

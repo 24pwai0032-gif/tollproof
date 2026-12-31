@@ -5,6 +5,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -135,6 +136,42 @@ def test_nothing_is_left_behind(detached: bool, tmp_path: Path) -> None:
     lines, ended = python(tmp_path, code, KEEPS_WRITING, str(file))
     assert lines == [b"bye"] and not ended.time_was_up and ended.seconds < 20
     assert stopped_writing(file)
+
+
+def test_a_file_that_is_called_like_a_part_of_python(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """In a folder that the user has on PYTHONPATH."""
+    (tmp_path / "signal.py").write_text("raise SystemExit(1)")
+    monkeypatch.setenv("PYTHONPATH", str(tmp_path))
+    lines, _ = python(tmp_path / "..", "print('done')")
+    assert lines == [b"done"]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="only Windows can do this")
+def test_the_agent_stops_when_the_keeper_is_killed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """For example in the Task Manager."""
+    keepers: list[subprocess.Popen] = []
+
+    class Popen(subprocess.Popen):
+        def __init__(self, *args: Any, **more: Any) -> None:
+            super().__init__(*args, **more)
+            keepers.append(self)
+
+    monkeypatch.setattr(subprocess, "Popen", Popen)
+    file = tmp_path / "written"
+    run(
+        [sys.executable, "-u", "-c", "print('x')\n" + KEEPS_WRITING, str(file)],
+        cwd=tmp_path,
+        env=ENV,
+        stdin="",
+        seconds=5,
+        on_line=lambda line: keepers[0].kill(),
+    )
+    file.touch()
+    assert len(keepers) == 1 and stopped_writing(file)
 
 
 def test_the_agent_stops_when_tollproof_is_killed(tmp_path: Path) -> None:

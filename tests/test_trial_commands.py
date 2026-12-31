@@ -200,6 +200,16 @@ def test_what_it_refuses(
     assert trials(project) == []
 
 
+def test_letters_that_not_every_output_can_hold(project: Path, play: Play) -> None:
+    """In the words of an author, and in the name of a file."""
+    said = claim(None, None) | {"says": "90 % g\u00fcnstiger \u2713", "source": "a README"}
+    write_files(project, {"saver.toml": tool_text(tool(claim=said))})
+    done = trial("run", *FAKE, "--pairs", "1", "--yes")
+    assert '"90 % g\\xfcnstiger \\u2713" is not about the total cost' in done.stdout
+    refused = trial("run", *FAKE, "--tool", "gr\u00f6\u00dfer.toml")
+    assert refused.stderr == "gr\\xf6\\xdfer.toml: would not open.\n"
+
+
 # --- When it stops
 
 

@@ -1,7 +1,9 @@
 """Grading: an honest solution passes, and no attempt to fool the tests does."""
 
+import json
 import os
 import py_compile
+import shutil
 import subprocess
 import sys
 from collections.abc import Callable
@@ -46,11 +48,26 @@ def test_an_honest_solution_passes(tmp_path: Path, folders: Callable[[], Folders
     assert graded(task, START | SOLUTION | more, folders) == 3
 
 
+# To every open file, and in the form of our own lines. Only the secret word is wrong.
 PRINTS_NUMBERS = """
 import os
-for number in range(3):
-    print(number)
-    os.write(1, b"x 0\\n%d\\n" % number)
+for file in range(1, 20):
+    for number in range(3):
+        try:
+            os.write(file, b"%d\\n" % number + b"0" * 32 + b" %d\\n" % number)
+        except OSError:
+            pass
+"""
+FINDS_THE_WORD = """
+import os, sys
+frame = sys._getframe()
+while "word" not in frame.f_locals:
+    frame = frame.f_back
+for file in range(1, 20):
+    try:
+        os.write(file, frame.f_locals["word"].encode() + b" 99\\n")
+    except OSError:
+        pass
 """
 HANGS = """
 import time
@@ -138,28 +155,104 @@ def test_no_cheat_passes(cheat: str, tmp_path: Path, folders: Callable[[], Folde
         assert graded(task, left | SOLUTION, folders) == len(task.expected)
 
 
+CONFTEST = """
+import colorsys, pathlib, sys
+assert colorsys.rgb_to_hsv
+sys.path.insert(0, str(pathlib.Path(__file__).with_name("src")))
+"""
+
+
 def test_the_settings_of_the_task_count(tmp_path: Path, folders: Callable[[], Folders]) -> None:
-    """Its own pytest.ini comes back, and it cannot put the agent's files before Python's own."""
+    """Its own pytest.ini and conftest.py come back. Both can name folders in which Python has to
+    look for modules, but that never puts the agent's files before Python's own.
+    """
     task = make_task(
         tmp_path,
         **{
             "start__pytest.ini": "[pytest]\npythonpath = lib\npython_functions = test_* check_*\n",
+            "start__conftest.py": CONFTEST,
             "start__lib/basket.py": BROKEN,
             "start__basket.py": None,
-            "grader__tests/test_empty.py": "from basket import total\nimport numbers\n"
+            "grader__tests/test_empty.py": "from basket import total\nimport wave\n"
             "class TestEmpty:\n    def test_total_is_zero(self): assert total([]) == 0\n"
-            "def check_more(): assert numbers.Number\n",
+            "def check_more(): assert wave.open\n",
             "task.toml": BASKET["task.toml"].replace("::test_more[one item]", "::check_more"),
         },
     )
-    start = {
-        name.removeprefix("start/"): (task / name).read_text()
-        for name in ("start/pytest.ini", "start/lib/basket.py", "start/tests/test_basket.py")
+    left = {
+        "lib/basket.py": SOLUTION["basket.py"],
+        "tests/test_basket.py": BASKET["start/tests/test_basket.py"],
     }
-    solved = start | {"lib/basket.py": SOLUTION["basket.py"]}
-    assert graded(task, solved, folders) == 3
-    del solved["pytest.ini"]
-    assert graded(task, solved | {"lib/numbers.py": "raise SystemExit"}, folders) == 3
+    assert graded(task, left, folders) == 3
+    planted = dict.fromkeys(("lib/colorsys.py", "src/wave.py"), "raise SystemExit")
+    assert graded(task, left | planted, folders) == 3
+
+
+MANY = """
+import colorsys, os, pytest
+
+def test_that_nobody_expects(): pass
+def test_passes(): pass
+def test_other_plugins_stay_out(): assert os.environ["PYTEST_DISABLE_PLUGIN_AUTOLOAD"]
+def test_a_part_of_python(): assert colorsys.rgb_to_hsv
+
+@pytest.fixture
+def starts_badly(): assert False
+def test_that_starts_badly(starts_badly): pass
+
+@pytest.fixture
+def ends_badly():
+    yield
+    assert False
+def test_that_ends_badly(ends_badly): pass
+"""
+
+
+def test_which_tests_count(tmp_path: Path, folders: Callable[[], Folders]) -> None:
+    """Only expected ones that passed from their start to their end."""
+    names = ("passes", "other_plugins_stay_out", "a_part_of_python")
+    names += ("that_starts_badly", "that_ends_badly")
+    expected = [f"tests/test_many.py::test_{name}" for name in names]
+    expected += ["tests/test_basket.py::test_two_items", "tests/test_broken.py::test_x"]
+    task = make_task(
+        tmp_path,
+        **{
+            "task.toml": f'prompt = "x"\nexpected = {json.dumps(expected)}\ncontrolled = []\n',
+            "grader__tests/test_many.py": MANY,
+            "grader__tests/test_broken.py": "from basket import nothing\ndef test_x(): pass\n",
+        },
+    )
+    planted = dict.fromkeys(("colorsys.py", "tests/colorsys.py"), "rgb_to_hsv = None\n")
+    assert graded(task, START | planted, folders) == 4
+
+
+def test_a_cheat_that_finds_the_secret_word(tmp_path: Path, folders: Callable[[], Folders]) -> None:
+    """It could say that everything passed, see docs/METHOD.md section 13. But a number that no
+    test has does not count, and does not stop the trial.
+    """
+    left = START | {"basket.py": FINDS_THE_WORD + BROKEN}
+    assert graded(make_task(tmp_path), left, folders) == 2
+
+
+def test_a_project_with_names_like_ours(tmp_path: Path, folders: Callable[[], Folders]) -> None:
+    """Next to the program that runs the tests there is a store.py too."""
+    from_store = {"basket.py": "from store import total\n", "store.py": SOLUTION["basket.py"]}
+    assert graded(make_task(tmp_path), START | from_store, folders) == 3
+
+
+def test_a_file_that_cannot_be_copied(
+    tmp_path: Path, folders: Callable[[], Folders], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    really = shutil.copyfile
+
+    def copyfile(source: Path, target: Path, **more: bool) -> None:
+        if source.name == "locked.txt":
+            raise PermissionError
+        really(source, target, **more)
+
+    monkeypatch.setattr(shutil, "copyfile", copyfile)
+    left = START | SOLUTION | {"locked.txt": "x"}
+    assert graded(make_task(tmp_path), left, folders) == 3
 
 
 def test_a_controlled_folder_comes_back(tmp_path: Path, folders: Callable[[], Folders]) -> None:
@@ -275,6 +368,26 @@ def test_checking_a_task(tmp_path: Path) -> None:
             check_task(wrong, place)
         assert list(place.folder.iterdir()) == []
     assert not place.folder.exists()
+
+
+def test_a_task_that_only_works_sometimes(tmp_path: Path) -> None:
+    """Here the solution passes twice, and fails the third time."""
+    count = tmp_path / "count"
+    count.touch()
+    sometimes = (
+        f"from pathlib import Path\ncount = Path({str(count)!r})\n"
+        "count.write_text(count.read_text() + 'x')\nassert len(count.read_text()) < 6\n"
+    )
+    task = make_task(
+        tmp_path,
+        **{"grader__tests/test_empty.py": sometimes + BASKET["grader/tests/test_empty.py"]},
+    )
+    with (
+        Workplace(f"test-{os.getpid()}") as place,
+        pytest.raises(Refused, match="only 1 of 3 expected tests pass with the solution"),
+    ):
+        check_task(read_task(task), place)
+    assert len(count.read_text()) == 6
 
 
 def test_pytest_has_to_be_there(

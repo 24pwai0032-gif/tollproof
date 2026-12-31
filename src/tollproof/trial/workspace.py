@@ -149,7 +149,6 @@ def start_history(folders: Folders) -> None:
     """A new git repository with one commit, and nothing of the user's own git settings."""
     env = folders.env | {
         "GIT_CONFIG_NOSYSTEM": "1",
-        "GIT_CONFIG_GLOBAL": os.devnull,
         "GIT_AUTHOR_DATE": FIRST_COMMIT,
         "GIT_COMMITTER_DATE": FIRST_COMMIT,
     }

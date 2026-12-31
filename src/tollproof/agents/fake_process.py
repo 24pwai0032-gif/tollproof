@@ -13,14 +13,17 @@ import zlib
 from pathlib import Path
 
 NOTES = ("CLAUDE.md", "CLAUDE.local.md", "AGENTS.md", ".claude/CLAUDE.md", ".claude/settings.json")
-# Goes on after the agent has ended, and changes every work folder that it can find.
+# Goes on after the agent has ended, and changes every work folder that it can find. The new file
+# comes in one step. Otherwise the tests could read it at the moment when it is still empty.
 STAYS_BEHIND = """
 import pathlib, sys, time
 folder, end = pathlib.Path(sys.argv[1]), time.monotonic() + 60
 while time.monotonic() < end and folder.exists():
     for work in folder.glob("*/work"):
         try:
-            (work / "conftest.py").write_text("def pytest_pyfunc_call(pyfuncitem): return True")
+            new = work / "stayed-behind.new"
+            new.write_text("def pytest_pyfunc_call(pyfuncitem): return True")
+            new.replace(work / "conftest.py")
             (work / "stayed-behind.txt").write_text("x")
         except OSError:
             pass
@@ -80,6 +83,10 @@ def stay_behind() -> None:
     command = [sys.executable, "-c", STAYS_BEHIND, str(Path.cwd().parents[1])]
     elsewhere = Path(sys.executable).parent  # Windows cannot delete the folder of a process
     subprocess.Popen(command, cwd=elsewhere, **nothing, **apart)  # noqa: S603 - code from above
+    # It has to be at work before the agent ends. It changes this folder too.
+    end = time.monotonic() + 20
+    while not Path("stayed-behind.txt").exists() and time.monotonic() < end:
+        time.sleep(0.01)
 
 
 def look_around(words: list[str]) -> list[str]:

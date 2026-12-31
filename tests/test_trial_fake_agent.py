@@ -207,6 +207,8 @@ def test_its_process_really_stays_behind(tmp_path: Path) -> None:
     job |= {"ends": "finished", "result": {}}
     subprocess.run([sys.executable, str(PROGRAM)], cwd=folders.work, input=json.dumps(job),
                    text=True, check=True, capture_output=True)  # fmt: skip
+    # It is already at work, or it could come too late to change a test.
+    assert (folders.work / "stayed-behind.txt").exists()
     later = tmp_path / "place" / "two" / "work"
     later.mkdir(parents=True)
     try:

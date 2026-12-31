@@ -3,9 +3,12 @@
 import os
 import subprocess
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from pathlib import Path
 
 import pytest
+
+from tollproof.trial.workspace import delete, find_root
 
 Run = Callable[..., subprocess.CompletedProcess[str]]
 
@@ -44,3 +47,13 @@ def run(request: pytest.FixtureRequest) -> Run:
         )
 
     return tollproof
+
+
+@pytest.fixture
+def outside(monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """A place for the work folders, outside the home folder. pytest's own can be inside it."""
+    folder = find_root() / f"test-{os.getpid()}"
+    folder.mkdir()
+    monkeypatch.setenv("TOLLPROOF_WORK", str(folder))
+    yield folder
+    delete(folder)

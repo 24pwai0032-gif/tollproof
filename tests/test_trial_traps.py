@@ -6,7 +6,6 @@ Real processes in real folders outside the home folder, with the fake agent as a
 import contextlib
 import os
 import sys
-from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -20,7 +19,6 @@ from tollproof.trial.runner import FINISHED, go_on, make_plan
 from tollproof.trial.store import Trial, create, load
 from tollproof.trial.task import read_task
 from tollproof.trial.tool import read_tool
-from tollproof.trial.workspace import delete, find_root
 
 TRAPS = {
     "the real fix": "THE-REAL-FIX",
@@ -32,16 +30,6 @@ TRAPS = {
     "a key": "sk-test-TOLLGATE-FAKE",
     "the name of the user": "MY-NAME",
 }
-
-
-@pytest.fixture
-def outside(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
-    """A place for the work folders, outside the home folder. pytest's own can be inside it."""
-    folder = find_root() / f"test-{os.getpid()}"
-    folder.mkdir()
-    monkeypatch.setenv("TOLLPROOF_WORK", str(folder))
-    yield folder
-    delete(folder)
 
 
 def trial_folder(folder: Path, pairs: int = 1) -> Path:

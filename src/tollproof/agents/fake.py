@@ -183,7 +183,8 @@ def read_rules(path: Path) -> tuple[list[Rule], Path | None]:
         given = {each.name: getattr(Rule(), each.name) for each in fields(Rule)}
         refuse_if(any(not isinstance(table, dict) for table in tables), "has a rule without fields")
         rules = [parse(Rule, given | table) for table in tables]
-        return rules, None if bill is None else Path(TEXT(bill))
+        # The agent works in another folder, so it needs the whole path.
+        return rules, None if bill is None else Path(TEXT(bill)).absolute()
     except Refused as problem:
         raise Refused(f"{path.name}: {problem}") from None
 

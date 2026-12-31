@@ -110,6 +110,15 @@ def read_task(folder: Path) -> Task:
         raise Refused(f"Task {folder.name}: {problem}") from None
 
 
+def starter_tasks() -> Path:
+    """The tasks that come with Tollproof: in the package, or at the top of our repository."""
+    ours = Path(__file__).parents
+    return next(
+        (each / "starter_tasks" for each in ours[1:4] if (each / "starter_tasks").is_dir()),
+        ours[1] / "starter_tasks",
+    )
+
+
 def files_in(folder: Path, strict: bool = False) -> dict[str, Path]:
     """Every normal file, by its path inside the folder. Never follows a link.
 

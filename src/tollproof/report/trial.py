@@ -13,7 +13,7 @@ from typing import Any
 from tollproof.names import model_name
 from tollproof.report.text import WIDTH, count, money
 from tollproof.trial import verdict
-from tollproof.trial.records import RUN, TOKENS, Plan, Tool
+from tollproof.trial.records import LOST, RUN, TOKENS, Plan, Tool
 from tollproof.trial.runner import FAILURES, NO_MONEY
 from tollproof.trial.stats import SAME
 from tollproof.trial.store import MOST_TRIES, Run, Trial
@@ -113,17 +113,19 @@ def stopped(trial: Trial, why: str) -> str:
             "Look for the cause first, and then go on with `trial resume`."
         )
     else:
-        text = (
-            "Stopped. The run that was on its way is lost, and counts as if it had cost its whole "
-            "limit. Go on with `trial resume`."
-        )
+        text = "Stopped."
+        if trial.runs and trial.runs[-1].end.ended == LOST:
+            text += " The run that was on its way is lost, and counts as if it had cost its whole "
+            text += "limit."
+        text += " Go on with `trial resume`."
+    return _wrapped(f"{text}\n{progress(trial)} `trial show` prints the numbers so far.")
+
+
+def progress(trial: Trial) -> str:
     done = min(
         sum((number, side) in trial.done for number, _ in trial.pairs) for side in trial.plan.sides
     )
-    return _wrapped(
-        f"{text}\n{done} of {count(len(trial.plan.pairs), 'pair')} done, "
-        f"{_spent(trial)} spent. `trial show` prints the numbers so far."
-    )
+    return f"{done} of {count(len(trial.plan.pairs), 'pair')} done, {_spent(trial)} spent."
 
 
 # --- The result

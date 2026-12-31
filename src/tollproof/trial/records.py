@@ -113,6 +113,7 @@ COUNT = rule("a whole number of 0 or more", lambda value: _is_count(value))
 COUNT_FROM_1 = rule("a whole number over 0", lambda value: _is_count(value) and value > 0)
 YES_OR_NO = rule("true or false", lambda value: isinstance(value, bool))
 HASH = text("a SHA-256 hash", r"[0-9a-f]{64}")
+TRIAL_ID = text("an ID such as 20261230-153012-4f2a", r"\d{8}-\d{6}-[0-9a-f]{4}")
 TASK_NAME = text("1 to 40 of a-z, 0-9 and -, without a - at the start", r"[a-z0-9][a-z0-9-]{0,39}")
 VERSION = text(
     "an exact version: letters, digits and . + - _, with at least one digit",
@@ -195,7 +196,7 @@ class Pair:
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Plan:
     format: int = has(one_of(FORMAT))
-    trial: str = has(text("an ID such as 20261230-153012-4f2a", r"\d{8}-\d{6}-[0-9a-f]{4}"))
+    trial: str = has(TRIAL_ID)
     created: datetime = has(_time)
     tollproof: str = has(VERSION)
     system: str = has(one_of("Windows", "macOS", "Linux"))

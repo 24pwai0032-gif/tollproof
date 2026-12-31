@@ -160,9 +160,13 @@ def test_why_it_stopped(tmp_path: Path) -> None:
     assert "with a higher --budget" in money
     failures = flat(stopped(trial, FAILURES))
     assert "two technical failures in a row: rate limit and did not start." in failures
-    assert "is lost" in stopped(trial, "interrupted")
     for text in (money, failures):
         assert "1 of 10 pairs done, $0.20 to $1.20 spent." in text
+    assert flat(stopped(trial, "interrupted")).startswith("Stopped. Go on with `trial resume`.")
+    trial = make(tmp_path / "lost", [0.1], [[None]])
+    text = flat(stopped(trial, "interrupted"))
+    assert "is lost, and counts as if it had cost its whole limit. Go on with" in text
+    assert "0 of 10 pairs done, $0.10 to $0.60 spent." in text
 
 
 # --- The result

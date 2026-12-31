@@ -174,7 +174,7 @@ def _result(trial: Trial, tool: Tool) -> Result:
         provider=provider,
         claim=_check_claim(tool.claim, plain, tested, worst, best, len(plan.tools), bool(reasons)),
         pairs_for_10_percent=worst.range
-        and pairs_needed(0.10, worst.change, worst.range, len(names), len(pairs)),
+        and pairs_needed(0.10, worst.change, worst.range, len(names), len(pairs), len(plan.tools)),
     )
 
 

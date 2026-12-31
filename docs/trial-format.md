@@ -273,7 +273,9 @@ A trial can stop before its first pair is done. Then all counts are 0 and all ot
 | `own_prices` | `{"plain": 0.0, "tool": 0.1}`: our price for the tokens of all runs that have `cost` and `tokens`, divided by their costs, minus 1, in percent. A side is `null` if one of those runs used a model without a known price, or Haiku 5.5 with a `largest_prompt` that is unknown or over 100,000 | 7 |
 | `provider` | `{"plain": 0.4, "tool": 60.0}`: how much the provider's numbers differ from ours, in percent, over all runs of the trial. All of it is `null` if there is no `provider.json`, or if one of these two sides has a model without a known price or cost nothing by our numbers | 7 |
 | `claim` | `{"percent": 60, "of": "cost", "answer": "NOT HERE", "change": -4.2, "range": [-18.9, 14.1]}`. The change and the range are those of `of`. For `output_tokens` both are `null` if a run that counts has no `tokens`. `answer` is `null` if there is no verdict. All of it is `null` if there is no claim to check | 10 |
-| `pairs_for_10_percent` | How many pairs like these would confirm a saving of 10%, worked out from `change` and `range`. `null` if there is no `range` | 12 |
+| `pairs_for_10_percent` | How many pairs like these would confirm a saving of 10% in a trial with this tool alone, worked out from `change` and `range`. `null` if there is no `range` | 12 |
+
+Every tool is judged by its own pairs. If a trial with several tools stops inside its last pair, a tool that ran there is finished, and the others are not.
 
 The reasons, always in this order:
 

@@ -347,6 +347,22 @@ def test_several_tools(tmp_path: Path) -> None:
     assert text.count("Spent in total") == 1
 
 
+def test_the_number_of_pairs_is_for_a_trial_with_this_tool_alone(tmp_path: Path) -> None:
+    """With several tools again, the ranges are wider and it takes more pairs."""
+    says = "Confirming a 10% saving would take about 10 pairs like these"
+    for number, names in enumerate((["saver"], ["saver", "other"])):
+        planned = plan(tools=[tool(name) for name in names])
+        same = {
+            (pair, side): [a_run(PLAIN[pair - 1], side)]
+            for pair in range(1, 11)
+            for side in ("plain", *names)
+        }
+        trial = trials.write(tmp_path / str(number), planned, trials.lines(planned, same))
+        text = flat(report(load(trial)))
+        assert text.count(f"{says}, in a trial with this tool alone.") == (2 if number else 0)
+        assert text.count(f"{says}.") == (0 if number else 1)
+
+
 def test_the_weaker_modes_stand_next_to_the_verdict(tmp_path: Path) -> None:
     text = report(make(tmp_path, planned=plan(mode="unprotected")))
     assert "VERDICT   SAVES (unprotected)." in text and "medium effort   unprotected\n" in text

@@ -161,7 +161,7 @@ def _one_tool(plan: Plan, tool: Tool, result: Result) -> list[str]:
 
     lines += _label("VERDICT", _verdict(plan, tool, result))
     lines += _label("CLAIM", _claim(tool, result)) if tool.claim else []
-    if notes := _notes(tool, result):
+    if notes := _notes(plan, tool, result):
         lines += ["", *(line for note in notes for line in _bullet(note))]
     return lines
 
@@ -313,12 +313,13 @@ def _claim(tool: Tool, result: Result) -> list[str]:
     return [f"{question} {answer}. {because}{' It also solved fewer tasks.' if fewer else ''}"]
 
 
-def _notes(tool: Tool, result: Result) -> list[str]:
+def _notes(plan: Plan, tool: Tool, result: Result) -> list[str]:
     """What else the user has to know. docs/METHOD.md section 7 asks for most of it."""
     notes = []
     needed = result.pairs_for_10_percent
     if needed and result.verdict in (verdict.NOT_PROVEN, verdict.NO_VERDICT):
-        notes.append(f"Confirming a 10% saving would take about {needed} pairs like these.")
+        alone = ", in a trial with this tool alone" if len(plan.tools) > 1 else ""
+        notes.append(f"Confirming a 10% saving would take about {needed} pairs like these{alone}.")
     if tool.changes:
         notes.append(f"This tool changes this on purpose: {', '.join(tool.changes)}.")
     with_it, without = (result.repeats[side] for side in SIDES)

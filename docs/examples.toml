@@ -586,8 +586,8 @@ cost = 0
 
 # ---------------------------------------------------------------------------------------
 # Verdicts: METHOD.md section 9. One cost per task, or a list with one cost per run.
-# Unless it says otherwise: every planned pair is finished, the tool was on in every run,
-# and both sides solved every task.
+# Unless it says otherwise: there is one tool, every planned pair is finished, the tool was on in
+# every run, and both sides solved every task.
 # ---------------------------------------------------------------------------------------
 
 [[trial]]
@@ -598,6 +598,17 @@ solved = [9, 8]                     # plain, with the tool
 change = -4.2
 range = [-18.9, 14.1]
 pairs_for_10_percent = 45           # METHOD.md section 12, "After a trial"
+verdict = "NOT PROVEN"
+
+[[trial]]
+why = "The same costs, with a second tool in the trial. The range is wider, but the noise is the same, and so is the number of pairs for a trial with this tool alone"
+tools = 2
+plain = [0.13, 0.15, 0.06, 0.13, 0.06, 0.15, 0.08, 0.06, 0.07, 0.07]
+tool = [0.15, 0.11, 0.06, 0.12, 0.04, 0.13, 0.06, 0.07, 0.08, 0.10]
+solved = [9, 8]
+change = -4.2
+range = [-21.5, 18.5]
+pairs_for_10_percent = 45
 verdict = "NOT PROVEN"
 
 [[trial]]

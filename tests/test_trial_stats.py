@@ -6,7 +6,7 @@ import random
 import pytest
 from scipy import stats as scipy_stats
 
-from tollproof.trial.stats import SAME, likely_range, luck, pairs_needed, t_point
+from tollproof.trial.stats import likely_range, luck, pairs_needed, t_point
 
 
 def test_t_points_are_the_ones_of_scipy() -> None:
@@ -76,14 +76,15 @@ def test_the_unit_does_not_matter() -> None:
     assert in_cents == pytest.approx(likely_range(plain, tool))
 
 
-@pytest.mark.parametrize("percent", range(-90, 200, 10))
-def test_rounding_stays_far_below_what_counts_as_a_difference(percent: int) -> None:
+@pytest.mark.parametrize("percent", [*range(-90, 200, 10), 400, 1900])
+def test_rounding_cannot_be_seen(percent: int) -> None:
     """The same change on every task has a range of one point. Its ends come out of a square root
-    of almost zero, and that makes the largest rounding errors."""
+    of almost zero, and with the formula as docs/METHOD.md writes it they were 0.00001 points off.
+    """
     rng = random.Random(percent)
     plain = [round(rng.uniform(0.01, 2), 4) for _ in range(12)]
     found = likely_range(plain, [cost * (100 + percent) / 100 for cost in plain])
-    assert all(abs(end - percent / 100) < SAME / 5 for end in found)
+    assert all(abs(end - percent / 100) < 1e-12 for end in found)
 
 
 def test_luck_is_the_sign_test_of_scipy() -> None:
@@ -114,6 +115,31 @@ def test_pairs_needed_would_confirm_the_saving(seen: float) -> None:
         return found is not None and found[1] < 0
 
     assert 0.74 < sum(confirms() for _ in range(800)) / 800 < 0.9
+
+
+def test_pairs_needed_are_for_a_trial_with_this_tool_alone() -> None:
+    """With more tools at once the range is wider, but the noise of this tool is still the same."""
+    rng = random.Random(5)
+    plain = [rng.uniform(1, 2) for _ in range(20)]
+    tool = [cost * rng.uniform(0.5, 1.5) for cost in plain]
+    change = sum(tool) / sum(plain) - 1
+    alone, *others = (
+        pairs_needed(0.1, change, likely_range(plain, tool, tools), 20, 20, tools)
+        for tools in (1, 2, 3, 9)
+    )
+    assert 60 < alone < 120
+    assert all(abs(needed - alone) <= 5 for needed in others)
+
+
+def test_an_exact_number_of_pairs_is_not_rounded_up() -> None:
+    """Half of the tasks cost 0.6 times as much and half 1.2 times. That is 90 pairs, in cents, in
+    dollars and in any other unit."""
+    rng = random.Random(6)
+    for _ in range(300):
+        plain = [round(rng.uniform(0.01, 2), 4)] * 10
+        tool = [cost * times for cost, times in zip(plain, [0.6, 1.2] * 5, strict=True)]
+        change = sum(tool) / sum(plain) - 1
+        assert pairs_needed(0.1, change, likely_range(plain, tool), tasks=10, pairs=10) == 90
 
 
 def test_pairs_needed_has_a_floor_and_grows_with_the_pairs_per_task() -> None:

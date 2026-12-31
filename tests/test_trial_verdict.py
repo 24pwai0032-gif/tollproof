@@ -2,6 +2,7 @@
 
 import itertools
 import json
+import random
 from dataclasses import asdict, fields
 from pathlib import Path
 from typing import Any
@@ -13,6 +14,7 @@ from trials import MODEL, claim, end, no_result, plan, tokens, tool
 
 from tollproof.logs.prices import MODELS
 from tollproof.trial import verdict
+from tollproof.trial.stats import likely_range
 from tollproof.trial.store import load
 from tollproof.trial.verdict import Result, results
 
@@ -348,3 +350,14 @@ def test_a_result_is_plain_json(tmp_path: Path) -> None:
     for number, made in enumerate((runs, {})):
         found = result(tmp_path / str(number), made)
         assert json.loads(json.dumps(asdict(found), allow_nan=False)) == asdict(found)
+@pytest.mark.parametrize(("direction", "name"), [(-1, "SAVES"), (1, "COSTS MORE")])
+def test_exactly_0_0001_points_is_a_difference_and_less_is_none(direction: int, name: str) -> None:
+    """Rounding must not decide that, whatever the tasks cost."""
+    rng = random.Random(7)
+    for _ in range(300):
+        plain = [round(rng.uniform(0.01, 2), 4) for _ in range(10)]
+        for points, right in ((0.0001, name), (0.000099, "NOT PROVEN")):
+            tool = [cost * (1 + direction * points / 100) for cost in plain]
+            assert verdict._verdict(likely_range(plain, tool), solved_fewer=False) == right
+
+

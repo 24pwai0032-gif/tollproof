@@ -323,7 +323,10 @@ def one_trial(folder: Path, case: dict[str, Any]) -> Trial:
         spends_elsewhere=case.get("spends_elsewhere", False),
         claim=trials.claim(case["claim"]) if "claim" in case else None,
     )
-    plan = trials.plan(counts, [tested], limit_dollars=unknown[0]["to"] if unknown else 0.5)
+    # The other tools cost the same as this one.
+    others = [trials.tool(f"other-{number}") for number in range(1, case.get("tools", 1))]
+    limit = unknown[0]["to"] if unknown else 0.5
+    plan = trials.plan(counts, [tested, *others], limit_dollars=limit)
     ends = {}
     for side, tasks in costs.items():
         runs = [(number, dollars) for number, task in enumerate(tasks) for dollars in task]
@@ -337,7 +340,8 @@ def one_trial(folder: Path, case: dict[str, Any]) -> Trial:
             )
             if side == "tool":
                 end["tool_on"] = pair <= case.get("tool_on", pairs)
-            ends[pair, "plain" if side == "plain" else "saver"] = [end]
+            same = ["plain"] if side == "plain" else [each["name"] for each in plan["tools"]]
+            ends |= {(pair, name): [end] for name in same}
     provider = {}
     if "provider_is_higher_by" in case:
         for side, percent in zip(("plain", "saver"), case["provider_is_higher_by"], strict=True):
@@ -353,7 +357,7 @@ def rounded(numbers: list[float] | None) -> list[float] | str:
 
 @examples("trial")
 def test_verdicts(case: dict[str, Any], tmp_path: Path) -> None:
-    (found,) = results(one_trial(tmp_path, case))
+    found = results(one_trial(tmp_path, case))[0]
     assert (found.verdict, found.reasons) == (case["verdict"], case.get("reasons", []))
     if "change" in case:
         assert round(found.change, 1) == case["change"]

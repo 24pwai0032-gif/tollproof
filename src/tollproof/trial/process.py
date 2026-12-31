@@ -62,8 +62,9 @@ def run(
     reader.start()
     time_was_up = False
     try:
-        keeper.stdin.write(json.dumps(job).encode() + b"\n")
-        keeper.stdin.flush()
+        with contextlib.suppress(OSError):  # it is gone already, so there will be no output
+            keeper.stdin.write(json.dumps(job).encode() + b"\n")
+            keeper.stdin.flush()
         while True:
             left = began + seconds - time.monotonic()
             if left <= 0:

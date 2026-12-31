@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from trials import write_files
 
 from tollproof.trial import process
 from tollproof.trial.process import Ended, run
@@ -187,6 +188,14 @@ def test_the_agent_stops_when_the_keeper_is_killed(
     )
     file.touch()
     assert len(keepers) == 1 and stopped_writing(file)
+
+
+def test_a_keeper_that_ends_at_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Windows does that to a new process if there is no memory left for it."""
+    write_files(tmp_path, {"keeper.py": "raise SystemExit(1)"})
+    monkeypatch.setattr(process, "KEEPER", tmp_path / "keeper.py")
+    lines, ended = python(tmp_path, "print('done')", stdin="x" * 5_000_000)
+    assert lines == [] and ended.seconds < 20 and not ended.time_was_up
 
 
 def test_the_agent_stops_when_tollproof_is_killed(tmp_path: Path) -> None:

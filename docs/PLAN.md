@@ -1,6 +1,6 @@
 # Tollproof build plan
 
-**Status, 31 December 2026:** Phases 0 to 2 are done, and `tollproof scan` is ready to publish. We publish when the product is complete, in Phase 8. Until then the code stays in a private repository on GitHub, so nobody else has tried it yet. Phase 3, the trial engine, is built, and a whole trial works with a made-up agent. It is not done yet: it needs Astra's 10 starter tasks, its second calculation of every result, and its review.
+**Status, 31 December 2026:** Phases 0 to 2 are done, and `tollproof scan` is ready to publish. We publish when the product is complete, in Phase 8. Until then the code stays in a private repository on GitHub, so nobody else has tried it yet. Phase 3, the trial engine, is built, and a whole trial works with a made-up agent. Astra's 10 starter tasks and its second calculation of every result are merged. It is not done yet: it needs Astra's review.
 
 ## 1. The product
 
@@ -167,6 +167,7 @@ src/tollproof/
   guard/     hook.py  state.py  install.py          only if Phase 9 happens
 starter_tasks/       10 small tasks that ship with Tollproof
 tests/fixtures/      made-up logs only, never real ones
+tests/crosscheck/    Astra's second calculation, and its made-up trials
 docs/                the rules, worked examples, and one made-up log line of every shape
 ```
 
@@ -225,16 +226,16 @@ One agent run ($0.0025) and a number of free start-ups showed:
 
 **Decided: we build our own trial engine.** We compared the newest versions of prove-it, agent-ab and `claude plugin eval` with Part B of `docs/METHOD.md`. The list of what each one misses is in `docs/RESEARCH.md` section 10. We learn from agent-ab where it is ahead.
 
-### Phase 3: trial engine, with a fake agent (built, waits for Astra)
+### Phase 3: trial engine, with a fake agent (built, waits for Astra's review)
 - First write `docs/trial-format.md`: the task folder, the tool file, the record of one run, the final result, and the export that is safe to share. Name every field. `docs/SECURITY.md` section 1 says what a record may hold. Astra can start when it exists.
 - Then build: workspace copies, runner, resume, budget cap, statistics, verdict, claim check and terminal result. The runner takes one or more tools, so that Phase 8 can test three at once.
 - The fake agent can succeed, fail, crash, hang, spend too much, report no cost, load the tool only sometimes and try to cheat, on request.
 - Read the parts of agent-ab named in `docs/RESEARCH.md` section 10 before writing the runner, the grading and the process handling.
 - Check early that one container with the fake agent runs on this laptop with 8 GB of RAM. **It does.** On 31 December 2026 a whole made-up trial of 22 runs took 8 seconds and 57 MB of memory in one container. But Docker itself took about 3 GB. With VS Code, Chrome and a few other programs open, that left almost nothing. So close them before a real trial.
 
-**Tested so far** on 31 December 2026: all tests on Windows with Python 3.11, 3.12 and 3.14, and on Linux in a container. Not on a Mac, because only GitHub has one, and it runs the tests after the next push.
+**Tested so far** on 31 December 2026: all tests on Windows with Python 3.11, 3.12 and 3.14, and on Linux in a container. After every push, GitHub runs them on Windows, Linux and a Mac.
 
-**When Astra's two parts are merged:** compare every field of its results with ours in a test, and allow a difference of 0.000001. Put the starter tasks into the package, and let `tests/try_install.py` run a trial with them. Until then, `trial run` only works with tasks in `.tollproof/tasks`.
+**Astra's two parts are merged** since 31 December 2026. The 10 starter tasks are in the package, and `trial run` takes them if the user has no tasks of their own. A test compares every field of our results with Astra's second calculation, on its 57 made-up trials and on random ones. Numbers may be 0.000001 apart. At first 3 of the 57 trials differed, and our code was wrong each time. The mistakes were in the number of pairs for a next trial and in rounding. None of them could change a verdict that was not exactly on an edge.
 
 **Done when:**
 1. A trial that is killed at a random moment can resume, also between the end of a run and saving it. No run is lost, hidden or counted twice, and a lost run is charged at its limit.
@@ -391,7 +392,7 @@ Every phase must also pass its parts of `docs/SECURITY.md`, and the tests listed
 |---|---|---|
 | Phase 1, done | Next phase, N = 1 | B. Made-up logs, at the same time |
 | Phase 2, done | Next phase, N = 2 | C. Review a phase, N = 2 |
-| Phase 3, now | Next phase, N = 3 | D. Starter tasks and E. Second calculation, once `docs/trial-format.md` exists |
+| Phase 3, now | Next phase, N = 3 | D. Starter tasks and E. Second calculation, both done. Next: C. Review a phase, N = 3 |
 | Phase 4 | Next phase, N = 4 | C. Review a phase, N = 4 |
 | Phase 5 | Next phase, N = 5 | F. Break the container, once it is built |
 | Phase 6 | Next phase, N = 6 | C. Review a phase, N = 6 |

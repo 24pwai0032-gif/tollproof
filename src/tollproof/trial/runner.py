@@ -186,7 +186,7 @@ def prompt_for(task: Task) -> str:
     visible = set()
     for name in files_in(task.folder / START):
         for controlled in task.controlled:
-            if f"{name.lower()}/".startswith(f"{controlled}/"):
+            if f"{name.casefold()}/".startswith(f"{controlled}/"):
                 parts = controlled.count("/") + 1
                 visible.add("/".join(name.split("/")[:parts]))
     return "\n".join(

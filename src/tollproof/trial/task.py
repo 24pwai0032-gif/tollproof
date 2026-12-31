@@ -60,15 +60,16 @@ class Task:
     folder: Path
     prompt: str
     expected: list[str]
-    controlled: frozenset[str]  # paths that the agent cannot change, in lower case
+    controlled: frozenset[str]  # paths that the agent cannot change, after casefold()
     hash: str
 
     def is_controlled(self, path: str) -> bool:
         """Is this path, or a folder that it is in, one that the agent cannot change?
 
-        Upper and lower case are the same thing here, as they are on Windows and macOS.
+        Upper and lower case are the same thing here, as they are on Windows and macOS. For macOS
+        that also goes for a few old letters, such as the long s.
         """
-        parts = path.lower().split("/")
+        parts = path.casefold().split("/")
         inside = {"/".join(parts[:number]) for number in range(1, len(parts) + 1)}
         return bool(inside & self.controlled) or bool(set(parts) & set(TEST_SETTINGS))
 
@@ -106,7 +107,7 @@ def read_task(folder: Path) -> Task:
             folder,
             task.prompt,
             task.expected,
-            frozenset(str(PurePosixPath(path.lower())) for path in controlled),
+            frozenset(str(PurePosixPath(path.casefold())) for path in controlled),
             digest.hexdigest(),
         )
     except Refused as problem:

@@ -88,7 +88,8 @@ class Workplace:
         self.folder = (root or find_root()) / f"tollproof-{trial}"
 
     def __enter__(self) -> "Workplace":
-        self.folder.mkdir(mode=0o700, exist_ok=True)
+        with contextlib.suppress(FileExistsError):
+            _make_private(self.folder)
         owner = getattr(os, "getuid", lambda: 0)()
         if is_link(self.folder) or self.folder.stat().st_uid != owner:
             raise Refused("Somebody else made the folder in which the agent would work")
@@ -108,6 +109,45 @@ class Workplace:
         for path in (folders.top, folders.work, folders.home, folders.config, folders.temp):
             path.mkdir(mode=0o700)
         return folders
+
+
+if sys.platform == "win32":
+    import ctypes
+    from ctypes import wintypes
+
+    class _Security(ctypes.Structure):
+        """SECURITY_ATTRIBUTES"""
+
+        _fields_ = [
+            ("size", wintypes.DWORD),
+            ("rules", wintypes.LPVOID),
+            ("inherited", wintypes.BOOL),
+        ]
+
+    # Everything for the system, the administrators and the owner, also in what is made in there.
+    # Nothing for anybody else. This is what mkdir(mode=0o700) does since Python 3.12.4.
+    _ONLY_US = "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;OW)"
+
+    def _make_private(folder: Path) -> None:
+        rights = ctypes.WinDLL("advapi32", use_last_error=True)
+        windows = ctypes.WinDLL("kernel32", use_last_error=True)
+        windows.LocalFree.argtypes = [wintypes.LPVOID]
+        rules = wintypes.LPVOID()
+        worked = rights.ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            _ONLY_US, 1, ctypes.byref(rules), None
+        )
+        if worked:
+            security = _Security(ctypes.sizeof(_Security), rules, False)
+            worked = windows.CreateDirectoryW(str(folder), ctypes.byref(security))
+        problem = ctypes.get_last_error()
+        windows.LocalFree(rules)
+        if not worked:
+            raise ctypes.WinError(problem)
+
+else:
+
+    def _make_private(folder: Path) -> None:
+        folder.mkdir(mode=0o700)
 
 
 def find_root() -> Path:

@@ -48,9 +48,9 @@ def put_together(task: Task, left: Path, to: Path) -> None:
     }
     ours |= files_in(task.folder / GRADER)
     # The agent can turn a folder that we need into a file.
-    needed = {str(path).lower() for name in ours for path in PurePosixPath(name).parents}
+    needed = {str(path).casefold() for name in ours for path in PurePosixPath(name).parents}
     for name, path in files_in(left).items():
-        if not task.is_controlled(name) and name.lower() not in needed:
+        if not task.is_controlled(name) and name.casefold() not in needed:
             with contextlib.suppress(OSError):  # a file that nobody can read is not a solution
                 copy_files({name: path}, to)
     copy_files(ours, to)

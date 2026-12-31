@@ -1,6 +1,7 @@
 """Task folders, tool files, and the folders in which an agent works."""
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -124,6 +125,8 @@ def test_a_good_task(tmp_path: Path) -> None:
         ("tests", False),
         ("conftest.py", True),
         ("src/deep/Conftest.py", True),
+        ("CONFTE\u017fT.py", True),
+        ("tests/te\ufb06_empty.py", True),
         (".pytest.ini", True),
         ("my_conftest.py", False),
         ("vendor/a/b.js", True),
@@ -278,8 +281,25 @@ def test_a_folder_of_somebody_else(tmp_path: Path) -> None:
     assert (keep / "important.txt").exists()
 
 
-@pytest.mark.skipif(os.name == "nt", reason="Windows has other rules, and no shared folder here")
-def test_nobody_else_can_look_into_the_folders(tmp_path: Path) -> None:
+@pytest.mark.skipif(os.name != "nt", reason="only Windows has such rules")
+def test_nobody_else_can_open_the_folders_on_windows() -> None:
+    """In C:\\ProgramData every user can look into a normal folder, and put files into it."""
+
+    def who_can(path: Path) -> set[str]:
+        program = shutil.which("cacls")
+        said = subprocess.run([program, path, "/S"], capture_output=True, text=True, check=True)
+        return set(re.findall(r";;;([^)]+)\)", said.stdout))
+
+    with Workplace(f"test-{os.getpid()}-private") as place:
+        assert "BU" in who_can(place.folder.parent)  # BU are all users
+        new = place.new()
+        (new.work / "file.txt").touch()
+        for path in (place.folder, new.top, new.work, new.work / "file.txt"):
+            assert "SY" in who_can(path) and not {"BU", "AU", "WD"} & who_can(path)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows has other rules, see above")
+def test_nobody_else_can_open_the_folders(tmp_path: Path) -> None:
     """The folder for temporary files is open to every user of the computer."""
     usual = os.umask(0)
     try:

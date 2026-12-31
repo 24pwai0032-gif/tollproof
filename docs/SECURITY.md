@@ -53,7 +53,7 @@ If a tool cannot work under these rules, we cannot test it in this mode, and we 
 **Our own controls** hold no code from other people, so they may run without a container. The agent may then only read, edit and run the task's test command.
 
 **Without a container** an agent has the same rights as the user. That goes for the fake agent, our own controls and unprotected trials:
-- Every run gets new folders outside the user's home folder, and only a short list of environment variables. `TOLLPROOF_WORK` names another place for these folders, if the usual one does not work.
+- Every run gets new folders outside the user's home folder, which other users of the computer cannot open. It also gets only a short list of environment variables. `TOLLPROOF_WORK` names another place for these folders, if the usual one does not work.
 - Nothing stops an agent that really looks from reading the rest of the computer. That includes the solutions of the starter tasks, which are part of Tollproof. We take our own environment off its `PATH`, but that does not work if Tollproof is installed in the main Python of the computer.
 - When a run ends, everything that it started ends too. There are two gaps. On macOS a process can go on if it detached itself. On Linux it also has to end the small process of ours that watches the run.
 

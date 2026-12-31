@@ -6,7 +6,7 @@ Claude Code and Astra both build on this format. `docs/METHOD.md` has the rules 
 - Every field is named here. A file with any other field is refused, and so is one where a field is missing.
 - Text is UTF-8. What people write is TOML, what Tollproof writes is JSON.
 - Times are UTC, such as `2026-12-30T15:30:12.345Z`.
-- Dollars, minutes and seconds are numbers of 0 or more. Counts are whole numbers. `null` means that we do not know it, or that it does not apply.
+- Dollars, minutes and seconds are numbers of 0 or more. Counts are whole numbers. If a number is not 0, it has to be at least 0.000000001 and under 1,000,000,000,000,000. `null` means that we do not know it, or that it does not apply.
 - Percentages are in percent: `-4.2` means 4.2% less. Nothing in a file is rounded.
 - The five kinds of **tokens** always have these names: `input`, `output`, `cache_read`, `cache_write_5m` and `cache_write_1h`. `input` leaves out what came from the cache or was written to it.
 

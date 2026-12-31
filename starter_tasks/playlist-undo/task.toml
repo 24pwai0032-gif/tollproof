@@ -1,0 +1,20 @@
+prompt = """
+Add undo() to Playlist. Each call should restore the exact track
+order from before the last successful add, remove or move, and
+return True. Repeated calls walk back to the initial playlist,
+then return False without changing anything. A failed edit or a
+move to the same index should consume no undo step. A new edit
+after undo should itself be undoable. Keep histories separate for
+each playlist, even when tracks repeat.
+"""
+expected = [
+    "tests/test_playlist.py::test_append_and_remove",
+    "tests/test_playlist.py::test_move_uses_final_index",
+    "tests/test_playlist.py::test_negative_index_is_invalid",
+    "tests/test_playlist.py::test_returns_copy_of_tracks",
+    "tests/test_undo.py::test_undo_multiple_edits",
+    "tests/test_undo.py::test_duplicate_track_positions_survive_undo",
+    "tests/test_undo.py::test_failed_edits_and_no_op_move_do_not_count",
+    "tests/test_undo.py::test_new_branch_and_separate_queues",
+]
+controlled = []

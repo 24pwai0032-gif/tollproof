@@ -1,0 +1,19 @@
+prompt = """
+The registration desk gets a CSV export. read_roster(path) breaks on
+quoted fields. Support commas, doubled quotes and line breaks inside
+field values. The header names may also be quoted. For example, the row
+"Lee, Pat",Red should produce one attendee named Lee, Pat.
+Keep the two-column header check, trim field edges, ignore blank
+records and raise ValueError for rows with the wrong column count.
+"""
+expected = [
+    "tests/test_badges.py::test_prints_in_file_order",
+    "tests/test_badges.py::test_header_only",
+    "tests/test_badges.py::test_requires_header",
+    "tests/test_badges.py::test_requires_two_columns",
+    "tests/test_quoted_fields.py::test_comma_in_each_column",
+    "tests/test_quoted_fields.py::test_doubled_quotes",
+    "tests/test_quoted_fields.py::test_line_breaks_within_one_record",
+    "tests/test_quoted_fields.py::test_quoted_header_and_empty_field",
+]
+controlled = []

@@ -1,0 +1,20 @@
+prompt = """
+The elevation chart is flat across short sensor outages. Fix
+fill_gaps so a run of at most limit missing readings between two
+known elevations follows a straight line. Samples are equally
+spaced. For example, [10, None, None, 16] with limit=2 becomes
+[10, 12, 14, 16]. Leave longer runs and gaps at either end as
+None. Preserve known readings, keep fractional heights and do
+not change the input list.
+"""
+expected = [
+    "tests/test_elevation.py::test_complete_trail",
+    "tests/test_elevation.py::test_no_known_heights",
+    "tests/test_elevation.py::test_leaves_long_and_unbounded_gaps",
+    "tests/test_elevation.py::test_zero_or_negative_limit",
+    "tests/test_interpolation.py::test_fractional_rise_and_input_preserved",
+    "tests/test_interpolation.py::test_descend_through_zero_at_limit",
+    "tests/test_interpolation.py::test_gaps_have_independent_limits",
+    "tests/test_interpolation.py::test_fractional_steps_without_rounding",
+]
+controlled = []

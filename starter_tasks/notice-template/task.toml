@@ -1,0 +1,20 @@
+prompt = """
+Fix how render expands a notice. Only placeholders in the original
+template should expand. A value containing {city} must stay literal,
+regardless of field order. In the template, {{ and }} each print
+one brace, so {{city}} prints {city} and {{{city}}} wraps the city's
+value in braces. Keep unknown fields as written. Field names use
+lowercase letters and underscores. Inputs have balanced braces,
+with no nested fields.
+"""
+expected = [
+    "tests/test_literal_text.py::test_never_expand_inserted_fields",
+    "tests/test_literal_text.py::test_escape_without_any_fields",
+    "tests/test_literal_text.py::test_literal_and_active_placeholders_side_by_side",
+    "tests/test_literal_text.py::test_escapes_apply_only_to_template",
+    "tests/test_notices.py::test_known_and_unknown_fields",
+    "tests/test_notices.py::test_repeat_and_empty_value",
+    "tests/test_notices.py::test_plain_text",
+    "tests/test_notices.py::test_both_parts_of_notice",
+]
+controlled = []

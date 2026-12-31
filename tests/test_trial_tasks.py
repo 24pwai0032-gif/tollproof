@@ -468,6 +468,15 @@ def test_a_folder_that_nobody_may_open(tmp_path: Path) -> None:
     assert not folder.exists()
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Windows has no such files")
+def test_a_pipe_is_no_file(tmp_path: Path) -> None:
+    """Reading it would wait forever."""
+    task = make_task(tmp_path)
+    before = read_task(task).hash
+    os.mkfifo(task / "start" / "pipe")
+    assert read_task(task).hash == before
+
+
 def test_a_folder_that_does_not_open(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """An agent must not be able to stop the trial with one. A task must not have one."""
     folder = make_task(tmp_path, start__closed__b="x", start__z="x")

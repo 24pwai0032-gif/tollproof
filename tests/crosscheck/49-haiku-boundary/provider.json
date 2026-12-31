@@ -1,0 +1,20 @@
+{
+  "plain": {
+    "claude-haiku-5-5": {
+      "input": 0,
+      "output": 1000,
+      "cache_read": 990000,
+      "cache_write_5m": 1000,
+      "cache_write_1h": 10000
+    }
+  },
+  "trim": {
+    "claude-haiku-5-5": {
+      "input": 0,
+      "output": 500,
+      "cache_read": 495000,
+      "cache_write_5m": 1000,
+      "cache_write_1h": 5000
+    }
+  }
+}

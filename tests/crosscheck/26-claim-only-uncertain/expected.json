@@ -1,0 +1,77 @@
+{
+  "why": "The tool costs between four and six cents on every task, so both bounds save but only one meets 50%.",
+  "results": [
+    {
+      "tool": "trim",
+      "verdict": "SAVES",
+      "reasons": [],
+      "pairs": 10,
+      "tasks": 10,
+      "missing_costs": 10,
+      "change": -40,
+      "range": [
+        -40,
+        -40
+      ],
+      "change_at_best": -60,
+      "range_at_best": [
+        -60,
+        -60
+      ],
+      "typical_change": null,
+      "tasks_cheaper": 0,
+      "tasks_compared": 0,
+      "solved": {
+        "plain": "1",
+        "tool": "1"
+      },
+      "tasks_better": 0,
+      "tasks_worse": 0,
+      "luck": null,
+      "cost_per_solved_task": {
+        "plain": 0.1,
+        "tool": null
+      },
+      "turns_per_run": {
+        "plain": 2,
+        "tool": 2
+      },
+      "tokens_per_run": {
+        "plain": {
+          "input": 5000,
+          "output": 4000,
+          "cache_read": 0,
+          "cache_write_5m": 0,
+          "cache_write_1h": 0
+        },
+        "tool": null
+      },
+      "runs_with_tool_on": 10,
+      "runs_with_tool_used": 10,
+      "repeats": {
+        "plain": 0,
+        "tool": 0
+      },
+      "first_prompt_from_cache": {
+        "plain": 0,
+        "tool": 0
+      },
+      "own_prices": {
+        "plain": 0,
+        "tool": null
+      },
+      "provider": null,
+      "claim": {
+        "percent": 50,
+        "of": "cost",
+        "answer": "CANNOT TELL",
+        "change": -40,
+        "range": [
+          -40,
+          -40
+        ]
+      },
+      "pairs_for_10_percent": 10
+    }
+  ]
+}

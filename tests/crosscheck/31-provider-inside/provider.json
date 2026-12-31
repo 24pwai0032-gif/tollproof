@@ -1,0 +1,20 @@
+{
+  "plain": {
+    "claude-opus-5-6": {
+      "input": 0,
+      "output": 61250,
+      "cache_read": 0,
+      "cache_write_5m": 0,
+      "cache_write_1h": 0
+    }
+  },
+  "trim": {
+    "claude-opus-5-6": {
+      "input": 0,
+      "output": 35000,
+      "cache_read": 0,
+      "cache_write_5m": 0,
+      "cache_write_1h": 0
+    }
+  }
+}

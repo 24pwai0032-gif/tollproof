@@ -1,0 +1,122 @@
+{
+  "format": 1,
+  "trial": "20261230-153012-0005",
+  "created": "2026-12-30T15:30:12.000Z",
+  "tollproof": "0.1.0",
+  "system": "Linux",
+  "mode": "fake",
+  "agent": "fake",
+  "agent_version": "1.0",
+  "model": "claude-opus-5-6",
+  "effort": "medium",
+  "cache_minutes": 5,
+  "limit_dollars": 0.5,
+  "limit_minutes": 10,
+  "limit_turns": 50,
+  "budget_dollars": 100,
+  "seed": 5,
+  "tasks_from": "own",
+  "tasks": {
+    "demo-1": "0000000000000000000000000000000000000000000000000000000000000001",
+    "demo-2": "0000000000000000000000000000000000000000000000000000000000000002",
+    "demo-3": "0000000000000000000000000000000000000000000000000000000000000003",
+    "demo-4": "0000000000000000000000000000000000000000000000000000000000000004",
+    "demo-5": "0000000000000000000000000000000000000000000000000000000000000005",
+    "demo-6": "0000000000000000000000000000000000000000000000000000000000000006",
+    "demo-7": "0000000000000000000000000000000000000000000000000000000000000007",
+    "demo-8": "0000000000000000000000000000000000000000000000000000000000000008",
+    "demo-9": "0000000000000000000000000000000000000000000000000000000000000009",
+    "demo-10": "000000000000000000000000000000000000000000000000000000000000000a"
+  },
+  "tools": [
+    {
+      "name": "trim",
+      "version": "1.0",
+      "kind": "hook",
+      "touches": [
+        "command_output"
+      ],
+      "changes": [],
+      "spends_elsewhere": false,
+      "claim": {
+        "says": null,
+        "source": null,
+        "percent": 30,
+        "of": "cost"
+      },
+      "hash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    }
+  ],
+  "pairs": [
+    {
+      "task": "demo-1",
+      "order": [
+        "trim",
+        "plain"
+      ]
+    },
+    {
+      "task": "demo-2",
+      "order": [
+        "plain",
+        "trim"
+      ]
+    },
+    {
+      "task": "demo-3",
+      "order": [
+        "plain",
+        "trim"
+      ]
+    },
+    {
+      "task": "demo-4",
+      "order": [
+        "plain",
+        "trim"
+      ]
+    },
+    {
+      "task": "demo-5",
+      "order": [
+        "trim",
+        "plain"
+      ]
+    },
+    {
+      "task": "demo-6",
+      "order": [
+        "plain",
+        "trim"
+      ]
+    },
+    {
+      "task": "demo-7",
+      "order": [
+        "plain",
+        "trim"
+      ]
+    },
+    {
+      "task": "demo-8",
+      "order": [
+        "plain",
+        "trim"
+      ]
+    },
+    {
+      "task": "demo-9",
+      "order": [
+        "trim",
+        "plain"
+      ]
+    },
+    {
+      "task": "demo-10",
+      "order": [
+        "plain",
+        "trim"
+      ]
+    }
+  ]
+}

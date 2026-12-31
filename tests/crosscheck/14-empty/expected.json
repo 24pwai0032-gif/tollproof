@@ -1,0 +1,60 @@
+{
+  "why": "Before any run starts only the incomplete plan, sample size and the proxy check block a verdict.",
+  "results": [
+    {
+      "tool": "trim",
+      "verdict": "NO VERDICT",
+      "reasons": [
+        "not finished",
+        "too few tasks or pairs",
+        "the provider's numbers are missing"
+      ],
+      "pairs": 0,
+      "tasks": 0,
+      "missing_costs": 0,
+      "change": null,
+      "range": null,
+      "change_at_best": null,
+      "range_at_best": null,
+      "typical_change": null,
+      "tasks_cheaper": 0,
+      "tasks_compared": 0,
+      "solved": {
+        "plain": null,
+        "tool": null
+      },
+      "tasks_better": 0,
+      "tasks_worse": 0,
+      "luck": null,
+      "cost_per_solved_task": {
+        "plain": null,
+        "tool": null
+      },
+      "turns_per_run": {
+        "plain": null,
+        "tool": null
+      },
+      "tokens_per_run": {
+        "plain": null,
+        "tool": null
+      },
+      "runs_with_tool_on": 0,
+      "runs_with_tool_used": 0,
+      "repeats": {
+        "plain": 0,
+        "tool": 0
+      },
+      "first_prompt_from_cache": {
+        "plain": null,
+        "tool": null
+      },
+      "own_prices": {
+        "plain": null,
+        "tool": null
+      },
+      "provider": null,
+      "claim": null,
+      "pairs_for_10_percent": null
+    }
+  ]
+}

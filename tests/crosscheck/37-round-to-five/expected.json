@@ -1,0 +1,74 @@
+{
+  "why": "The ten ratios are 0.6 or 1.2 with equal frequency, so their mean is 0.9 and SE is 0.1, giving exactly 10 times 3 squared or 90 pairs.",
+  "results": [
+    {
+      "tool": "trim",
+      "verdict": "NOT PROVEN",
+      "reasons": [],
+      "pairs": 10,
+      "tasks": 10,
+      "missing_costs": 0,
+      "change": -10,
+      "range": [
+        -32.62157162798205,
+        12.62157162798205
+      ],
+      "change_at_best": -10,
+      "range_at_best": [
+        -32.62157162798205,
+        12.62157162798205
+      ],
+      "typical_change": -10,
+      "tasks_cheaper": 5,
+      "tasks_compared": 10,
+      "solved": {
+        "plain": "1",
+        "tool": "1"
+      },
+      "tasks_better": 0,
+      "tasks_worse": 0,
+      "luck": null,
+      "cost_per_solved_task": {
+        "plain": 0.1,
+        "tool": 0.09
+      },
+      "turns_per_run": {
+        "plain": 2,
+        "tool": 2
+      },
+      "tokens_per_run": {
+        "plain": {
+          "input": 5000,
+          "output": 4000,
+          "cache_read": 0,
+          "cache_write_5m": 0,
+          "cache_write_1h": 0
+        },
+        "tool": {
+          "input": 5000,
+          "output": 3500,
+          "cache_read": 0,
+          "cache_write_5m": 0,
+          "cache_write_1h": 0
+        }
+      },
+      "runs_with_tool_on": 10,
+      "runs_with_tool_used": 10,
+      "repeats": {
+        "plain": 0,
+        "tool": 0
+      },
+      "first_prompt_from_cache": {
+        "plain": 0,
+        "tool": 0
+      },
+      "own_prices": {
+        "plain": 0,
+        "tool": 0
+      },
+      "provider": null,
+      "claim": null,
+      "pairs_for_10_percent": 90
+    }
+  ]
+}

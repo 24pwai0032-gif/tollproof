@@ -1,0 +1,74 @@
+{
+  "why": "Two models together cost $0.030016 plus $0.00251292 per run, while the five token counts add across models before averaging.",
+  "results": [
+    {
+      "tool": "trim",
+      "verdict": "NOT PROVEN",
+      "reasons": [],
+      "pairs": 10,
+      "tasks": 10,
+      "missing_costs": 0,
+      "change": 0,
+      "range": [
+        0,
+        0
+      ],
+      "change_at_best": 0,
+      "range_at_best": [
+        0,
+        0
+      ],
+      "typical_change": 0,
+      "tasks_cheaper": 0,
+      "tasks_compared": 10,
+      "solved": {
+        "plain": "1",
+        "tool": "1"
+      },
+      "tasks_better": 0,
+      "tasks_worse": 0,
+      "luck": null,
+      "cost_per_solved_task": {
+        "plain": 0.03252892,
+        "tool": 0.03252892
+      },
+      "turns_per_run": {
+        "plain": 2,
+        "tool": 2
+      },
+      "tokens_per_run": {
+        "plain": {
+          "input": 8,
+          "output": 194,
+          "cache_read": 50952,
+          "cache_write_5m": 2000,
+          "cache_write_1h": 12280
+        },
+        "tool": {
+          "input": 8,
+          "output": 194,
+          "cache_read": 50952,
+          "cache_write_5m": 2000,
+          "cache_write_1h": 12280
+        }
+      },
+      "runs_with_tool_on": 10,
+      "runs_with_tool_used": 10,
+      "repeats": {
+        "plain": 0,
+        "tool": 0
+      },
+      "first_prompt_from_cache": {
+        "plain": 83.30556481172943,
+        "tool": 83.30556481172943
+      },
+      "own_prices": {
+        "plain": 0,
+        "tool": 0
+      },
+      "provider": null,
+      "claim": null,
+      "pairs_for_10_percent": 10
+    }
+  ]
+}

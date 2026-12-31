@@ -65,6 +65,11 @@ def test_no_range_without_enough_to_go_on() -> None:
     assert likely_range([0.0] * 10, [0.1] * 10) is None
 
 
+def test_nothing_can_save_more_than_everything() -> None:
+    """One task has all the spend, so the formula alone goes far below 100% lower."""
+    assert likely_range([1.0] * 5, [0.0, 0.0, 0.0, 0.0, 5.0])[0] == -1
+
+
 def test_the_unit_does_not_matter() -> None:
     plain, tool = made_up_costs(random.Random(3))
     in_cents = likely_range([100 * cost for cost in plain], [100 * cost for cost in tool])

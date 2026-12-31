@@ -92,18 +92,24 @@ def test_a_pair_with_one_side_missing_is_not_in_the_numbers(tmp_path: Path) -> N
 
 
 def test_several_tools_share_the_plain_runs_and_get_a_wider_range(tmp_path: Path) -> None:
-    three = plan(tools=[tool("saver"), tool("other"), tool("third", claim=claim(20))])
-    runs = ends()
+    claimed = {"claim": claim(20, "output_tokens")}
+    three = plan(tools=[tool("saver"), tool("other"), tool("third", **claimed)])
+    runs, only_one = ends(), ends()
     for pair in range(1, 11):
+        used = {MODEL: tokens(output=500 + 30 * pair)}
         runs[pair, "other"] = [end(2 * PLAIN[pair - 1], "other")]
-        runs[pair, "third"] = [end(SAVER[pair - 1], "third")]
+        runs[pair, "third"] = [end(SAVER[pair - 1], "third", tokens=used)]
+        only_one[pair, "saver"] = [end(SAVER[pair - 1], "saver", tokens=used)]
     trial = load(trials.write(tmp_path / "3", three, trials.lines(three, runs)))
     saver, other, third = results(trial)
-    alone = result(tmp_path / "1", ends())
+    alone = result(tmp_path / "1", only_one, plan(tools=[tool(**claimed)]))
     assert (saver.verdict, other.verdict, third.verdict) == ("SAVES", "COSTS MORE", "SAVES")
     assert saver.change == alone.change == third.change
     assert saver.range[0] < alone.range[0] and saver.range[1] > alone.range[1]
     assert (saver.claim, third.claim["percent"]) == (None, 20)
+    assert third.claim["change"] == alone.claim["change"]
+    (low, high), (alone_low, alone_high) = third.claim["range"], alone.claim["range"]
+    assert low < alone_low and high > alone_high
 
 
 def test_one_tool_can_be_finished_when_another_is_not(tmp_path: Path) -> None:
@@ -260,6 +266,8 @@ def test_our_own_prices(tmp_path: Path) -> None:
         runs[2, "saver"] = [end(dollars, "saver", tokens=million, largest_prompt=largest)]
         found = result(tmp_path / f"c{number}", runs)
         assert found.own_prices == pytest.approx({"plain": 0, "tool": None})
+    runs[2, "saver"] = [end(dollars, "saver", tokens=million, largest_prompt=100_000)]
+    assert result(tmp_path / "d", runs).own_prices["tool"] == pytest.approx(0.9, abs=0.01)
 
 
 def test_averages_only_use_the_runs_that_have_the_number(tmp_path: Path) -> None:
@@ -292,6 +300,16 @@ def test_a_claim_about_output_tokens(tmp_path: Path) -> None:
     assert found.claim["change"] is found.claim["range"] is None
 
 
+def test_a_claim_that_depends_on_missing_costs(tmp_path: Path) -> None:
+    """Against the tool it saves 50%, and in its favour 80%. Nobody can tell if it saves 60%."""
+    stopped = end(None, "saver", ended="time_limit", at_least=0.02)
+    runs = ends([0.1] * 10) | {(pair, "saver"): [stopped] for pair in range(1, 11)}
+    found = result(tmp_path, runs, plan(tools=[tool(claim=claim(60))], limit_dollars=0.05))
+    assert found.range == pytest.approx([-50, -50])
+    assert found.range_at_best == pytest.approx([-80, -80])
+    assert (found.verdict, found.claim["answer"]) == ("SAVES", "CANNOT TELL")
+
+
 def test_a_claim_that_cannot_be_checked_has_no_answer(tmp_path: Path) -> None:
     said = claim(None, None) | {"says": "90% less command output"}
     assert result(tmp_path, ends(), plan(tools=[tool(claim=said)])).claim is None
@@ -316,6 +334,12 @@ def test_every_verdict_and_the_border_between_them() -> None:
     assert verdict._verdict((-0.2, -1.1e-6), True) == "SAVES, BUT SOLVED FEWER"
     assert verdict._verdict((1.1e-6, 0.2), False) == "COSTS MORE"
     assert verdict._verdict((1.1e-6, 0.2), True) == "COSTS MORE"
+
+
+def test_rounding_makes_no_task_cheaper(tmp_path: Path) -> None:
+    """For a computer 0.1 + 0.2 is a tiny bit more than 0.3."""
+    found = result(tmp_path, ends([0.1, 0.2] * 5, [0.15] * 10), plan([2] * 5))
+    assert (found.tasks_cheaper, found.tasks_compared) == (0, 5)
 
 
 def test_a_result_is_plain_json(tmp_path: Path) -> None:

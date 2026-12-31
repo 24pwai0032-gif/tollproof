@@ -6,6 +6,7 @@ import re
 import subprocess
 import sys
 from dataclasses import fields
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -36,6 +37,9 @@ from tollproof.trial.records import (
 
 FORMAT = (DOCS / "trial-format.md").read_text(encoding="utf-8")
 SECRET = "sk-test-TOLLGATE-FAKE"  # noqa: S105
+
+
+BUDGET = '{"line": "budget", "at": "2026-12-30T12:00:00Z", "dollars": 14}'
 
 
 def names(first_cell: str, after: str) -> list[str]:
@@ -123,53 +127,71 @@ def test_a_wrong_value_is_refused_and_never_repeated(name: str) -> None:
             assert "TOLLGATE" not in str(refused.value) and str(refused.value).isprintable()
 
 
+def tasks(first: int, last: int) -> dict[str, str]:
+    return {f"task-{number}": trials.SOME_HASH for number in range(first, last + 1)}
+
+
+# Each is wrong in one way only, so that nothing else can refuse it.
+WRONG_PLANS = [
+    ("`format` has to be one of these: 1", plan(format=2)),
+    ("`format` has to be one of these: 1", plan(format=True)),
+    ("`trial` has to be an ID", plan(trial="../20261230-120000-0a1b")),
+    ("`trial` has to be an ID", plan(trial="20261230-120000-../../secret")),
+    ("`created` has to be a time", plan(created="2026-12-30 12:00:00")),
+    ("`created` has to be a time", plan(created="2026-13-30T12:00:00Z")),
+    ("`system` has to be one of these", plan(system="linux")),
+    ("has a wrong `mode`", plan(mode="fake")),
+    ("has a wrong `mode`", plan(agent="fake")),
+    ("`agent_version` has to be an exact version", plan(agent_version="latest")),
+    ("`model` has to be 1 to 100 characters", plan(model="a" * 101)),
+    ("`cache_minutes` has to be one of these: 5, 60", plan(cache_minutes=10)),
+    ("`limit_dollars` has to be a number over 0", plan(limit_dollars=0)),
+    ("`limit_dollars` has to be a number over 0", plan(limit_dollars=True)),
+    ("`limit_minutes` has to be a number over 0", plan(limit_minutes=0)),
+    ("`limit_turns` has to be a whole number over 0", plan(limit_turns=1.5)),
+    ("`seed` has to be a whole number", plan(seed=1.0)),
+    ("`tasks` has to be 1 to 40 of a-z", plan(tasks={"../task-1": trials.SOME_HASH})),
+    ("`tasks` has to be a SHA-256 hash", plan(tasks={"task-1": "0"})),
+    ("has a pair without a task", plan(tasks=tasks(1, 9))),
+    ("or a task without a pair", plan(tasks=tasks(1, 11))),
+    ("`pairs` has to be a list with 1 to", plan(tasks={}, pairs=[])),
+    ("`tools` has to be a list with 1 to 9", plan() | {"tools": []}),
+    ("`tools` has to be a list with 1 to 9", plan(tools=[tool(f"saver-{n}") for n in range(10)])),
+    ("has two tools with the same name", plan(tools=[tool(), tool()])),
+]
+WRONG_TOOLS = [
+    ("`name` has to be 1 to 60 characters that can be printed, and not `plain`", tool("plain")),
+    ("`name` has to be 1 to 60 characters", tool("a" * 61)),
+    ("`name` has to be 1 to 60 characters", tool("")),
+    ("`name` has to be 1 to 60 characters", tool("a\nb")),
+    ("`name` has to be 1 to 60 characters", tool("a\u202eb")),
+    ("`name` has to be 1 to 60 characters", tool(" a")),
+    ("`version` has to be an exact version", tool(version="latest")),
+    ("`version` has to be an exact version", tool(version="1.0; rm")),
+    ("`kind` has to be one of these", tool(kind="magic")),
+    ("`touches` has to be one of these", tool(touches=["everything"])),
+    ("`changes` has to be one of these", tool(changes=["prices"])),
+    ("`spends_elsewhere` has to be true or false", tool(spends_elsewhere=0)),
+    ("`hash` has to be a SHA-256 hash", tool(hash="0" * 63)),
+    ("`hash` has to be a SHA-256 hash", tool(hash="A" * 64)),
+    ("`claim` `percent` has to be over 0 and up to 100", tool(claim=claim(0))),
+    ("`claim` `percent` has to be over 0 and up to 100", tool(claim=claim(101))),
+    ("`claim` `of` has to be one of these", tool(claim=claim(60, "output"))),
+    ("`claim` needs both `percent` and `of`", tool(claim=claim(60, None))),
+    ("`claim` needs both `percent` and `of`", tool(claim=claim(None))),
+    ("`claim` `says` has to be 1 to 200", tool(claim=claim(60) | {"says": "a" * 201})),
+    ("`claim` `source` has to be 1 to 500", tool(claim=claim(60) | {"source": "a "})),
+]
+
+
 @pytest.mark.parametrize(
-    "changes",
-    [
-        {"format": 2},
-        {"format": True},
-        {"trial": "../20261230-120000-0a1b"},
-        {"created": "2026-12-30 12:00:00"},
-        {"created": "2026-13-30T12:00:00Z"},
-        {"system": "linux"},
-        {"mode": "fake"},
-        {"agent": "fake"},
-        {"cache_minutes": 10},
-        {"limit_dollars": 0},
-        {"limit_minutes": 0},
-        {"limit_turns": 1.5},
-        {"seed": 1.0},
-        {"tasks": {}},
-        {"tasks": {"../task-1": trials.SOME_HASH}},
-        {"tasks": {f"task-{n}": trials.SOME_HASH for n in range(1, 12)}},
-        {"tasks": {f"task-{n}": trials.SOME_HASH for n in range(1, 10)}},
-        {"tools": []},
-        {"tools": [tool(), tool()]},
-        {"tools": [tool("plain")]},
-        {"tools": [tool("a" * 61)]},
-        {"tools": [tool("a\nb")]},
-        {"tools": [tool("a\u202eb")]},
-        {"tools": [tool(" ")]},
-        {"tools": [tool(version="latest")]},
-        {"tools": [tool(version="1.0; rm")]},
-        {"tools": [tool(kind="magic")]},
-        {"tools": [tool(touches=["everything"])]},
-        {"tools": [tool(changes=["prices"])]},
-        {"tools": [tool(spends_elsewhere=0)]},
-        {"tools": [tool(claim=claim(0))]},
-        {"tools": [tool(claim=claim(101))]},
-        {"tools": [tool(claim=claim(60, None))]},
-        {"tools": [tool(claim=claim(None))]},
-        {"tools": [tool(claim=claim(60, "output"))]},
-        {"tools": [tool(hash="0" * 63)]},
-        {"tools": [tool(hash="A" * 64)]},
-        {"pairs": []},
-    ],
-    ids=lambda changes: json.dumps(changes)[:50],
+    ("why", "wrong"),
+    WRONG_PLANS + [(f"`tools` {why}", plan(tools=[wrong])) for why, wrong in WRONG_TOOLS],
+    ids=[why for why, _ in WRONG_PLANS + WRONG_TOOLS],
 )
-def test_wrong_plans(changes: dict[str, Any]) -> None:
-    with pytest.raises(Refused):
-        parse(Plan, plan() | changes)
+def test_wrong_plans(why: str, wrong: dict[str, Any]) -> None:
+    with pytest.raises(Refused, match=re.escape(why)):
+        parse(Plan, wrong)
 
 
 @pytest.mark.parametrize(
@@ -228,14 +250,29 @@ def test_what_we_write_goes_through_the_same_checks() -> None:
 
 
 @pytest.mark.parametrize(
-    "content",
-    ["", "{", "[]", "null", '{"line": "start"} {}', '{"line": "other"}', '{"line": ["start"]}']
-    + ["[" * 100_000, '{"line": "budget", "line": "budget"}', '{"dollars": NaN}', "1" * 5_000],
-    ids=lambda content: content[:20],
+    ("why", "content"),
+    [
+        *[("is not valid JSON", content) for content in ("", "{", f"{BUDGET} {{}}")],
+        *[("is not valid JSON", content) for content in ("[" * 100_000, "1" * 5_000)],
+        *[("is not a start, an end or a budget", content) for content in ("[]", "null", "{}")],
+        ("is not a start, an end or a budget", '{"line": "other"}'),
+        ("is not a start, an end or a budget", '{"line": ["start"]}'),
+        ("has the same field twice", BUDGET.replace("}", ', "dollars": 15}')),
+        ("has a number that is not one", BUDGET.replace("14", "NaN")),
+        ("has a number that is not one", BUDGET.replace("14", "-Infinity")),
+    ],
+    ids=lambda each: each[:20],
 )
-def test_broken_lines(content: str) -> None:
-    with pytest.raises(Refused):
+def test_broken_lines(why: str, content: str) -> None:
+    parse_line(from_json(BUDGET))
+    with pytest.raises(Refused, match=why):
         parse_line(from_json(content))
+
+
+def test_times_are_saved_in_utc() -> None:
+    here = datetime(2026, 12, 30, 17, tzinfo=timezone(timedelta(hours=5)))
+    line = json.loads(to_json(Budget(at=here, dollars=14)))
+    assert line["at"] == "2026-12-30T12:00:00.000Z"
 
 
 # --- A whole trial

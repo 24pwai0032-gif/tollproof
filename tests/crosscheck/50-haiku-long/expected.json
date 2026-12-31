@@ -1,0 +1,77 @@
+{
+  "why": "One extra read takes the prompt over 100,000 and makes the tool price check unavailable, but the provider still uses $0.00124001 per run.",
+  "results": [
+    {
+      "tool": "trim",
+      "verdict": "COSTS MORE",
+      "reasons": [],
+      "pairs": 10,
+      "tasks": 10,
+      "missing_costs": 0,
+      "change": 400.0040322580645,
+      "range": [
+        400.0040322580645,
+        400.0040322580645
+      ],
+      "change_at_best": 400.0040322580645,
+      "range_at_best": [
+        400.0040322580645,
+        400.0040322580645
+      ],
+      "typical_change": 400.0040322580645,
+      "tasks_cheaper": 0,
+      "tasks_compared": 10,
+      "solved": {
+        "plain": "1",
+        "tool": "1"
+      },
+      "tasks_better": 0,
+      "tasks_worse": 0,
+      "luck": null,
+      "cost_per_solved_task": {
+        "plain": 0.00124,
+        "tool": 0.00620005
+      },
+      "turns_per_run": {
+        "plain": 2,
+        "tool": 2
+      },
+      "tokens_per_run": {
+        "plain": {
+          "input": 0,
+          "output": 100,
+          "cache_read": 99000,
+          "cache_write_5m": 0,
+          "cache_write_1h": 1000
+        },
+        "tool": {
+          "input": 0,
+          "output": 100,
+          "cache_read": 99001,
+          "cache_write_5m": 0,
+          "cache_write_1h": 1000
+        }
+      },
+      "runs_with_tool_on": 10,
+      "runs_with_tool_used": 10,
+      "repeats": {
+        "plain": 0,
+        "tool": 0
+      },
+      "first_prompt_from_cache": {
+        "plain": 99,
+        "tool": 99.0000099999
+      },
+      "own_prices": {
+        "plain": 0,
+        "tool": null
+      },
+      "provider": {
+        "plain": 0,
+        "tool": 0
+      },
+      "claim": null,
+      "pairs_for_10_percent": 10
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "why": "At 100,000 tokens the plain cost is $0.00099 for reads plus $0.00020 for one-hour writes and $0.00005 for output, exactly twice the tool cost.",
+  "results": [
+    {
+      "tool": "trim",
+      "verdict": "SAVES",
+      "reasons": [],
+      "pairs": 10,
+      "tasks": 10,
+      "missing_costs": 0,
+      "change": -50,
+      "range": [
+        -50,
+        -50
+      ],
+      "change_at_best": -50,
+      "range_at_best": [
+        -50,
+        -50
+      ],
+      "typical_change": -50,
+      "tasks_cheaper": 10,
+      "tasks_compared": 10,
+      "solved": {
+        "plain": "1",
+        "tool": "1"
+      },
+      "tasks_better": 0,
+      "tasks_worse": 0,
+      "luck": null,
+      "cost_per_solved_task": {
+        "plain": 0.00124,
+        "tool": 0.00062
+      },
+      "turns_per_run": {
+        "plain": 2,
+        "tool": 2
+      },
+      "tokens_per_run": {
+        "plain": {
+          "input": 0,
+          "output": 100,
+          "cache_read": 99000,
+          "cache_write_5m": 0,
+          "cache_write_1h": 1000
+        },
+        "tool": {
+          "input": 0,
+          "output": 50,
+          "cache_read": 49500,
+          "cache_write_5m": 0,
+          "cache_write_1h": 500
+        }
+      },
+      "runs_with_tool_on": 10,
+      "runs_with_tool_used": 10,
+      "repeats": {
+        "plain": 0,
+        "tool": 0
+      },
+      "first_prompt_from_cache": {
+        "plain": 99,
+        "tool": 99
+      },
+      "own_prices": {
+        "plain": 0,
+        "tool": 0
+      },
+      "provider": {
+        "plain": 0,
+        "tool": 0
+      },
+      "claim": null,
+      "pairs_for_10_percent": 10
+    }
+  ]
+}

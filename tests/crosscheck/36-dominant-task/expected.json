@@ -1,0 +1,74 @@
+{
+  "why": "Nine tasks save half, yet total spend rises from $1.90 to $2.45 and one task makes the plain mean too uncertain for a range.",
+  "results": [
+    {
+      "tool": "trim",
+      "verdict": "NOT PROVEN",
+      "reasons": [],
+      "pairs": 10,
+      "tasks": 10,
+      "missing_costs": 0,
+      "change": 28.94736842105263,
+      "range": null,
+      "change_at_best": 28.94736842105263,
+      "range_at_best": null,
+      "typical_change": -50,
+      "tasks_cheaper": 9,
+      "tasks_compared": 10,
+      "solved": {
+        "plain": "1",
+        "tool": "1"
+      },
+      "tasks_better": 0,
+      "tasks_worse": 0,
+      "luck": null,
+      "cost_per_solved_task": {
+        "plain": 0.19,
+        "tool": 0.245
+      },
+      "turns_per_run": {
+        "plain": 2,
+        "tool": 2
+      },
+      "tokens_per_run": {
+        "plain": {
+          "input": 5000,
+          "output": 8500,
+          "cache_read": 0,
+          "cache_write_5m": 0,
+          "cache_write_1h": 0
+        },
+        "tool": {
+          "input": 5000,
+          "output": 11250,
+          "cache_read": 0,
+          "cache_write_5m": 0,
+          "cache_write_1h": 0
+        }
+      },
+      "runs_with_tool_on": 10,
+      "runs_with_tool_used": 10,
+      "repeats": {
+        "plain": 0,
+        "tool": 0
+      },
+      "first_prompt_from_cache": {
+        "plain": 0,
+        "tool": 0
+      },
+      "own_prices": {
+        "plain": 0,
+        "tool": 0
+      },
+      "provider": null,
+      "claim": {
+        "percent": 5,
+        "of": "cost",
+        "answer": "CANNOT TELL",
+        "change": 28.94736842105263,
+        "range": null
+      },
+      "pairs_for_10_percent": null
+    }
+  ]
+}

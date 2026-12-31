@@ -1,0 +1,74 @@
+{
+  "why": "A third attempt without an end counts as a loss, so the last tool ratio ranges from zero to one and the mean from 0.45 to 0.55.",
+  "results": [
+    {
+      "tool": "trim",
+      "verdict": "SAVES, BUT SOLVED FEWER",
+      "reasons": [],
+      "pairs": 10,
+      "tasks": 10,
+      "missing_costs": 1,
+      "change": -45,
+      "range": [
+        -56.310785813991025,
+        -33.689214186008975
+      ],
+      "change_at_best": -55,
+      "range_at_best": [
+        -66.31078581399103,
+        -43.689214186008975
+      ],
+      "typical_change": -50,
+      "tasks_cheaper": 9,
+      "tasks_compared": 9,
+      "solved": {
+        "plain": "1",
+        "tool": "9/10"
+      },
+      "tasks_better": 0,
+      "tasks_worse": 1,
+      "luck": 1,
+      "cost_per_solved_task": {
+        "plain": 0.1,
+        "tool": null
+      },
+      "turns_per_run": {
+        "plain": 2,
+        "tool": 2
+      },
+      "tokens_per_run": {
+        "plain": {
+          "input": 5000,
+          "output": 4000,
+          "cache_read": 0,
+          "cache_write_5m": 0,
+          "cache_write_1h": 0
+        },
+        "tool": {
+          "input": 5000,
+          "output": 1500,
+          "cache_read": 0,
+          "cache_write_5m": 0,
+          "cache_write_1h": 0
+        }
+      },
+      "runs_with_tool_on": 9,
+      "runs_with_tool_used": 9,
+      "repeats": {
+        "plain": 0,
+        "tool": 2
+      },
+      "first_prompt_from_cache": {
+        "plain": 0,
+        "tool": 0
+      },
+      "own_prices": {
+        "plain": 0,
+        "tool": 0
+      },
+      "provider": null,
+      "claim": null,
+      "pairs_for_10_percent": 65
+    }
+  ]
+}

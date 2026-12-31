@@ -1,0 +1,74 @@
+{
+  "why": "Task one has three pairs and the other four have two, so 2/3 and 1/2 on the first two tasks average to 5/6 with three perfect tasks, below the tool's 9/10.",
+  "results": [
+    {
+      "tool": "trim",
+      "verdict": "SAVES",
+      "reasons": [],
+      "pairs": 11,
+      "tasks": 5,
+      "missing_costs": 0,
+      "change": -50,
+      "range": [
+        -50,
+        -50
+      ],
+      "change_at_best": -50,
+      "range_at_best": [
+        -50,
+        -50
+      ],
+      "typical_change": -50,
+      "tasks_cheaper": 5,
+      "tasks_compared": 5,
+      "solved": {
+        "plain": "5/6",
+        "tool": "9/10"
+      },
+      "tasks_better": 2,
+      "tasks_worse": 1,
+      "luck": 1,
+      "cost_per_solved_task": {
+        "plain": 0.12222222222222223,
+        "tool": 0.055
+      },
+      "turns_per_run": {
+        "plain": 2,
+        "tool": 2
+      },
+      "tokens_per_run": {
+        "plain": {
+          "input": 5000,
+          "output": 4000,
+          "cache_read": 0,
+          "cache_write_5m": 0,
+          "cache_write_1h": 0
+        },
+        "tool": {
+          "input": 5000,
+          "output": 1500,
+          "cache_read": 0,
+          "cache_write_5m": 0,
+          "cache_write_1h": 0
+        }
+      },
+      "runs_with_tool_on": 11,
+      "runs_with_tool_used": 11,
+      "repeats": {
+        "plain": 0,
+        "tool": 0
+      },
+      "first_prompt_from_cache": {
+        "plain": 0,
+        "tool": 0
+      },
+      "own_prices": {
+        "plain": 0,
+        "tool": 0
+      },
+      "provider": null,
+      "claim": null,
+      "pairs_for_10_percent": 10
+    }
+  ]
+}

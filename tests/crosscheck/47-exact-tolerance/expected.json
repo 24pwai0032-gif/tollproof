@@ -1,0 +1,74 @@
+{
+  "why": "A saving of exactly 0.0001 percentage points is outside the strict tolerance and all ten tasks are cheaper.",
+  "results": [
+    {
+      "tool": "trim",
+      "verdict": "SAVES",
+      "reasons": [],
+      "pairs": 10,
+      "tasks": 10,
+      "missing_costs": 0,
+      "change": -0.0001,
+      "range": [
+        -0.0001,
+        -0.0001
+      ],
+      "change_at_best": -0.0001,
+      "range_at_best": [
+        -0.0001,
+        -0.0001
+      ],
+      "typical_change": -0.0001,
+      "tasks_cheaper": 10,
+      "tasks_compared": 10,
+      "solved": {
+        "plain": "1",
+        "tool": "1"
+      },
+      "tasks_better": 0,
+      "tasks_worse": 0,
+      "luck": null,
+      "cost_per_solved_task": {
+        "plain": 0.1,
+        "tool": 0.0999999
+      },
+      "turns_per_run": {
+        "plain": 2,
+        "tool": 2
+      },
+      "tokens_per_run": {
+        "plain": {
+          "input": 5000,
+          "output": 4000,
+          "cache_read": 0,
+          "cache_write_5m": 0,
+          "cache_write_1h": 0
+        },
+        "tool": {
+          "input": 5000,
+          "output": 4000,
+          "cache_read": 0,
+          "cache_write_5m": 0,
+          "cache_write_1h": 0
+        }
+      },
+      "runs_with_tool_on": 10,
+      "runs_with_tool_used": 10,
+      "repeats": {
+        "plain": 0,
+        "tool": 0
+      },
+      "first_prompt_from_cache": {
+        "plain": 0,
+        "tool": 0
+      },
+      "own_prices": {
+        "plain": 0,
+        "tool": 0.0001000001000001
+      },
+      "provider": null,
+      "claim": null,
+      "pairs_for_10_percent": 10
+    }
+  ]
+}

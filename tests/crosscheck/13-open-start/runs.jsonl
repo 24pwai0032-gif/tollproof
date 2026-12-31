@@ -1,0 +1,5 @@
+{"line":"start","run":1,"kind":"warm-up","pair":null,"side":"plain","at":"2026-12-30T15:30:13.000Z"}
+{"line":"end","run":1,"at":"2026-12-30T15:30:14.000Z","ended":"finished","seconds":1,"cost":0.025,"at_least":0.025,"turns":2,"tokens":{"claude-opus-5-6":{"input":5000,"output":250,"cache_read":0,"cache_write_5m":0,"cache_write_1h":0}},"first_prompt":5000,"first_prompt_from_cache":0,"largest_prompt":5000,"tool_on":null,"tool_used":null,"tests_expected":null,"tests_passed":null,"calls":{"Read":1}}
+{"line":"start","run":2,"kind":"warm-up","pair":null,"side":"trim","at":"2026-12-30T15:30:15.000Z"}
+{"line":"end","run":2,"at":"2026-12-30T15:30:16.000Z","ended":"finished","seconds":1,"cost":0.025,"at_least":0.025,"turns":2,"tokens":{"claude-opus-5-6":{"input":5000,"output":250,"cache_read":0,"cache_write_5m":0,"cache_write_1h":0}},"first_prompt":5000,"first_prompt_from_cache":0,"largest_prompt":5000,"tool_on":true,"tool_used":false,"tests_expected":null,"tests_passed":null,"calls":{"Read":1}}
+{"line":"start","run":3,"kind":"run","pair":1,"side":"plain","at":"2026-12-30T15:30:17.000Z"}

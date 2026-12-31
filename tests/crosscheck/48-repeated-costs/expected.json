@@ -1,0 +1,74 @@
+{
+  "why": "The first task has three pairs with a mean cost of eight cents per side and the other four each average eight versus four, so the task ratio is 0.6 despite the extra pair.",
+  "results": [
+    {
+      "tool": "trim",
+      "verdict": "SAVES",
+      "reasons": [],
+      "pairs": 11,
+      "tasks": 5,
+      "missing_costs": 0,
+      "change": -40,
+      "range": [
+        -67.76445105197793,
+        -12.235548948022066
+      ],
+      "change_at_best": -40,
+      "range_at_best": [
+        -67.76445105197793,
+        -12.235548948022066
+      ],
+      "typical_change": -50,
+      "tasks_cheaper": 4,
+      "tasks_compared": 5,
+      "solved": {
+        "plain": "1",
+        "tool": "1"
+      },
+      "tasks_better": 0,
+      "tasks_worse": 0,
+      "luck": null,
+      "cost_per_solved_task": {
+        "plain": 0.08,
+        "tool": 0.05090909090909091
+      },
+      "turns_per_run": {
+        "plain": 2,
+        "tool": 2
+      },
+      "tokens_per_run": {
+        "plain": {
+          "input": 5000,
+          "output": 3000,
+          "cache_read": 0,
+          "cache_write_5m": 0,
+          "cache_write_1h": 0
+        },
+        "tool": {
+          "input": 5000,
+          "output": 1545.4545454545455,
+          "cache_read": 0,
+          "cache_write_5m": 0,
+          "cache_write_1h": 0
+        }
+      },
+      "runs_with_tool_on": 11,
+      "runs_with_tool_used": 11,
+      "repeats": {
+        "plain": 0,
+        "tool": 0
+      },
+      "first_prompt_from_cache": {
+        "plain": 0,
+        "tool": 0
+      },
+      "own_prices": {
+        "plain": 0,
+        "tool": 0
+      },
+      "provider": null,
+      "claim": null,
+      "pairs_for_10_percent": 225
+    }
+  ]
+}

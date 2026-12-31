@@ -1,0 +1,83 @@
+{
+  "why": "Five tasks with two pairs each reach both minima, and all five cost ratios equal exactly one half.",
+  "results": [
+    {
+      "tool": "trim",
+      "verdict": "SAVES",
+      "reasons": [],
+      "pairs": 10,
+      "tasks": 5,
+      "missing_costs": 0,
+      "change": -50,
+      "range": [
+        -50,
+        -50
+      ],
+      "change_at_best": -50,
+      "range_at_best": [
+        -50,
+        -50
+      ],
+      "typical_change": -50,
+      "tasks_cheaper": 5,
+      "tasks_compared": 5,
+      "solved": {
+        "plain": "1",
+        "tool": "1"
+      },
+      "tasks_better": 0,
+      "tasks_worse": 0,
+      "luck": null,
+      "cost_per_solved_task": {
+        "plain": 0.1,
+        "tool": 0.05
+      },
+      "turns_per_run": {
+        "plain": 2,
+        "tool": 2
+      },
+      "tokens_per_run": {
+        "plain": {
+          "input": 5000,
+          "output": 4000,
+          "cache_read": 0,
+          "cache_write_5m": 0,
+          "cache_write_1h": 0
+        },
+        "tool": {
+          "input": 5000,
+          "output": 1500,
+          "cache_read": 0,
+          "cache_write_5m": 0,
+          "cache_write_1h": 0
+        }
+      },
+      "runs_with_tool_on": 10,
+      "runs_with_tool_used": 10,
+      "repeats": {
+        "plain": 0,
+        "tool": 0
+      },
+      "first_prompt_from_cache": {
+        "plain": 0,
+        "tool": 0
+      },
+      "own_prices": {
+        "plain": 0,
+        "tool": 0
+      },
+      "provider": null,
+      "claim": {
+        "percent": 50,
+        "of": "cost",
+        "answer": "YES, HERE",
+        "change": -50,
+        "range": [
+          -50,
+          -50
+        ]
+      },
+      "pairs_for_10_percent": 10
+    }
+  ]
+}

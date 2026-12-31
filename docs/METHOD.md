@@ -254,7 +254,7 @@ source = "https://example.com"
 - A failed task counts. So does hitting the turn, time or spending limit, and an agent that crashes by itself. A user would get that result too. All of these are graded, because the work can still be right.
 - Only infrastructure failures are run again: rate limits, provider errors, an agent or container that did not start, or a run that was lost because Tollproof itself was stopped. Run it again right away, at most twice. After that the last one counts, as not solved and with the cost it had. The tool may be the cause, so list every repeat and its side.
 - After two such failures in a row, stop and tell the user, who can look for the cause and go on later. Otherwise one bad hour at the provider would ruin every pair that is left.
-- If the user or the budget cap stops the trial early, show progress but no verdict.
+- If the user or the budget cap stops the trial early, show progress but no verdict. With several tools, one that has all its pairs still gets its verdict.
 
 **Money**
 - Before a run starts, write down its ID and set aside its whole spending limit. It may only start if everything spent, everything set aside and its own limit fit under the cap. Warm-ups and repeats count too.
@@ -324,7 +324,7 @@ Computers round. So two percentages that differ by less than 0.0001 points count
 | SAVES, BUT SOLVED FEWER | The whole range is below zero change, but it solved fewer tasks |
 
 **NO VERDICT** when any of these is true. Show the numbers and every reason that applies.
-- A planned pair is missing, or there are fewer than 5 tasks or 10 pairs.
+- A planned pair of plain and this tool is missing, or there are fewer than 5 tasks or 10 pairs.
 - The tool was on in fewer than 9 of 10 of its runs.
 - Plain Claude Code solved fewer than half of the tasks. Then they were too hard to say anything.
 - A missing cost could change the answer, or the provider's own numbers are needed and missing, or do not match.

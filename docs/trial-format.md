@@ -250,7 +250,7 @@ The tokens of each side's key, from the provider's usage page. Every side has to
 
 **The result for one tool.** The numbers only use the runs that count, and only in pairs in which plain and this tool are both done. Only `repeats` and `provider` look at more. In a field with two sides, `plain` is the side without the tool and `tool` the side with it, and a side that has no such number is `null`. The rules are in `docs/METHOD.md`, in the section that the last column names.
 
-A trial can stop before its first pair is done. Then all counts are 0 and all other numbers are `null`. Reasons that look at runs do not apply without a run, so `the tool was not on`, `plain solved too few` and `a missing cost decides` are not in the list.
+A trial can stop before its first pair is done. Then all counts are 0 and all other numbers are `null`, but `repeats` and `provider` still show what they found. Reasons that look at runs do not apply without a run, so `the tool was not on`, `plain solved too few` and `a missing cost decides` are not in the list.
 
 | Field | What it holds | Section |
 |---|---|---|
@@ -268,7 +268,7 @@ A trial can stop before its first pair is done. Then all counts are 0 and all ot
 | `turns_per_run` | `{"plain": 9.0, "tool": 8.5}`: the average over the runs that have this number | 9 |
 | `tokens_per_run` | `{"plain": {"input": 31.0, "output": 2810.5, ...}, "tool": {...}}`: the average of each of the five kinds of tokens, all models together, over the runs that have `tokens` | 9 |
 | `runs_with_tool_on`, `runs_with_tool_used` | Out of `pairs` | 6 |
-| `repeats` | `{"plain": 0, "tool": 1}`: how many runs of the whole trial were a second or third try | 7 |
+| `repeats` | `{"plain": 0, "tool": 1}`: how many runs of the whole trial were a second or third try for the same pair. Warm-ups are not in it | 7 |
 | `first_prompt_from_cache` | `{"plain": 60.4, "tool": 61.2}`: the share of the first prompt that came from the cache, in percent. The average over the runs that have both numbers | 7 |
 | `own_prices` | `{"plain": 0.0, "tool": 0.1}`: our price for the tokens of all runs that have `cost` and `tokens`, divided by their costs, minus 1, in percent. A side is `null` if one of those runs used a model without a known price, or Haiku 5.5 with a `largest_prompt` that is unknown or over 100,000 | 7 |
 | `provider` | `{"plain": 0.4, "tool": 60.0}`: how much the provider's numbers differ from ours, in percent, over all runs of the trial. All of it is `null` if there is no `provider.json`, or if one of these two sides has a model without a known price or cost nothing by our numbers | 7 |

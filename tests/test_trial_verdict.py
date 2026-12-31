@@ -144,6 +144,33 @@ def test_repeats_and_warm_ups_cost_money_but_do_not_count(tmp_path: Path) -> Non
     assert float(trial.most) == pytest.approx(spent + 3 * 0.5)
 
 
+def test_repeats_and_the_provider_are_there_before_the_first_pair_is_done(tmp_path: Path) -> None:
+    """A warm-up that had to run again is not a repeat."""
+    planned = plan()
+    tries = {(1, "plain"): [no_result("lost"), end()], (1, "saver"): [no_result("rate_limit")]}
+    lines = trials.lines(planned, tries)
+    for line in lines:
+        line["run"] += 2
+    start = {
+        "line": "start",
+        "kind": "warm-up",
+        "pair": None,
+        "side": "saver",
+        "at": trials.time(1),
+    }
+    first = [
+        each
+        for run, how in enumerate((no_result("not_started"), no_result("not_started")), 1)
+        for each in (start | {"run": run}, {"line": "end", "run": run} | how)
+    ]
+    counted = {side: {MODEL: tokens(output=10)} for side in ("plain", "saver")}
+    folder = trials.write(tmp_path, planned, first + lines, provider=counted)
+    (found,) = results(load(folder))
+    assert (found.pairs, found.change) == (0, None)
+    assert found.repeats == {"plain": 1, "tool": 0}
+    assert found.provider == pytest.approx({"plain": -99, "tool": 0})  # 10 of 1,000 tokens
+
+
 def test_three_failures_count_as_not_solved_and_as_not_on(tmp_path: Path) -> None:
     runs = ends()
     runs[3, "saver"] = [no_result("not_started")] * 3
@@ -338,6 +365,17 @@ def test_every_verdict_and_the_border_between_them() -> None:
     assert verdict._verdict((1.1e-6, 0.2), True) == "COSTS MORE"
 
 
+@pytest.mark.parametrize(("direction", "name"), [(-1, "SAVES"), (1, "COSTS MORE")])
+def test_exactly_0_0001_points_is_a_difference_and_less_is_none(direction: int, name: str) -> None:
+    """Rounding must not decide that, whatever the tasks cost."""
+    rng = random.Random(7)
+    for _ in range(300):
+        plain = [round(rng.uniform(0.01, 2), 4) for _ in range(10)]
+        for points, right in ((0.0001, name), (0.000099, "NOT PROVEN")):
+            tool = [cost * (1 + direction * points / 100) for cost in plain]
+            assert verdict._verdict(likely_range(plain, tool), solved_fewer=False) == right
+
+
 def test_rounding_makes_no_task_cheaper(tmp_path: Path) -> None:
     """For a computer 0.1 + 0.2 is a tiny bit more than 0.3."""
     found = result(tmp_path, ends([0.1, 0.2] * 5, [0.15] * 10), plan([2] * 5))
@@ -350,14 +388,3 @@ def test_a_result_is_plain_json(tmp_path: Path) -> None:
     for number, made in enumerate((runs, {})):
         found = result(tmp_path / str(number), made)
         assert json.loads(json.dumps(asdict(found), allow_nan=False)) == asdict(found)
-@pytest.mark.parametrize(("direction", "name"), [(-1, "SAVES"), (1, "COSTS MORE")])
-def test_exactly_0_0001_points_is_a_difference_and_less_is_none(direction: int, name: str) -> None:
-    """Rounding must not decide that, whatever the tasks cost."""
-    rng = random.Random(7)
-    for _ in range(300):
-        plain = [round(rng.uniform(0.01, 2), 4) for _ in range(10)]
-        for points, right in ((0.0001, name), (0.000099, "NOT PROVEN")):
-            tool = [cost * (1 + direction * points / 100) for cost in plain]
-            assert verdict._verdict(likely_range(plain, tool), solved_fewer=False) == right
-
-

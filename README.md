@@ -110,17 +110,23 @@ uv run python -m tollproof scan --days 7 --show 1 --json
 ## What it cannot tell you
 
 - **Whether a tool saves money.** A fair test runs the same tasks with and without the tool and compares both cost and tasks solved. The `trial` command currently runs only a simulated agent, so it cannot tell you how a tool performs with Claude Code.
-- **What you really pay.** All dollars are estimates at Anthropic's list prices. With a subscription you do not pay them directly. Some model calls never reach the logs, so the real total is probably higher.
-- **What happened long ago.** Claude Code deletes its logs after 30 days, unless you changed that setting.
+- **Your actual bill.** The scan uses current list prices, even for old replies. If you pay for a subscription, those prices may differ from what you pay. Some model calls never reach the logs.
 - **Anything about other agents.** A scan covers only the Claude Code logs available to the current user on this computer.
 
-**It is new.** The counting rules are tested on 70 made-up logs, with numbers that were worked out separately. But the only real logs so far came from one Windows laptop, most of them from VS Code, with Claude Code 2.1.283 to 2.1.358. What it does not know, it skips, and it says how much that was. If a number looks wrong, [please tell us](https://github.com/24pwai0032-gif/tollproof/issues/new/choose).
+## If the report looks incomplete
+
+- **Missing sessions?** Tollproof looks in `~/.claude/projects`. If you set `CLAUDE_CONFIG_DIR`, it looks in the `projects` folder inside that directory. Check that the scan uses the same setting as Claude Code.
+- **Missing older replies?** The time window ends when the scan starts. Claude Code deletes logs after 30 days by default. A longer window can only include logs that still exist.
+- **Missing prices?** A `>` before a cost means the scan could price only some of the replies. `unknown` means it could price none of them. Their tokens still count.
+- **Skipped lines?** The scan reports how many log lines it could not read or recognize. [Tell us about unexpected results](https://github.com/24pwai0032-gif/tollproof/issues/new/choose) using a made-up example.
+
+We tested the counting rules on 70 made-up logs with independent calculations. So far, our real logs come from one Windows laptop, mostly from VS Code with Claude Code 2.1.283 to 2.1.358.
 
 ## Is it safe?
 
 - It never shows text from a log: no prompts, code, commands, paths or project names. That is also true for `--show`, `--json` and error messages. There is no switch to change it.
 - It has no telemetry and makes no network calls. A test runs it with the network switched off.
-- It only opens the logs in `~/.claude/projects`, or in the folder that `CLAUDE_CONFIG_DIR` names, and only to read them.
+- It opens session and subagent logs for reading only.
 
 The details are in [the security rules](https://github.com/24pwai0032-gif/tollproof/blob/main/docs/SECURITY.md). Report a security problem [in private](https://github.com/24pwai0032-gif/tollproof/security/advisories/new), please.
 

@@ -89,11 +89,23 @@ Extra steps can make a tool cost more. Fewer steps or a cheaper price tier can t
 
 **Leaks** show where you paid again, such as a file read twice with the same result. A repeated command can also be part of an error streak, so avoid adding leak costs together.
 
-These options help you look closer:
+## Inspect a leak
 
-- `--show 1` lists the 20 most expensive times that the first leak happened. Add `--json` to see all of them.
-- `--days 7` looks at another period than the last 30 days.
-- `--json` prints all numbers for other programs.
+A scan covers the last 30 days by default. To look at the past week, run this from the repository root.
+
+```sh
+uv run python -m tollproof scan --days 7
+```
+
+Find the number beside the leak you want to inspect. Keep `--days 7` and use that number in place of `1` below.
+
+- `--show 1` lists the 20 most expensive times the first leak happened, with timestamps and estimated costs. Add `--json` for every event.
+- `--json` without `--show` prints the summary alone.
+
+```sh
+uv run python -m tollproof scan --days 7 --show 1
+uv run python -m tollproof scan --days 7 --show 1 --json
+```
 
 ## What it cannot tell you
 

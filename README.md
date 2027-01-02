@@ -122,17 +122,25 @@ uv run python -m tollproof scan --days 7 --show 1 --json
 
 We tested the counting rules on 70 made-up logs with independent calculations. So far, our real logs come from one Windows laptop, mostly from VS Code with Claude Code 2.1.283 to 2.1.358.
 
-## Is it safe?
+## Privacy
 
-- It never shows text from a log: no prompts, code, commands, paths or project names. That is also true for `--show`, `--json` and error messages. There is no switch to change it.
-- It has no telemetry and makes no network calls. A test runs it with the network switched off.
-- It opens session and subagent logs for reading only.
+`scan` reads session and subagent logs without changing them. It sends no telemetry and makes no network calls. A test runs it with the network switched off.
 
-The details are in [the security rules](https://github.com/24pwai0032-gif/tollproof/blob/main/docs/SECURITY.md). Report a security problem [in private](https://github.com/24pwai0032-gif/tollproof/security/advisories/new), please.
+Reports omit prompts, code, commands, paths and project names. This applies to `--show`, `--json` and error messages too. See the [security rules](https://github.com/24pwai0032-gif/tollproof/blob/main/docs/SECURITY.md).
 
-## Share your numbers
+**Never post real log lines.** Report security problems [in private](https://github.com/24pwai0032-gif/tollproof/security/advisories/new). If the form is unavailable, follow the [reporting instructions](https://github.com/24pwai0032-gif/tollproof/blob/main/.github/SECURITY.md).
 
-We want to know where the money goes for other people, and which leaks are worth fixing. `uvx tollproof scan --json` prints counts, tokens, estimated dollars, the time of the oldest reply, and the names of Claude models that it could not price. Nothing else in it comes from your logs. If you like, [send them to us](https://github.com/24pwai0032-gif/tollproof/issues/new/choose). We publish percentages, without names and without dollars.
+### Share your numbers (optional)
+
+To help us compare leaks across users, run the default 30-day scan without `--days` or `--show`.
+
+```sh
+uv run python -m tollproof scan --json
+```
+
+This prints counts, tokens, estimated dollars, the time of the oldest reply, and the names of Claude models that it could not price. Nothing else in it comes from your logs.
+
+**A public GitHub issue shows your username alongside your estimated spend.** Review the output before you [submit it](https://github.com/24pwai0032-gif/tollproof/issues/new/choose). With your permission, we publish percentages without names or dollar amounts.
 
 ## How it works
 

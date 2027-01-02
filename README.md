@@ -6,21 +6,33 @@
 
 A scan is free. It makes no model calls. Nothing from your logs gets saved or sent.
 
-## Run it
+## Run a scan
 
+Until the first PyPI release, run Tollproof from a local copy of this repository. Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then run this command from the project root.
+
+```sh
+uv run python -m tollproof scan
 ```
+
+Use the same account and environment where you run Claude Code. If you use Claude Code inside WSL, run the scan there too.
+
+### After the first PyPI release
+
+```sh
 uvx tollproof scan
 ```
 
-This needs [uv](https://docs.astral.sh/uv/getting-started/installation/). Without uv, use Python 3.11 or newer: `pip install tollproof`, then `python -m tollproof scan`.
+Without uv, use Python 3.11 or newer. Run `python -m pip install tollproof`, then `python -m tollproof scan`.
 
-**Does Windows say "An Application Control policy has blocked this file"?** That is Smart App Control. It stops programs that are not signed, such as the small `tollproof` launcher. This does the same without the launcher:
+### If Windows blocks the launcher
 
-```
+If you see "An Application Control policy has blocked this file", Smart App Control may have blocked the `tollproof` launcher. The checkout command above skips it. For the PyPI release, use this command.
+
+```sh
 uvx --from tollproof python -m tollproof scan
 ```
 
-If Windows blocks that too, the reason is the Python that uv downloaded. Install one from [python.org](https://www.python.org/downloads/), and write `uvx --no-managed-python` instead of `uvx`.
+If Windows also blocks the Python that uv downloaded, install Python from [python.org](https://www.python.org/downloads/). In the command above, write `uvx --no-managed-python` instead of `uvx`.
 
 ## What you get
 
@@ -84,7 +96,7 @@ These options help you look closer:
 - **Whether a tool saves money.** A fair test runs the same tasks with and without the tool and compares both cost and tasks solved. The `trial` command currently runs only a simulated agent, so it cannot tell you how a tool performs with Claude Code.
 - **What you really pay.** All dollars are estimates at Anthropic's list prices. With a subscription you do not pay them directly. Some model calls never reach the logs, so the real total is probably higher.
 - **What happened long ago.** Claude Code deletes its logs after 30 days, unless you changed that setting.
-- **Anything about other agents.** It reads the logs of Claude Code, on this computer and for this user. If you use Claude Code inside WSL, run the scan there.
+- **Anything about other agents.** A scan covers only the Claude Code logs available to the current user on this computer.
 
 **It is new.** The counting rules are tested on 70 made-up logs, with numbers that were worked out separately. But the only real logs so far came from one Windows laptop, most of them from VS Code, with Claude Code 2.1.283 to 2.1.358. What it does not know, it skips, and it says how much that was. If a number looks wrong, [please tell us](https://github.com/24pwai0032-gif/tollproof/issues/new/choose).
 
@@ -107,12 +119,13 @@ We want to know where the money goes for other people, and which leaks are worth
 - [Why it is built this way](https://github.com/24pwai0032-gif/tollproof/blob/main/docs/RESEARCH.md), with what independent tests of token savers found
 - [How the parts fit together](https://github.com/24pwai0032-gif/tollproof/blob/main/docs/ARCHITECTURE.md) and [what comes next](https://github.com/24pwai0032-gif/tollproof/blob/main/docs/PLAN.md)
 
-To work on it:
+## Run the tests
 
-```
+```sh
 uv sync
 uv run python -m pytest
-uv run python -m tollproof scan
 ```
+
+## License
 
 The license is [Apache 2.0](https://github.com/24pwai0032-gif/tollproof/blob/main/LICENSE). Tollproof does not belong to Anthropic, the maker of Claude Code.

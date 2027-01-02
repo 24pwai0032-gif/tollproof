@@ -1,10 +1,10 @@
 # Tollproof
 
-**Could a token saver save you money? Find out from your own Claude Code logs.**
+**Could a token saver lower your Claude Code costs?**
 
-Many tools promise to cut the cost of Claude Code by 60 to 90%. Before you install one, `tollproof scan` shows the most that each kind of tool could save you. It also shows where your money goes, and leaks that you can fix today without any tool.
+`tollproof scan` reads your local Claude Code logs and estimates where your money goes. Before you try a tool that shortens command output, you can see how much that output costs across your sessions.
 
-It is free. It reads the logs that Claude Code already keeps on your computer. It saves nothing, changes nothing and sends nothing.
+A scan is free. It makes no model calls. Nothing from your logs gets saved or sent.
 
 ## Run it
 
@@ -81,7 +81,7 @@ These options help you look closer:
 
 ## What it cannot tell you
 
-- **If a tool works.** For that you have to run the same tasks with and without it. We are building a `trial` command that does this. So far it only runs a made-up agent, and that says nothing about any tool.
+- **Whether a tool saves money.** A fair test runs the same tasks with and without the tool and compares both cost and tasks solved. The `trial` command currently runs only a simulated agent, so it cannot tell you how a tool performs with Claude Code.
 - **What you really pay.** All dollars are estimates at Anthropic's list prices. With a subscription you do not pay them directly. Some model calls never reach the logs, so the real total is probably higher.
 - **What happened long ago.** Claude Code deletes its logs after 30 days, unless you changed that setting.
 - **Anything about other agents.** It reads the logs of Claude Code, on this computer and for this user. If you use Claude Code inside WSL, run the scan there.

@@ -1,26 +1,38 @@
 # Tollproof
 
-**Could a token saver save you money? Find out from your own Claude Code logs.**
+**Could a token saver lower your Claude Code costs?**
 
-Many tools promise to cut the cost of Claude Code by 60 to 90%. Before you install one, `tollproof scan` shows the most that each kind of tool could save you. It also shows where your money goes, and leaks that you can fix today without any tool.
+`tollproof scan` reads your local Claude Code logs and estimates where your money goes. Before you try a tool that shortens command output, you can see how much that output costs across your sessions.
 
-It is free. It reads the logs that Claude Code already keeps on your computer. It saves nothing, changes nothing and sends nothing.
+A scan is free. It makes no model calls. Nothing from your logs gets saved or sent.
 
-## Run it
+## Run a scan
 
+Until the first PyPI release, run Tollproof from a local copy of this repository. Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then run this command from the project root.
+
+```sh
+uv run python -m tollproof scan
 ```
+
+Use the same account and environment where you run Claude Code. If you use Claude Code inside WSL, run the scan there too.
+
+### After the first PyPI release
+
+```sh
 uvx tollproof scan
 ```
 
-This needs [uv](https://docs.astral.sh/uv/getting-started/installation/). Without uv, use Python 3.11 or newer: `pip install tollproof`, then `python -m tollproof scan`.
+Without uv, use Python 3.11 or newer. Run `python -m pip install tollproof`, then `python -m tollproof scan`.
 
-**Does Windows say "An Application Control policy has blocked this file"?** That is Smart App Control. It stops programs that are not signed, such as the small `tollproof` launcher. This does the same without the launcher:
+### If Windows blocks the launcher
 
-```
+If you see "An Application Control policy has blocked this file", Smart App Control may have blocked the `tollproof` launcher. The checkout command above skips it. For the PyPI release, use this command.
+
+```sh
 uvx --from tollproof python -m tollproof scan
 ```
 
-If Windows blocks that too, the reason is the Python that uv downloaded. Install one from [python.org](https://www.python.org/downloads/), and write `uvx --no-managed-python` instead of `uvx`.
+If Windows also blocks the Python that uv downloaded, install Python from [python.org](https://www.python.org/downloads/). In the command above, write `uvx --no-managed-python` instead of `uvx`.
 
 ## What you get
 
@@ -67,38 +79,68 @@ session afterwards.
 Add --show 1 to the command for the times and costs of the first leak.
 ```
 
-**"At most" is a ceiling, not a saving.** The 14% for command output means: if all command output cost nothing, and the agent took the same steps with the same model, prices and cache, this person would pay 14% less. Real tools remove only part of it.
+### How to read the report
 
-A tool can only beat your ceiling by changing one of those things, for example with fewer steps or a cheaper model. The price can change too: Haiku 5.5 costs 5 times as much for prompts over 100,000 tokens, so a tool that keeps them shorter can save far more. If you had such prompts, the report says so.
+**"At most" is a ceiling, not a saving.** In the example, command output accounts for 14% of estimated spend. Removing all of it for free would cut the total by 14% if the agent took the same steps with the same model, prices and cache.
 
-**Leaks** are things that you paid for more than once, such as a file that was read again with the same result.
+For a tool that shrinks all tool output, use the 30% row. It includes command output, file reads and other tool results. Adding 14% to 30% would count command output twice.
 
-These options help you look closer:
+Extra steps can make a tool cost more. Fewer steps or a cheaper price tier can take savings above the ceiling. For example, Haiku 5.5 costs 5 times as much for prompts over 100,000 tokens. The report warns you if a prompt crossed that threshold.
 
-- `--show 1` lists the 20 most expensive times that the first leak happened. Add `--json` to see all of them.
-- `--days 7` looks at another period than the last 30 days.
-- `--json` prints all numbers for other programs.
+**Leaks** show where you paid again, such as a file read twice with the same result. A repeated command can also be part of an error streak, so avoid adding leak costs together.
+
+## Inspect a leak
+
+A scan covers the last 30 days by default. To look at the past week, run this from the repository root.
+
+```sh
+uv run python -m tollproof scan --days 7
+```
+
+Find the number beside the leak you want to inspect. Keep `--days 7` and use that number in place of `1` below.
+
+- `--show 1` lists the 20 most expensive times the first leak happened, with timestamps and estimated costs. Add `--json` for every event.
+- `--json` without `--show` prints the summary alone.
+
+```sh
+uv run python -m tollproof scan --days 7 --show 1
+uv run python -m tollproof scan --days 7 --show 1 --json
+```
 
 ## What it cannot tell you
 
-- **If a tool works.** For that you have to run the same tasks with and without it. We are building a `trial` command that does this. So far it only runs a made-up agent, and that says nothing about any tool.
-- **What you really pay.** All dollars are estimates at Anthropic's list prices. With a subscription you do not pay them directly. Some model calls never reach the logs, so the real total is probably higher.
-- **What happened long ago.** Claude Code deletes its logs after 30 days, unless you changed that setting.
-- **Anything about other agents.** It reads the logs of Claude Code, on this computer and for this user. If you use Claude Code inside WSL, run the scan there.
+- **Whether a tool saves money.** A fair test runs the same tasks with and without the tool and compares both cost and tasks solved. The `trial` command currently runs only a simulated agent, so it cannot tell you how a tool performs with Claude Code.
+- **Your actual bill.** The scan uses current list prices, even for old replies. If you pay for a subscription, those prices may differ from what you pay. Some model calls never reach the logs.
+- **Anything about other agents.** A scan covers only the Claude Code logs available to the current user on this computer.
 
-**It is new.** The counting rules are tested on 70 made-up logs, with numbers that were worked out separately. But the only real logs so far came from one Windows laptop, most of them from VS Code, with Claude Code 2.1.283 to 2.1.358. What it does not know, it skips, and it says how much that was. If a number looks wrong, [please tell us](https://github.com/24pwai0032-gif/tollproof/issues/new/choose).
+## If the report looks incomplete
 
-## Is it safe?
+- **Missing sessions?** Tollproof looks in `~/.claude/projects`. If you set `CLAUDE_CONFIG_DIR`, it looks in the `projects` folder inside that directory. Check that the scan uses the same setting as Claude Code.
+- **Missing older replies?** The time window ends when the scan starts. Claude Code deletes logs after 30 days by default. A longer window can only include logs that still exist.
+- **Missing prices?** A `>` before a cost means the scan could price only some of the replies. `unknown` means it could price none of them. Their tokens still count.
+- **Skipped lines?** The scan reports how many log lines it could not read or recognize. [Tell us about unexpected results](https://github.com/24pwai0032-gif/tollproof/issues/new/choose) using a made-up example.
 
-- It never shows text from a log: no prompts, code, commands, paths or project names. That is also true for `--show`, `--json` and error messages. There is no switch to change it.
-- It has no telemetry and makes no network calls. A test runs it with the network switched off.
-- It only opens the logs in `~/.claude/projects`, or in the folder that `CLAUDE_CONFIG_DIR` names, and only to read them.
+We tested the counting rules on 70 made-up logs with independent calculations. So far, our real logs come from one Windows laptop, mostly from VS Code with Claude Code 2.1.283 to 2.1.358.
 
-The details are in [the security rules](https://github.com/24pwai0032-gif/tollproof/blob/main/docs/SECURITY.md). Report a security problem [in private](https://github.com/24pwai0032-gif/tollproof/security/advisories/new), please.
+## Privacy
 
-## Share your numbers
+`scan` reads session and subagent logs without changing them. It sends no telemetry and makes no network calls. A test runs it with the network switched off.
 
-We want to know where the money goes for other people, and which leaks are worth fixing. `uvx tollproof scan --json` prints counts, tokens, estimated dollars, the time of the oldest reply, and the names of Claude models that it could not price. Nothing else in it comes from your logs. If you like, [send them to us](https://github.com/24pwai0032-gif/tollproof/issues/new/choose). We publish percentages, without names and without dollars.
+Reports omit prompts, code, commands, paths and project names. This applies to `--show`, `--json` and error messages too. See the [security rules](https://github.com/24pwai0032-gif/tollproof/blob/main/docs/SECURITY.md).
+
+**Never post real log lines.** Report security problems [in private](https://github.com/24pwai0032-gif/tollproof/security/advisories/new). If the form is unavailable, follow the [reporting instructions](https://github.com/24pwai0032-gif/tollproof/blob/main/.github/SECURITY.md).
+
+### Share your numbers (optional)
+
+To help us compare leaks across users, run the default 30-day scan without `--days` or `--show`.
+
+```sh
+uv run python -m tollproof scan --json
+```
+
+This prints counts, tokens, estimated dollars, the time of the oldest reply, and the names of Claude models that it could not price. Nothing else in it comes from your logs.
+
+**A public GitHub issue shows your username alongside your estimated spend.** Review the output before you [submit it](https://github.com/24pwai0032-gif/tollproof/issues/new/choose). With your permission, we publish percentages without names or dollar amounts.
 
 ## How it works
 
@@ -107,12 +149,13 @@ We want to know where the money goes for other people, and which leaks are worth
 - [Why it is built this way](https://github.com/24pwai0032-gif/tollproof/blob/main/docs/RESEARCH.md), with what independent tests of token savers found
 - [How the parts fit together](https://github.com/24pwai0032-gif/tollproof/blob/main/docs/ARCHITECTURE.md) and [what comes next](https://github.com/24pwai0032-gif/tollproof/blob/main/docs/PLAN.md)
 
-To work on it:
+## Run the tests
 
-```
+```sh
 uv sync
 uv run python -m pytest
-uv run python -m tollproof scan
 ```
+
+## License
 
 The license is [Apache 2.0](https://github.com/24pwai0032-gif/tollproof/blob/main/LICENSE). Tollproof does not belong to Anthropic, the maker of Claude Code.
